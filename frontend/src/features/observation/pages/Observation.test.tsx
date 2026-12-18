@@ -1807,7 +1807,7 @@ describe('Observation Page', () => {
             // The one deliberate departure from every sibling view: no
             // `--display-bg-color`, so a camera feed composited underneath
             // this in OBS shows through.
-            expect(root.style.background).toBe('transparent');
+            expect(root.style.backgroundColor).toBe('transparent');
         });
 
         it('says "Between heats" when nothing is armed, rather than an empty bar', async () => {

@@ -113,14 +113,14 @@ describe('CheckInDisplayView (#612)', () => {
         });
 
         const celebration = screen.getByText(/All 2 checked in!/);
-        expect(celebration).toHaveStyle({ color: 'var(--display-success-color)' });
+        expect(celebration.style.color).toBe('var(--display-success-color)');
         expect(celebration.style.color).not.toContain('--success-color)');
     });
 
     it('marks a fully checked-in group\'s note with the Display success token, not the App one (#772)', () => {
         renderView();
         const done = screen.getByText('All checked in ✓');
-        expect(done).toHaveStyle({ color: 'var(--display-success-color)' });
+        expect(done.style.color).toBe('var(--display-success-color)');
     });
 
     it('abbreviates names the same way every other public display does', () => {

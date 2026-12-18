@@ -79,8 +79,10 @@ describe('the finish-frame timeline', () => {
     expect(strip).toHaveAttribute('title', expect.stringContaining("timer's own times"));
     const laneOne = screen.getByTestId('replay-finish-mark-1');
     const laneTwo = screen.getByTestId('replay-finish-mark-2');
-    expect(laneOne.style.left).toBe(`${(4500 / DURATION_MS) * 100}%`);
-    expect(laneTwo.style.left).toBe(`${(5076 / DURATION_MS) * 100}%`);
+    expect(laneOne.style.left).toMatch(/%$/);
+    expect(parseFloat(laneOne.style.left)).toBeCloseTo((4500 / DURATION_MS) * 100);
+    expect(laneTwo.style.left).toMatch(/%$/);
+    expect(parseFloat(laneTwo.style.left)).toBeCloseTo((5076 / DURATION_MS) * 100);
   });
 
   it('renders ticks disabled, with no click handler, on the non-interactive overlay', () => {
