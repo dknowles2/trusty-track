@@ -29,7 +29,7 @@ Part of the Trusty Track agent guide; the index is in [`CLAUDE.md`](../../CLAUDE
 
 ### One row of race navigation
 
-`Navigation.tsx` holds every race view — Roster, Control, Standings, Awards, Stats, Live — and that is the only race navigation there is. There used to be a second: a `RaceModeToggle` rendered by four pages, offering Roster/Standings/Awards/Stats. Standings and Stats therefore appeared **twice**, two rows apart, and the same page was called Details in one and Roster in the other. Awards appeared only on the toggle, so it was unreachable from Control or Live.
+`Navigation.tsx` holds every race view — Roster, Control, Standings, Awards, Stats, Displays (formerly Live, replaced by #958 below) — and that is the only race navigation there is. There used to be a second: a `RaceModeToggle` rendered by four pages, offering Roster/Standings/Awards/Stats. Standings and Stats therefore appeared **twice**, two rows apart, and the same page was called Details in one and Roster in the other. Awards appeared only on the toggle, so it was unreachable from Control or Live.
 
 The merged row keeps the toggle's word — **Roster**, which is what the page calls itself — and Standings and RaceStats lost header rows that existed only to centre the toggle between two spacer divs.
 
@@ -98,7 +98,7 @@ The form had grown to one 500px modal column holding, in edit mode, the lock,
 a name, a date, a location, two five-option fieldsets, four numeric inputs,
 six checkboxes and — behind two of those — seven more text boxes and a radio
 group. An operator opening it to turn on the weight check scrolled past the
-scoring rules to find it. It is now four sections, one on screen at a time,
+scoring rules to find it. It is now six sections, one on screen at a time,
 with the same `SettingsNav` down the left that System Settings uses — the
 component went generic over its section id for this, and its two links out
 moved to `SystemSettings.tsx` as children, so there is one nav and one
@@ -115,15 +115,16 @@ both about what strangers read); *Appearance* (the per-race Display/
 Printables theme override, #1081 — sibling to *Words and names* rather than
 to *Displays* below it: both are about what a stranger at the event
 encounters, where *Displays* is one specific view's own call-to-action
-text). The blurbs deliberately name no built-in vocabulary, since the
+text); *Displays* (the QR code screen's headline and Wi-Fi guidance, #945).
+The blurbs deliberately name no built-in vocabulary, since the
 *Words and names* section exists so a race can replace it.
 
 **The create form is the wizard case and is flat**, exactly as the first run
 of System Settings is: `sectionsFor(false)` returns nothing and the form
-renders every field under the same four headings, so the create form teaches
-the vocabulary the edit form is later navigated by. *Words and names* holds
-nothing at all while creating — both controls are update-only — so it is
-absent there rather than an empty heading.
+renders every field under the first three headings (*Event*, *Scoring*,
+*Check-in*), so the create form teaches the vocabulary the edit form is later
+navigated by. *Words and names*, *Appearance*, and *Displays* are edit-only
+so they are absent there rather than empty headings.
 
 **Validation moved into `firstProblem`, the same way and for the same
 reason as the settings page.** The browser only validates the fields it is
@@ -525,15 +526,7 @@ writes and applies it independently of whether the save mutation succeeds.
 
 **The contrast suite checks a text token by role, not by prefix, and flags one a mechanical migration copied unchanged into every theme** ([#1060](https://github.com/dknowles2/trusty-track/issues/1060)). `#504`'s literal-to-token sweep carried each literal's light-mode value into all seven theme records — the right move for a mechanical migration — but nobody then gave `--wizard-*`, `--warning-notice-*` or `--caution-*` their own value under Under the Lights, the one dark App surface, and `themes.test.ts`'s own contrast suite filtered on `name.startsWith('--text-')`, which none of those three families match. The filter is `name.includes('text')` now, with a `TEXT_ON` map for the two families that pair with their own themed background rather than `--surface-color` (`--caution-text-color` against `--caution-bg-color`, `--warning-notice-text-color` against `--warning-bg-color`) — a prefix guards a naming convention, a role guards what the token actually is. A second test asks the inverse question: for every text-role App token, do all seven themes hold the identical value? A `true` answer is indistinguishable from a deliberate decision until somebody switches on the dark theme, which is exactly what let the three families above ship invisible to a green suite; the only escape is an explicit allowlist entry naming the reason, so a token that genuinely wants one value everywhere says so rather than going unnoticed.
 
-**Not attempted here: the ~140-file inline-style migration.** #498's own
-"Required groundwork" section calls this out as its own milestone, separate
-from adding the themes themselves. This feature converts the files Display
-and Printables theming actually depends on (stage 1) plus a representative
-slice of decoration (`--print-decor-strength` on the chequered band, the
-licence wash and the certificate guilloche; Clear Sight's `.racer-card`
-border) — most inline-styled screens still read literal colours and do not
-respond to a theme. `docs/reference/themes.md` and the landing page say so
-plainly, per the project's own honesty rule for partial coverage.
+**The inline-colour-literal migration landed in [#501](https://github.com/dknowles2/trusty-track/issues/501) (#504, #508).** #498 originally left the ~140-file inline-style sweep as its own milestone; #504 completed it across the app, #508 updated `docs/reference/themes.md` to match, and `tokenSystem.test.ts` + `themes.test.ts` now guard both CSS rules and theme contrast against regressions.
 
 ### Printables
 
@@ -571,13 +564,13 @@ Two rules there, both about what paper needs that a screen does not: a lane's th
 
 **CSV lives in `utils/csv.ts`**, not in whichever page needed it. `RaceStats` had the only copy and it quoted every field without escaping an embedded quote, so a car named `The "Beast"` produced a malformed row and silently shifted every later column. Use `downloadCsv` / `filenameFor`; don't inline a third.
 
-**The car label is a `DocumentSpec` card, not a heat-sheet-style document** ([#617](https://github.com/dknowles2/trusty-track/issues/617), stage 1 of 3). Unlike the heat sheet and the certificate — each a single full-page layout with its own module — a sheet of impound labels is exactly the "card repeated to a grid" shape `documents.ts` and `CarSticker.tsx` already model for pit passes, licences and check-in codes, so it is a fourth `DOCUMENTS` entry rather than a new print module. Sized for **Avery 5163** (2in x 4in shipping labels, 10 per Letter sheet, 2 columns x 5 rows): the vertical margin Avery's own template uses (0.5in top/bottom) already matches `PAGE_HEIGHT_IN`, but the horizontal one (0.156in each side) is narrower than the flat 0.5in every other document on this page assumes, so a literal 4in-wide card only clears the `widthIn * columns <= 7.5` check at one column. The card is 3.75in wide instead — two columns fill the 7.5in exactly, which keeps the sheet's count and grid (10 per sheet, 2x5) the same as Avery's, at the cost of a little unused margin inside each real die-cut label. No photo and no security wash, deliberately: this label goes under a car or on an impound box, not in a scout's pocket. The weight line and the "print before check-in" option (blank weight regardless of what is on file) are one card with a prop, not two components — the same shape `nameDisplay` already uses on the pit pass and the licence. Stage 3 (the docs pages) is follow-up work; stage 2 wired the card into the Printables picker, with `printBeforeCheckIn` set from an unchecked-by-default checkbox on the toolbar — a per-print option rather than a stored setting, deliberately unlike `?kind=` and `?racers=`, because the same sheet is printed twice on the day, blank before the scale opens and filled in afterwards, and a remembered choice would print the wrong one of the two half the time.
+**The car label is a `DocumentSpec` card, not a heat-sheet-style document** ([#617](https://github.com/dknowles2/trusty-track/issues/617)). Unlike the heat sheet and the certificate — each a single full-page layout with its own module — a sheet of impound labels is exactly the "card repeated to a grid" shape `documents.ts` and `CarSticker.tsx` already model for pit passes, licences and check-in codes, so it is a fourth `DOCUMENTS` entry rather than a new print module. Sized for **Avery 5163** (2in x 4in shipping labels, 10 per Letter sheet, 2 columns x 5 rows): the vertical margin Avery's own template uses (0.5in top/bottom) already matches `PAGE_HEIGHT_IN`, but the horizontal one (0.156in each side) is narrower than the flat 0.5in every other document on this page assumes, so a literal 4in-wide card only clears the `widthIn * columns <= 7.5` check at one column. The card is 3.75in wide instead — two columns fill the 7.5in exactly, which keeps the sheet's count and grid (10 per sheet, 2x5) the same as Avery's, at the cost of a little unused margin inside each real die-cut label. No photo and no security wash, deliberately: this label goes under a car or on an impound box, not in a scout's pocket. The weight line and the "print before check-in" option (blank weight regardless of what is on file) are one card with a prop, not two components — the same shape `nameDisplay` already uses on the pit pass and the licence. `printBeforeCheckIn` is set from an unchecked-by-default checkbox on the toolbar — a per-print option rather than a stored setting, deliberately unlike `?kind=` and `?racers=`, because the same sheet is printed twice on the day, blank before the scale opens and filled in afterwards, and a remembered choice would print the wrong one of the two half the time.
 
 **`/race/:raceId/print` is also the print hub** ([#957](https://github.com/dknowles2/trusty-track/issues/957)). Printing had four front doors — this page, the schedule's **Heat sheet**, the Standings page's **Print results**, and the Awards page's **Print certificates** — each defensible on its own (the reasoning for every placement above still holds, and none of them moved), but nothing listed all seven documents in one place, so an operator had to already know which page owned the one they wanted. `Printables.tsx` now renders a second row of cards alongside the four `DOCUMENTS` above — **Heat sheet**, **Results sheet**, **Certificates** — each an ordinary `Link` to the page that draws it, listed in `OTHER_DOCUMENTS` rather than folded into `documents.ts`'s `DOCUMENTS`: those are sheet geometry a card on *this* page is rendered from, and these are routes to somewhere else entirely. Three doors were widened to reach the hub rather than a document of their own: the roster's overflow entry is **Print…**, not **Print**, since it now opens a picker of seven rather than printing one thing outright; Home's own **⋯** row menu gained a **Print** entry beside **Roster**/**Standings**/**Edit race** ([#847](https://github.com/dknowles2/trusty-track/issues/847)'s menu), so a visitor back the next morning for certificates does not have to open the roster first; and the setup checklist's **Print pit passes** step navigates to `/race/:raceId/print?kind=pit-pass` rather than the bare hub, preselecting the one document that step is actually about. The checklist step's own `done` rule is untouched — see `setupChecklist.ts` and [#917](https://github.com/dknowles2/trusty-track/pull/917) — and, worth knowing before adding a test for it: that rule (`checkedInCount > 0 || isLocked`) is identical to the **checkin** step's, so printables always finishes at the same instant checkin does and can never actually be the checklist's "next" step in a real progression. `RaceDetails.test.tsx` exercises the `onAction.printables` wiring against a stubbed `SetupChecklist` for that reason, rather than trying to reach it end-to-end.
 
 ### Photo cropping
 
-`frontend/src/components/ui/imageEdit.ts` and `ImageCropModal.tsx` — issue #619, stage 1 of 4. Photos are taken in a hurry at the check-in table: sideways, off-centre, with the car occupying a corner of the frame. Nothing in the app could fix that short of retaking the picture.
+`frontend/src/components/ui/imageEdit.ts` and `ImageCropModal.tsx` ([#619](https://github.com/dknowles2/trusty-track/issues/619), extended with non-destructive recropping in [#1241](https://github.com/dknowles2/trusty-track/issues/1241)). Photos are taken in a hurry at the check-in table: sideways, off-centre, with the car occupying a corner of the frame. Nothing in the app could fix that short of retaking the picture.
 
 **Editing is client-side, on a canvas, before anything uploads.** `ImageCropModal` draws the rotated photo onto an offscreen canvas, lifts the crop rectangle off it, and hands back a `data:image/jpeg` URL through `onConfirm` — the same shape `uploadImage` already takes from `BulkPhotoUploadModal` and `CameraCapture`. The server never sees the original: nothing here talks to the network, and what does cross it later is already small (`outputSize` caps the longer edge at 1024px, since these travel over venue wifi as data URLs, not files).
 

@@ -73,8 +73,7 @@ HTTPS is forced on purpose (#593), not a default that happened to stick. `compon
 
 ### Finding the instance: mDNS
 
-`backend/services/discovery.py` (#723, stages 1-2 — a fourth stage,
-documentation, is #723's own remaining item). The same reasoning as
+`backend/services/discovery.py` ([#723](https://github.com/dknowles2/trusty-track/issues/723)). The same reasoning as
 `networkAddresses` (#414) one level up: an operator otherwise finds this
 machine's address by leaving the app — `ipconfig`, a Mac's Wi-Fi details
 panel, `hostname -I` — and typing four numbers a DHCP lease can change out

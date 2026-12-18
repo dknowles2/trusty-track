@@ -3,7 +3,7 @@ paths:
   - backend/api/auth.py
   - backend/api/demo_policy.py
   - backend/api/race_lock.py
-  - backend/api/schema.py
+  - backend/api/schema/**
   - backend/api/main.py
   - backend/domain/audit.py
   - backend/demo_mode.py
@@ -75,7 +75,12 @@ The whole feature exists because two things are one click from ending a public i
 ```python
 schema = strawberry.Schema(
     ...,
-    extensions=[RolePolicyExtension, DemoPolicyExtension, AuditExtension],
+    extensions=[
+        RaceLockExtension,
+        RolePolicyExtension,
+        DemoPolicyExtension,
+        AuditExtension,
+    ],
 )
 ```
 
@@ -143,7 +148,7 @@ The version it stamps is `0.0.0-dev-<short sha>` — `backend/version.py`'s own 
 
 `/health` is polled after the deploy, and that is not decoration: Cloud Run calls a revision healthy as soon as the container answers on `$PORT`, which happens before seeding has finished — and with `--min-instances=0` there is nothing running to ask until somebody asks, so the check doubles as the cold start.
 
-**Cold start was measured, not optimised.** The plan assumed several seconds; it is about 0.7 — 0.41 s of Python import, 0.15 s for all 24 migrations on a fresh database, 0.13 s to seed (an M-series Mac, warm caches). An at-head `alembic upgrade` costs nothing measurable and `pillow_heif` is 7 ms of the import, so all four proposed cuts — skipping the at-head migration, baking a seeded database into the image, lazy-importing `pillow_heif`, and a startup CPU boost — were worthless or invisible. Re-measure before reviving any of them.
+**Cold start was measured, not optimised.** The plan assumed several seconds; when measured it was about 0.7 s — 0.41 s of Python import, 0.15 s for all 24 migrations at the time on a fresh database, 0.13 s to seed (an M-series Mac, warm caches). An at-head `alembic upgrade` costs nothing measurable and `pillow_heif` is 7 ms of the import, so all four proposed cuts — skipping the at-head migration, baking a seeded database into the image, lazy-importing `pillow_heif`, and a startup CPU boost — were worthless or invisible. Re-measure before reviving any of them.
 
 **`TRUSTYTRACK_ALLOWED_ORIGINS` narrows CORS**, defaulting to today's `*`. The wildcard's justification is a LAN — a display or a phone on venue wifi loads the page from this origin, and the PIN is what the server checks. On a public origin it does not hold: `VIEWER` is the no-credential default and a viewer can read a roster.
 
