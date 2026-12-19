@@ -2383,3 +2383,229 @@ async def test_status_emits_none_place_for_dnf_and_seconds_rejects_inf():
         seconds(b"inf")
     with pytest.raises(ValueError):
         seconds(b"nan")
+
+
+# ===========================================================================
+# Round 8 regression tests (#68, #69)
+# ===========================================================================
+
+
+@pytest.mark.anyio
+async def test_proxy_write_failures_fault_uniformly_across_all_callers(
+    db, timer_session_factory
+):
+    """#68 #2 / #69 B2: Proxy write failures in force_results, nudge_if_unidentified,
+    release_start_gate, and _query_lane_count must all transition to FAULT and
+    stop polling/ack watches."""
+
+    async def failing_write(_data: bytes) -> None:
+        raise TimeoutError("WS write timeout")
+
+    # 1) force_results with partial results saves to DB AND enters FAULT
+    _race, track, racers, make_heat = _setup_race_and_heats(db, lane_count=2)
+    heat = make_heat(1, racers)
+    mgr = TimerManager(
+        track_id=track.id, device=MICROWIZARD, session_factory=timer_session_factory
+    )
+    mgr.set_write_fn(failing_write)
+    mgr._state = TimerState.RUNNING
+    mgr._active_heat_id = heat.id
+    mgr._active_heat_kind = models.HeatKind.OFFICIAL
+    mgr._results_heat_id = heat.id
+    mgr._lane_mask = 0b11
+    mgr._racer_by_lane = {1: racers[0].id, 2: racers[1].id}
+    mgr._racer_mapping_known = True
+    mgr._pending_results = {1: LaneResult(lane=1, time_seconds=3.33, place=1)}
+    await mgr.force_results()
+    assert mgr._state is TimerState.FAULT
+    assert mgr._active_heat_id is None
+    await mgr.stop()
+
+    # 2) nudge_if_unidentified faults on proxy write error (no 5s/6s spin)
+    mgr2 = TimerManager(track_id=701, device=MICROWIZARD)
+    mgr2.set_write_fn(failing_write)
+    mgr2._state = TimerState.CONNECTED
+    assert await mgr2.nudge_if_unidentified() is False
+    assert mgr2._state is TimerState.FAULT
+    await mgr2.stop()
+
+    # 3) release_start_gate faults on proxy write error
+    mgr3 = TimerManager(track_id=702, device=MICROWIZARD, remote_start_installed=True)
+    mgr3.set_write_fn(failing_write)
+    mgr3._state = TimerState.ARMED
+    err = await mgr3.release_start_gate()
+    assert err is not None
+    assert mgr3._state is TimerState.FAULT
+    await mgr3.stop()
+
+    # 4) _query_lane_count faults on proxy write error
+    mgr4 = TimerManager(track_id=703, device=CHAMP)
+    mgr4.set_write_fn(failing_write)
+    mgr4._state = TimerState.IDLE
+    await mgr4._query_lane_count()
+    assert mgr4._state is TimerState.FAULT
+    await mgr4.stop()
+
+
+@pytest.mark.anyio
+async def test_post_reboot_gate_closed_during_settle_still_runs_setup_and_rearms():
+    """#68 #1: Receiving GateClosed during the 1.0s post-reboot settle must NOT
+    skip initialization_commands() or _rearm_active_heat_locked()."""
+    import re
+
+    from backend.services.timer.devices.base import (
+        Event,
+        HeatPrep,
+        Matcher,
+        TimerProfile,
+    )
+
+    profile = TimerProfile(
+        key="test_gate_closed",
+        name="Test Gate Closed",
+        setup=(b"INIT",),
+        heat_prep=HeatPrep(arm=b"ARM"),
+        matchers=(Matcher(pattern=re.compile(rb"^CLOSED$"), event=Event.GATE_CLOSED),),
+        gate_state_is_knowable=True,
+    )
+    sent: list[bytes] = []
+
+    async def fake_write(data: bytes) -> None:
+        sent.append(data)
+
+    mgr = TimerManager(track_id=704, device=profile)
+    mgr.set_write_fn(fake_write)
+    mgr._state = TimerState.CONNECTED
+    mgr._active_heat_id = 5
+    mgr._lane_mask = 0b11
+    mgr._init_sent_for_gen = -1  # settle sleep hasn't sent setup yet
+
+    # Pushed GateClosed arrives during settle
+    await mgr.receive_bytes(b"CLOSED\r\n")
+    assert mgr._init_sent_for_gen == mgr._connect_generation
+    assert sent == [b"INIT", b"ARM"]
+    assert mgr._state is TimerState.READY
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_pinned_ports_updated_synchronously_and_adopt_does_not_pin():
+    """#68 #3 / #69 B3: start_backend_direct(port) pins synchronously, while
+    start_backend_direct(None) / adopt() does not promote an autodetected port
+    into _PINNED_PORTS."""
+    from unittest.mock import AsyncMock
+
+    mgr = TimerManager(track_id=705, device=MICROWIZARD)
+    with patch.object(mgr, "connect_direct", new_callable=AsyncMock):
+        task = mgr.start_backend_direct("/dev/ttyUSB_R8_PIN")
+        # Pinned synchronously before _runner even executes
+        assert manager_module._PINNED_PORTS.get(705) == "/dev/ttyUSB_R8_PIN"
+        await task
+
+    with patch.object(mgr, "autodetect", new_callable=AsyncMock):
+        task2 = mgr.start_backend_direct(None)
+        assert 705 not in manager_module._PINNED_PORTS
+        await task2
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_record_results_clears_results_heat_id_and_abort_clears_abandoned_overlay(
+    db, timer_session_factory
+):
+    """#69 B1: _record_results() clears _results_heat_id so clearing the heat
+    later cannot resurrect ghost pending results; abort_heat(expected_heat_id=H)
+    also clears lingering pending overlay when H was abandoned."""
+    _race, track, racers, make_heat = _setup_race_and_heats(db, lane_count=2)
+    heat = make_heat(1, racers)
+
+    mgr = TimerManager(
+        track_id=track.id, device=FAKE, session_factory=timer_session_factory
+    )
+    await mgr.prepare_heat(
+        heat.id,
+        models.HeatKind.OFFICIAL,
+        lane_mask=0b11,
+        racer_by_lane={1: racers[0].id, 2: racers[1].id},
+    )
+    await mgr.inject_event(RaceStarted())
+    await mgr.inject_event(LaneResult(lane=1, time_seconds=3.1, place=1))
+    await mgr.inject_event(LaneResult(lane=2, time_seconds=3.2, place=2))
+    assert mgr._state is TimerState.IDLE
+    assert mgr.status().results_heat_id is None
+
+    # Now simulate an abandoned heat holding a pending overlay
+    mgr._results_heat_id = heat.id
+    mgr._pending_results = {1: LaneResult(lane=1, time_seconds=3.1, place=1)}
+    await mgr.abort_heat(expected_heat_id=heat.id)
+    assert mgr._results_heat_id is None
+    assert mgr._pending_results == {}
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_lane_count_query_ignores_zero_and_one_setup_replies():
+    """#69 B4: Single-digit 0/1 setup replies (e.g. Champ `rs`) must not close
+    _lane_count_window_until or corrupt _reported_lane_count."""
+    mgr = TimerManager(track_id=706, device=CHAMP)
+    mgr._state = TimerState.IDLE
+    mgr._lane_count_window_until = asyncio.get_running_loop().time() + 5.0
+
+    await mgr.receive_bytes(b"0\r\n")
+    assert mgr._reported_lane_count is None
+    assert mgr._lane_count_window_until > 0.0
+
+    await mgr.receive_bytes(b"1\r\n")
+    assert mgr._reported_lane_count is None
+    assert mgr._lane_count_window_until > 0.0
+
+    await mgr.receive_bytes(b"4\r\n")
+    assert mgr._reported_lane_count == 4
+    assert mgr._lane_count_window_until == 0.0
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_armed_heat_is_stale_detects_track_move_and_anonymous_free_race_reuse(
+    db, timer_session_factory
+):
+    """#69 B5: _armed_heat_is_stale detects race track reassignment and rowid
+    reuse of an anonymous Free Race heat (racer_by_lane={})."""
+    race, track, racers, make_heat = _setup_race_and_heats(db, lane_count=2)
+    other_track = crud.create_track(
+        db,
+        schemas.TrackCreate(
+            name="Other Track", lane_count=2, timer_type=models.TimerType.FAKE
+        ),
+    )
+    heat = make_heat(1, racers)
+
+    # 1) Track reassignment detected
+    mgr = TimerManager(
+        track_id=track.id, device=FAKE, session_factory=timer_session_factory
+    )
+    await mgr.prepare_heat(
+        heat.id,
+        models.HeatKind.OFFICIAL,
+        lane_mask=0b11,
+        racer_by_lane={1: racers[0].id, 2: racers[1].id},
+    )
+    race.track_id = other_track.id
+    db.commit()
+    assert mgr._armed_heat_is_stale(db, heat) is not None
+    await mgr.stop()
+
+    # 2) Anonymous Free Race (racer_by_lane={}) catches rowid reuse with racers
+    race.track_id = track.id
+    db.commit()
+    mgr2 = TimerManager(
+        track_id=track.id, device=FAKE, session_factory=timer_session_factory
+    )
+    await mgr2.prepare_heat(
+        heat.id,
+        models.HeatKind.FREE,
+        lane_mask=0b11,
+        racer_by_lane={},
+    )
+    assert mgr2._armed_heat_is_stale(db, heat) is not None
+    await mgr2.stop()

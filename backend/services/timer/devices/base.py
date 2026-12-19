@@ -690,7 +690,7 @@ class TimerProfile:
                     time_seconds=_read(matcher.time, match, 0.0),
                     place=int(_read(matcher.place, match, 0)),
                 )
-        except ValueError as exc:
+        except (ValueError, OverflowError) as exc:
             logger.warning(
                 "%s: ignoring malformed match %r: %s",
                 self.name,

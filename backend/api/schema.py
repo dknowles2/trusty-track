@@ -5073,12 +5073,15 @@ class Mutation:
         # answers the real question, the same reasoning `setThemes` already
         # uses for its own install-wide broadcast.
         existing = db.query(models.Race).filter(models.Race.id == id).first()
+        previous_track_id = existing.track_id if existing else None
         previous_display_theme = existing.display_theme if existing else None
         previous_printables_theme = existing.printables_theme if existing else None
         updated = typing.cast(
             Any, crud.update_race(db, race_id=id, race_update=race_update)
         )
         if updated is not None:
+            if updated.track_id != previous_track_id:
+                await _revalidate_timers(info)
             # A rename is what the browser tab's title reads (#300) — the
             # rest of `race` (dates, location…) is not shown in the nav, but
             # there is no cheap way to tell a rename from any other field
@@ -6664,10 +6667,11 @@ class Mutation:
             ),
         )
         # Recording here can re-field a later championship round (#50).
-        # If the operator saved finished results (Override/Skip) for the heat
-        # currently armed/running on the timer, disarm the timer so the next
-        # heat can be armed and late sensor trips cannot overwrite the save.
-        if updated_heat and domain_heat_session.is_recorded(results):
+        # If the operator saved OR cleared results for the heat currently
+        # armed/running or holding a pending overlay on the timer, disarm/clear
+        # the timer so late sensor trips or sticky pending_results cannot
+        # resurrect deleted times or overwrite the save.
+        if updated_heat:
             race = (
                 db.query(models.Race)
                 .filter(models.Race.id == updated_heat.race_id)
@@ -7906,16 +7910,13 @@ class Mutation:
             ),
         )
         if updated:
-            if domain_heat_session.is_recorded(lane_results):
-                race = (
-                    db.query(models.Race)
-                    .filter(models.Race.id == updated.race_id)
-                    .first()
-                )
-                if race is not None and race.track_id is not None:
-                    mgr = info.context.get("timer_managers", {}).get(race.track_id)
-                    if mgr is not None:
-                        await mgr.abort_heat(expected_heat_id=heat_id)
+            race = (
+                db.query(models.Race).filter(models.Race.id == updated.race_id).first()
+            )
+            if race is not None and race.track_id is not None:
+                mgr = info.context.get("timer_managers", {}).get(race.track_id)
+                if mgr is not None:
+                    await mgr.abort_heat(expected_heat_id=heat_id)
             await _purge_older_replays(db, updated.race_id, heat_id)
             await _publish_race_state(updated.race_id)
         return updated
