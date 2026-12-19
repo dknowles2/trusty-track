@@ -6,7 +6,7 @@ import { AlertProvider } from '../../../context/AlertContext';
 import Navigation from './Navigation';
 import * as Urql from 'urql';
 import { readLastRace, writeLastRace } from '../lastRace';
-import { GET_RACES_NAV } from '../graphql/queries';
+import { GET_RACES_NAV, INITIAL_CONFIG_QUERY } from '../graphql/queries';
 
 vi.mock('urql', async () => {
     const actual = await vi.importActual('urql');
@@ -447,6 +447,92 @@ describe('Navigation Component', () => {
             } finally {
                 Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: origInnerWidth });
             }
+        });
+    });
+
+    // #1456: the PIN padlock used to live only inside the mobile drawer footer,
+    // hiding it from the top header bar on narrow viewports (and rendering the
+    // locked icon white-on-white inside the drawer).
+    describe('mobile header unlock button (#1456)', () => {
+        function mockPinConfig(pinRequired: boolean, isOperator: boolean) {
+            const racesNavResult = [
+                { data: { races: [{ id: 1, name: 'Race 1', isLocked: false }] }, fetching: false, error: undefined },
+                vi.fn(),
+            ];
+            const configResult = [
+                {
+                    data: {
+                        initialConfig: {
+                            version: '1.0.0',
+                            pinRequired,
+                            isOperator,
+                        },
+                    },
+                    fetching: false,
+                    error: undefined,
+                },
+                vi.fn(),
+            ];
+            mockUseQuery.mockImplementation((args: { query: unknown }) =>
+                args.query === INITIAL_CONFIG_QUERY ? configResult : racesNavResult,
+            );
+        }
+
+        it('shows the lock button in the mobile top header bar without opening the drawer', () => {
+            Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 500 });
+            mockPinConfig(true, false);
+
+            render(
+                <AlertProvider>
+                    <MemoryRouter>
+                        <Navigation />
+                    </MemoryRouter>
+                </AlertProvider>
+            );
+
+            const unlockBtn = screen.getByLabelText('Enter the PIN to make changes');
+            expect(unlockBtn).toBeVisible();
+            // Not inside the closed mobile drawer.
+            const drawer = screen.getByTestId('mobile-drawer');
+            expect(within(drawer).queryByLabelText('Enter the PIN to make changes')).not.toBeInTheDocument();
+
+            // Clicking opens the PIN dialog directly from the mobile header.
+            fireEvent.click(unlockBtn);
+            expect(screen.getByRole('dialog', { name: 'Enter PIN' })).toBeVisible();
+        });
+
+        it('shows the unlocked padlock in the mobile top header bar when already unlocked', () => {
+            Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 500 });
+            mockPinConfig(true, true);
+
+            render(
+                <AlertProvider>
+                    <MemoryRouter initialEntries={['/race/1']}>
+                        <Navigation />
+                    </MemoryRouter>
+                </AlertProvider>
+            );
+
+            const forgetBtn = screen.getByLabelText('Forget the PIN on this device');
+            expect(forgetBtn).toBeVisible();
+            const drawer = screen.getByTestId('mobile-drawer');
+            expect(within(drawer).queryByLabelText('Forget the PIN on this device')).not.toBeInTheDocument();
+        });
+
+        it('hides the lock button on mobile when no PIN is configured', () => {
+            Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 500 });
+            mockPinConfig(false, true);
+
+            render(
+                <AlertProvider>
+                    <MemoryRouter>
+                        <Navigation />
+                    </MemoryRouter>
+                </AlertProvider>
+            );
+
+            expect(screen.queryByLabelText('Enter the PIN to make changes')).not.toBeInTheDocument();
+            expect(screen.queryByLabelText('Forget the PIN on this device')).not.toBeInTheDocument();
         });
     });
 });

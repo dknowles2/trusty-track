@@ -468,25 +468,33 @@ export default function Navigation() {
             </div>
           )}
 
-          {/* Mobile: Hamburger Menu Button */}
+          {/* Mobile: Unlock Button & Hamburger Menu Button. Keeping the
+              padlock in the top bar (rather than only inside the mobile
+              drawer) makes it reachable without opening the menu, sits it on
+              `--scouting-blue` where `--on-primary-color` stays readable
+              when locked, and keeps its fixed PIN dialog outside the
+              drawer's `transform` containing block (#1456). */}
           {isMobile && (
-            <button
-              onClick={() => setIsMobileMenuOpen(true)}
-              aria-label="Open Menu"
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--on-primary-color)',
-                padding: '8px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}
-            >
-              <Icon path={mdiMenu} size={1.2} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+              {pinRequired && <UnlockButton isOperator={isOperator} />}
+              <button
+                onClick={() => setIsMobileMenuOpen(true)}
+                aria-label="Open Menu"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--on-primary-color)',
+                  padding: '8px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0
+                }}
+              >
+                <Icon path={mdiMenu} size={1.2} />
+              </button>
+            </div>
           )}
         </div>
 
@@ -635,14 +643,6 @@ export default function Navigation() {
 
               {/* Drawer Footer - Pinned Settings */}
               <div style={{ borderTop: '1px solid var(--divider-color)', padding: '1rem' }}>
-                {/* The drawer is a second navigation surface, not a mirror of
-                    the header — a phone at the check-in desk only ever sees
-                    this one, so the lock has to be reachable from here too. */}
-                {pinRequired && (
-                  <div style={{ display: 'flex', justifyContent: 'center', paddingBottom: '0.8rem' }}>
-                    <UnlockButton isOperator={isOperator} />
-                  </div>
-                )}
                 <Link
                   to="/system-settings"
                   onClick={() => setIsMobileMenuOpen(false)}
