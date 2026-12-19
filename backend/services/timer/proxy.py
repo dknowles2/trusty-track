@@ -216,19 +216,21 @@ class ProxySession:
             return
 
         try:
-            profile = await self._identify()
+            profile, banner_lines = await self._identify()
         except asyncio.CancelledError:
             raise
         except Exception:
             logger.exception("Timer %d: proxy probe failed", self._manager.track_id)
             self._transport_failed = True
             profile = None
+            banner_lines = ()
 
         if profile is not None:
             await self._manager.adopt_profile(
                 profile,
                 write_fn=self._transport.send,
                 on_ready=self._finish_handover,
+                banner_lines=banner_lines,
             )
             return
 
@@ -280,14 +282,14 @@ class ProxySession:
                 pending,
             )
 
-    async def _identify(self) -> TimerProfile | None:
+    async def _identify(self) -> tuple[TimerProfile | None, tuple[bytes, ...]]:
         for profile in self._candidates:
             if not await self._reopen(profile):
                 # The browser never came back. Every remaining candidate would
                 # wait the same way, so stop rather than spend the operator's
                 # time proving it (and do not retry fallback for another 5s).
                 self._transport_failed = True
-                return None
+                return None, ()
 
             matcher = probe.BannerMatcher(profile)
             self._drain()
@@ -309,9 +311,9 @@ class ProxySession:
                     profile.name,
                     banner,
                 )
-                return profile
+                return profile, matcher.lines
 
-        return None
+        return None, ()
 
     async def _reopen(self, profile: TimerProfile) -> bool:
         """Get the port open with ``profile``'s framing. False if it never is.

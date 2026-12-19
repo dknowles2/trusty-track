@@ -138,7 +138,7 @@ async def reconfigure_timer_device(
     manager: TimerManager,
     device: devices.TimerProfile,
     *,
-    close_existing_ws: bool,
+    close_existing_ws: bool = True,
     reason: str = "Track timer configuration changed",
 ) -> None:
     """Atomically close any active proxy WS and swap the manager's device.
@@ -159,9 +159,19 @@ async def reconfigure_timer_device(
         await manager.set_device(device)
 
 
-async def close_all_timer_ws(reason: str = "Server shutting down") -> None:
-    """Close and remove all active proxy WebSockets."""
-    for track_id in list(TIMER_WS_CONNECTIONS.keys()):
+async def close_all_timer_ws(
+    reason: str = "Server shutting down",
+    *,
+    extra_track_ids: list[int] | None = None,
+) -> None:
+    """Close and remove all active proxy WebSockets, including any mid-takeover."""
+    locks = _TIMER_WS_LOCKS_BY_LOOP.get(asyncio.get_running_loop())
+    track_ids = set(TIMER_WS_CONNECTIONS.keys())
+    if extra_track_ids:
+        track_ids.update(extra_track_ids)
+    if locks:
+        track_ids.update(locks.keys())
+    for track_id in list(track_ids):
         await close_timer_ws(track_id, reason=reason, prune=True)
 
 
@@ -406,9 +416,10 @@ async def lifespan(_app: FastAPI):
 
     # Snapshot and clear TIMER_MANAGERS before awaiting close/stop so no
     # concurrent WebSocket can attach to a stopping manager.
+    track_ids = list(TIMER_MANAGERS.keys())
     managers = list(TIMER_MANAGERS.values())
     TIMER_MANAGERS.clear()
-    await close_all_timer_ws("Server shutting down")
+    await close_all_timer_ws("Server shutting down", extra_track_ids=track_ids)
     for manager in managers:
         try:
             await manager.stop()
@@ -1006,9 +1017,10 @@ async def restore_backup(
     # (#9), and the track ids they are keyed on are about to change. Snapshot
     # and clear TIMER_MANAGERS *before* closing WebSockets / stopping managers
     # so no concurrent WebSocket can attach to a manager being torn down.
+    track_ids = list(TIMER_MANAGERS.keys())
     managers = list(TIMER_MANAGERS.values())
     TIMER_MANAGERS.clear()
-    await close_all_timer_ws("Database restored")
+    await close_all_timer_ws("Database restored", extra_track_ids=track_ids)
     for manager in managers:
         try:
             await manager.stop()
@@ -1450,6 +1462,12 @@ async def timer_websocket(websocket: WebSocket, track_id: int):
                 await prev_websocket.close(
                     code=4000, reason="Another connection took over this timer"
                 )
+            # Re-verify manager identity after awaiting takeover teardown in
+            # case restore_backup/shutdown cleared TIMER_MANAGERS meanwhile.
+            if TIMER_MANAGERS.get(track_id) is not manager:
+                with suppress(Exception):
+                    await websocket.close(code=4000, reason="Track no longer active")
+                return
 
         # Everything ordered — asking for the port, walking the candidate
         # profiles, handing the identified device (and write_fn) to the manager

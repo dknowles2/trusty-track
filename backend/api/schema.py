@@ -3797,10 +3797,16 @@ def _build_heat_session(
         )
     )
 
+    active_matches = (
+        status is not None and heat is not None and status.active_heat_id == heat.id
+    )
+
     return HeatSession(
         track_id=track_id,
         heat_id=heat.id if heat is not None else None,
-        phase=domain_heat_session.phase(stored, status.state if status else None),
+        phase=domain_heat_session.phase(
+            stored, status.state if active_matches and status is not None else None
+        ),
         timer_state=status.state if status else "DISCONNECTED",
         lanes=(
             _live_lanes(
@@ -6050,29 +6056,23 @@ class Mutation:
                         id,
                         mgr,
                         device,
-                        close_existing_ws=(
-                            old_timer_type == models.TimerType.AUTO_DETECT_PROXY
-                        ),
+                        close_existing_ws=True,
                         reason="Track timer configuration changed",
                     )
                 else:
                     await mgr.set_device(device)
 
             # If backend-direct mode, handle connection
-            if track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
-                if (
-                    track.serial_port != old_serial_port
-                    or track.timer_type != old_timer_type
-                    or track.timer_profile != old_profile
-                ):
-                    _start_backend_direct(
-                        mgr,
-                        track.serial_port,
-                        _chosen_profile_for(updated_track),
-                    )
-            elif old_timer_type == models.TimerType.AUTO_DETECT_BACKEND:
-                # Stopped being backend-direct, ensure it's closed
-                await mgr.stop()
+            if track.timer_type == models.TimerType.AUTO_DETECT_BACKEND and (
+                track.serial_port != old_serial_port
+                or track.timer_type != old_timer_type
+                or track.timer_profile != old_profile
+            ):
+                _start_backend_direct(
+                    mgr,
+                    track.serial_port,
+                    _chosen_profile_for(updated_track),
+                )
 
         return updated_track
 
@@ -6669,6 +6669,19 @@ class Mutation:
             ),
         )
         # Recording here can re-field a later championship round (#50).
+        # If the operator saved finished results (Override/Skip) for the heat
+        # currently armed/running on the timer, disarm the timer so the next
+        # heat can be armed and late sensor trips cannot overwrite the save.
+        if updated_heat and domain_heat_session.is_recorded(results):
+            race = (
+                db.query(models.Race)
+                .filter(models.Race.id == updated_heat.race_id)
+                .first()
+            )
+            if race is not None and race.track_id is not None:
+                mgr = info.context.get("timer_managers", {}).get(race.track_id)
+                if mgr is not None and mgr._active_heat_id == heat_id:
+                    await mgr.abort_heat()
         await _revalidate_timers(info)
         if updated_heat:
             # An earlier heat's replay clip is now stale (#177 stage 1a).
@@ -7080,26 +7093,21 @@ class Mutation:
                             db_track.id,
                             mgr,
                             device,
-                            close_existing_ws=(
-                                old_timer_type == models.TimerType.AUTO_DETECT_PROXY
-                            ),
+                            close_existing_ws=True,
                             reason="Track timer configuration changed",
                         )
                     else:
                         await mgr.set_device(device)
-                if input_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
-                    if (
-                        input_track.serial_port != old_serial_port
-                        or input_track.timer_type != old_timer_type
-                        or input_track.timer_profile != old_profile
-                    ):
-                        _start_backend_direct(
-                            mgr,
-                            input_track.serial_port,
-                            _chosen_profile_for(db_track),
-                        )
-                elif old_timer_type == models.TimerType.AUTO_DETECT_BACKEND:
-                    await mgr.stop()
+                if input_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND and (
+                    input_track.serial_port != old_serial_port
+                    or input_track.timer_type != old_timer_type
+                    or input_track.timer_profile != old_profile
+                ):
+                    _start_backend_direct(
+                        mgr,
+                        input_track.serial_port,
+                        _chosen_profile_for(db_track),
+                    )
 
         # Delete tracks the operator removed from the list. The manager is
         # stopped only once `crud.delete_track` actually succeeds — stopping
@@ -7323,6 +7331,18 @@ class Mutation:
         if existing is not None:
             return typing.cast(Any, existing)
         new_race = typing.cast(Any, crud.create_practice_race(db))
+        # Ensure the practice race's FAKE track has a registered TimerManager
+        # immediately (on real-timer venues `crud.create_practice_race` inserts
+        # a fresh FAKE track row).
+        timer_managers = info.context.get("timer_managers")
+        if (
+            timer_managers is not None
+            and new_race.track_id is not None
+            and new_race.track_id not in timer_managers
+        ):
+            practice_track = crud.get_track(db, new_race.track_id)
+            if practice_track is not None:
+                timer_managers[practice_track.id] = _manager_for(practice_track, info)
         # Inserts a race the same as createRace, and #300's signal is a rule
         # about every insert into `races`, not just the ones reached through
         # the ordinary form.
@@ -7891,6 +7911,16 @@ class Mutation:
             ),
         )
         if updated:
+            if domain_heat_session.is_recorded(lane_results):
+                race = (
+                    db.query(models.Race)
+                    .filter(models.Race.id == updated.race_id)
+                    .first()
+                )
+                if race is not None and race.track_id is not None:
+                    mgr = info.context.get("timer_managers", {}).get(race.track_id)
+                    if mgr is not None and mgr._active_heat_id == heat_id:
+                        await mgr.abort_heat()
             await _purge_older_replays(db, updated.race_id, heat_id)
             await _publish_race_state(updated.race_id)
         return updated
@@ -8200,17 +8230,20 @@ class Subscription:
         """
         timer_managers = info.context.get("timer_managers", {})
         mgr = timer_managers.get(track_id)
+
         # Only subscribe to `timer_serial_log:{track_id}` when the GraphQL
-        # selection actually asks for `serialLog`, avoiding 4 Hz gate-poll
-        # fanout to spectator/badge subscribers that never read serial logs.
-        wants_serial_log = False
-        for field in getattr(info, "selected_fields", ()):
-            for sel in getattr(field, "selections", ()):
-                if getattr(sel, "name", None) == "status":
-                    for sub in getattr(sel, "selections", ()):
-                        if getattr(sub, "name", None) in ("serialLog", "serial_log"):
-                            wants_serial_log = True
-                            break
+        # selection actually asks for `serialLog` (recursing through fragments).
+        def _selects_field(nodes: Any, names: set[str]) -> bool:
+            for node in nodes or ():
+                if getattr(node, "name", None) in names:
+                    return True
+                if _selects_field(getattr(node, "selections", ()), names):
+                    return True
+            return False
+
+        wants_serial_log = _selects_field(
+            getattr(info, "selected_fields", ()), {"serialLog", "serial_log"}
+        )
         channels = [f"timer_state:{track_id}"]
         if wants_serial_log:
             channels.append(f"timer_serial_log:{track_id}")

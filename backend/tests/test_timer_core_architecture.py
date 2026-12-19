@@ -1447,3 +1447,228 @@ async def test_adopt_profile_write_failure_faults_and_proxy_no_double_reopen():
     assert mgr2.status().last_error is not None
     await mgr.stop()
     await mgr2.stop()
+
+
+# ---------------------------------------------------------------------------
+# Round 5 regression tests (#43, #44, #45)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.anyio
+async def test_unprobeable_profile_reaches_idle_and_autodetect_reports_clearly():
+    """NEWBOLD (empty identification/probe/on_connect) must transition to IDLE
+    on connect_proxy/connect_direct, not wedge in CONNECTED."""
+    mgr = TimerManager(track_id=1, device=NEWBOLD)
+
+    async def noop_write(_data: bytes) -> None:
+        pass
+
+    await mgr.connect_proxy(NEWBOLD, noop_write)
+    assert mgr._state is TimerState.IDLE
+
+    # autodetect([NEWBOLD]) reports clearly that it cannot be auto-detected
+    res = await mgr.autodetect([NEWBOLD])
+    assert res is None
+    assert mgr.status().last_error is not None
+    assert "cannot be auto-detected" in mgr.status().last_error
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_arming_during_reboot_sleep_orders_setup_before_arm(monkeypatch):
+    """If prepare_heat runs during a 1.0s post-reboot sleep, setup commands
+    (N1/N2) must be sent BEFORE arm commands (MG/LR), never after."""
+    orig_sleep = asyncio.sleep
+
+    async def fast_sleep(delay: float) -> None:
+        await orig_sleep(0.05 if delay >= 1.0 else delay)
+
+    monkeypatch.setattr(manager_module.asyncio, "sleep", fast_sleep)
+
+    mgr = TimerManager(track_id=1, device=MICROWIZARD)
+    mgr._state = TimerState.IDLE
+    sent: list[bytes] = []
+
+    async def write(data: bytes) -> None:
+        sent.append(data)
+
+    mgr.set_write_fn(write)
+    task = asyncio.create_task(mgr.handle_connect())
+    await orig_sleep(0.01)
+    assert mgr._state is TimerState.CONNECTED
+
+    await mgr.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b111111)
+    await task
+
+    # N1, N2 must precede MG, LR and NOT be sent a second time after LR!
+    assert sent == [b"N1", b"N2", b"MG", b"LR"]
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_fault_locked_dedupes_repeated_errors_and_idle_reset_publishes(
+    monkeypatch,
+):
+    bus = _PubSub()
+    monkeypatch.setattr(manager_module, "pubsub", bus)
+
+    mgr = TimerManager(track_id=9, device=FAKE)
+    events: list[object] = []
+
+    async def collect() -> None:
+        async with bus.subscribe("timer_state:9") as stream:
+            async for item in stream:
+                events.append(item)
+
+    sub = asyncio.create_task(collect())
+    await asyncio.sleep(0)
+
+    # Identical repeated faults publish only once
+    async with mgr._event_lock:
+        mgr._last_error = "Port busy"
+        await mgr._fault_locked()
+        await mgr._fault_locked()
+    await asyncio.sleep(0.01)
+    assert len(events) == 1
+
+    # reset() from IDLE still publishes so cleared error/pending reach UI
+    await mgr.reset()
+    await asyncio.sleep(0.01)
+    count_before = len(events)
+    await mgr.reset()
+    await asyncio.sleep(0.01)
+    assert len(events) == count_before + 1
+
+    sub.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await sub
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_record_results_clears_skipped_flag_on_previously_skipped_heat(
+    db, timer_session_factory
+):
+    from backend.domain import audit
+
+    _race, track, racers, make_heat = _setup_race_and_heats(db, lane_count=2)
+    heat = make_heat(1, racers)
+    # Mark heat as skipped first
+    lanes = crud.heat_lanes_of(db, heat)
+    for lane in lanes:
+        lane.skipped = True
+    crud.record_heat_result(db, heat.id, lanes, source=audit.ResultSource.OPERATOR)
+
+    mgr = TimerManager(
+        track_id=track.id, device=FAKE, session_factory=timer_session_factory
+    )
+    await mgr.prepare_heat(
+        heat.id,
+        models.HeatKind.OFFICIAL,
+        lane_mask=0b11,
+        racer_by_lane={1: racers[0].id, 2: racers[1].id},
+    )
+    await mgr.inject_event(RaceStarted())
+    await mgr.inject_event(LaneResult(lane=1, time_seconds=3.1, place=1))
+    await mgr.inject_event(LaneResult(lane=2, time_seconds=3.2, place=2))
+
+    recorded = crud.heat_lanes_of(db, heat)
+    assert all(lane.skipped is False for lane in recorded)
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_burst_command_echoes_do_not_corrupt_pending_acks(monkeypatch):
+    """If `[MG, LR]` echoes `MG\\rLR\\r` before `AC\\r*\\r`, `_process_line`
+    must ignore both echoes and confirm `LR` without false FAULT."""
+    monkeypatch.setattr(manager_module, "ARM_ACK_WAIT_SECONDS", 0.15)
+    monkeypatch.setattr(manager_module, "ARM_ACK_POLL_SECONDS", 0.01)
+
+    mgr = TimerManager(track_id=1, device=MICROWIZARD)
+    mgr._state = TimerState.IDLE
+    await mgr.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b111111)
+    await mgr.receive_bytes(b"MG\r\nLR\r\nAC\r\n*\r\n")
+    await asyncio.sleep(0.2)
+
+    assert mgr._state is TimerState.ARMED
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_adopt_profile_extracts_volunteered_lane_count_from_banner_lines():
+    from backend.services.timer.devices.derbynet import DERBY_TIMER
+
+    mgr = TimerManager(track_id=1, device=DEFAULT_PROFILE)
+    await mgr.adopt_profile(
+        DERBY_TIMER,
+        banner_lines=(b"DERBYTIMER 1.0", b"READY 4 LANES"),
+    )
+    assert mgr._reported_lane_count == 4
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_serial_write_error_closes_handle_for_watchdog_recovery():
+    mock_ser = MagicMock(spec=serial.Serial)
+    mock_ser.is_open = True
+    mock_ser.write.side_effect = serial.SerialTimeoutException("Write timeout")
+
+    mgr = TimerManager(track_id=1, device=MICROWIZARD)
+    mgr._serial = mock_ser
+    writer = mgr._make_serial_writer()
+
+    with pytest.raises(serial.SerialTimeoutException):
+        await writer(b"LR")
+
+    assert mgr._serial is None
+    assert mock_ser.close.called
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_rx_log_coalesces_1byte_chunks_and_omits_silent_gate_polls():
+    mgr = TimerManager(track_id=1, device=CHAMP)
+    await mgr.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    mgr._serial_log.clear()
+
+    # 1-byte reads of a full line coalesce into a single RX serial_log entry
+    for byte in b"A=3.123\r\n":
+        await mgr.receive_bytes(bytes([byte]))
+    rx_entries = [e for e in mgr._serial_log if e.direction == "RX"]
+    assert len(rx_entries) == 1
+    assert rx_entries[0].data == "A=3.123\\r\\n"
+
+    # Silent gate-poll reply inside `_gate_window_until` is omitted from `_serial_log`
+    mgr._serial_log.clear()
+    mgr._state = TimerState.ARMED
+    mgr._gate_window_until = asyncio.get_running_loop().time() + 5.0
+    await mgr.receive_bytes(b"0\r\n")
+    assert [e for e in mgr._serial_log if e.direction == "RX"] == []
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_build_heat_session_does_not_leak_running_phase_to_other_heat(
+    db, timer_session_factory
+):
+    from backend.domain.heat_session import Phase
+
+    _race, track, racers, make_heat = _setup_race_and_heats(db, lane_count=2)
+    heat1 = make_heat(1, racers)
+    heat2 = make_heat(2, racers)
+
+    mgr = TimerManager(
+        track_id=track.id, device=FAKE, session_factory=timer_session_factory
+    )
+    await mgr.prepare_heat(
+        heat1.id,
+        models.HeatKind.OFFICIAL,
+        lane_mask=0b11,
+        racer_by_lane={1: racers[0].id, 2: racers[1].id},
+    )
+    await mgr.inject_event(RaceStarted())
+
+    managers = {track.id: mgr}
+    assert _build_heat_session(db, managers, track.id, heat1.id).phase is Phase.RUNNING
+    assert _build_heat_session(db, managers, track.id, heat2.id).phase is Phase.WAITING
+    await mgr.stop()

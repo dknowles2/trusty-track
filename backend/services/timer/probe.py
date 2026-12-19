@@ -88,6 +88,10 @@ class Detection:
     profile: TimerProfile
     banner: bytes
     connection: ProbePort
+    #: All non-empty lines observed during probing (so `adopt` can extract
+    #: volunteered metadata like `Event.LANE_COUNT` from `DERBY_TIMER`/`PDT`/
+    #: `THE_JUDGE` banners).
+    lines: tuple[bytes, ...] = ()
 
 
 def open_serial(port: str, profile: TimerProfile) -> ProbePort:
@@ -141,7 +145,13 @@ class BannerMatcher:
         self._wanted = profile.identification
         self._seen = 0
         self._matched: list[bytes] = []
+        self._seen_lines: list[bytes] = []
         self._buffer = b""
+
+    @property
+    def lines(self) -> tuple[bytes, ...]:
+        """All non-empty lines observed while matching the banner."""
+        return tuple(self._seen_lines)
 
     def feed(self, chunk: bytes) -> bytes | None:
         """Take more bytes. Returns the whole banner once it is complete."""
@@ -153,17 +163,23 @@ class BannerMatcher:
         lines, self._buffer = _split(self._buffer, self._delimiter)
         if len(self._buffer) > MAX_BANNER_BUFFER:
             self._buffer = self._buffer[-MAX_BANNER_BUFFER:]
+        result: bytes | None = None
         for line in lines:
-            banner = self._match_line(line)
-            if banner is not None:
-                return banner
-        return None
+            stripped = line.strip()
+            if stripped:
+                self._seen_lines.append(stripped)
+            if result is None:
+                result = self._match_line(line)
+        return result
 
     def flush(self) -> bytes | None:
         """Check any remaining unterminated buffered line at deadline."""
         if not self._wanted or self._seen >= len(self._wanted) or not self._buffer:
             return None
         line, self._buffer = self._buffer, b""
+        stripped = line.strip()
+        if stripped:
+            self._seen_lines.append(stripped)
         return self._match_line(line)
 
     def _match_line(self, line: bytes) -> bytes | None:
@@ -178,15 +194,23 @@ class BannerMatcher:
         return None
 
 
+def _read_probe_chunk(connection: ProbePort) -> bytes:
+    """Read 1 byte immediately, then drain any buffered `in_waiting` bytes."""
+    data = connection.read(1)
+    if not data:
+        return b""
+    waiting = getattr(connection, "in_waiting", 0)
+    if isinstance(waiting, int) and waiting > 0:
+        data += connection.read(min(waiting, CHUNK))
+    return data
+
+
 async def _banner_from(
     connection: ProbePort,
     profile: TimerProfile,
     response_seconds: float,
-) -> bytes | None:
-    """Send the probe and watch for the banner. Returns what matched, or None."""
-    # Some timers will not answer until they have been reset or woken, and
-    # then need a moment. The pause is why this is a separate field rather than
-    # two more probe commands.
+) -> tuple[bytes | None, tuple[bytes, ...]]:
+    """Send the probe and watch for the banner. Returns `(banner, lines)`."""
     if profile.pre_probe:
         for command in profile.pre_probe:
             await asyncio.to_thread(connection.write, profile.wire(command))
@@ -200,7 +224,7 @@ async def _banner_from(
 
     while time.monotonic() < deadline:
         before = time.monotonic()
-        chunk = await asyncio.to_thread(connection.read, CHUNK)
+        chunk = await asyncio.to_thread(_read_probe_chunk, connection)
         if not chunk:
             if not connection.is_open:
                 break
@@ -211,9 +235,9 @@ async def _banner_from(
             continue
         banner = matcher.feed(chunk)
         if banner is not None:
-            return banner
+            return banner, matcher.lines
 
-    return matcher.flush()
+    return matcher.flush(), matcher.lines
 
 
 async def detect(
@@ -288,12 +312,15 @@ async def detect(
             matched = False
             try:
                 try:
-                    banner = await _banner_from(connection, profile, deadline_seconds)
+                    banner, lines = await _banner_from(
+                        connection, profile, deadline_seconds
+                    )
                 except Exception as error:
                     logger.info(
                         "Probe of %s for %s failed: %s", port, profile.name, error
                     )
                     banner = None
+                    lines = ()
 
                 if banner is not None:
                     matched = True
@@ -303,6 +330,7 @@ async def detect(
                         profile=profile,
                         banner=banner,
                         connection=connection,
+                        lines=lines,
                     )
             finally:
                 if not matched:
