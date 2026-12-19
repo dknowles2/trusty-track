@@ -1356,6 +1356,13 @@ async def timer_websocket(websocket: WebSocket, track_id: int):
     # ProxySessions driving the same TimerManager.
     ws_lock = TIMER_WS_LOCKS.setdefault(track_id, asyncio.Lock())
     async with ws_lock:
+        # Guard against racing with delete_track / restore_backup while waiting
+        # for ws_lock: never attach a session to a replaced/deleted manager.
+        if TIMER_MANAGERS.get(track_id) is not manager:
+            with suppress(Exception):
+                await websocket.close(code=4000, reason="Track no longer active")
+            return
+
         previous = TIMER_WS_CONNECTIONS.pop(track_id, None)
         if previous is not None:
             prev_websocket, prev_session = previous
@@ -1397,10 +1404,11 @@ async def timer_websocket(websocket: WebSocket, track_id: int):
     except Exception as e:
         logger.error("WebSocket error for track %d: %s", track_id, e)
     finally:
-        current = TIMER_WS_CONNECTIONS.get(track_id)
-        if current is not None and current[0] is websocket:
-            del TIMER_WS_CONNECTIONS[track_id]
-            await session.close()
+        async with ws_lock:
+            current = TIMER_WS_CONNECTIONS.get(track_id)
+            if current is not None and current[0] is websocket:
+                del TIMER_WS_CONNECTIONS[track_id]
+                await session.close()
 
 
 #: The largest upload this route accepts, in bytes.

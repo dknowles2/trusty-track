@@ -629,7 +629,11 @@ class TimerProfile:
                 # answered something nobody asked.
                 logger.warning("%s: unsolicited %r", self.name, cleaned)
             event = self._event_from(matcher, match)
-            return [] if event is None else event
+            if event is not None:
+                return event
+            if matcher.event in (Event.IGNORE, Event.UNEXPECTED):
+                return []
+            continue
 
         return None
 

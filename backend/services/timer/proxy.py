@@ -190,8 +190,15 @@ class ProxySession:
                 current_device.name,
             )
             if await self._reopen(current_device):
-                await self._manager.connect_proxy(current_device, self._transport.send)
-                self._finish_handover()
+                await self._manager.connect_proxy(
+                    current_device,
+                    self._transport.send,
+                    on_ready=self._finish_handover,
+                )
+            else:
+                await self._manager.report_error(
+                    f"Browser did not open the serial port for {current_device.name}"
+                )
             return
 
         try:
@@ -203,8 +210,11 @@ class ProxySession:
             profile = None
 
         if profile is not None:
-            await self._manager.adopt_profile(profile, write_fn=self._transport.send)
-            self._finish_handover()
+            await self._manager.adopt_profile(
+                profile,
+                write_fn=self._transport.send,
+                on_ready=self._finish_handover,
+            )
             return
 
         if self._chosen is not None:
@@ -220,11 +230,24 @@ class ProxySession:
                 self._fallback.name,
             )
         if await self._reopen(self._fallback):
-            await self._manager.connect_proxy(self._fallback, self._transport.send)
-            self._finish_handover()
+            await self._manager.connect_proxy(
+                self._fallback,
+                self._transport.send,
+                on_ready=self._finish_handover,
+            )
+        else:
+            await self._manager.report_error(
+                f"Browser did not open the serial port for {self._fallback.name}"
+            )
 
     def _finish_handover(self) -> None:
-        """Switch from probing to live delivery after handover completes."""
+        """Switch from probing to live delivery while manager holds `_event_lock`.
+
+        Invoked by `adopt_profile` / `connect_proxy` *after* updating the
+        profile and write_fn and *before* sending any post-handover commands,
+        so stale probe bytes are discarded while responses to setup,
+        lane-count, and re-arm commands go straight to `receive_bytes`.
+        """
         pending = self._rx.qsize()
         self._drain()
         self._probing = False

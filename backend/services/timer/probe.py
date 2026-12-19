@@ -26,6 +26,8 @@ leaving the manager waiting in CONNECTED for a greeting that already happened.
 import asyncio
 import contextlib
 import logging
+import os
+import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -90,14 +92,17 @@ class Detection:
 
 def open_serial(port: str, profile: TimerProfile) -> ProbePort:
     """Open ``port`` with the framing ``profile`` expects."""
-    connection: Any = serial.Serial(
-        port,
-        baudrate=profile.baud_rate,
-        bytesize=profile.data_bits,
-        stopbits=profile.stop_bits,
-        parity=profile.parity,
-        timeout=0.1,
-    )
+    kwargs: dict[str, Any] = {
+        "baudrate": profile.baud_rate,
+        "bytesize": profile.data_bits,
+        "stopbits": profile.stop_bits,
+        "parity": profile.parity,
+        "timeout": 0.1,
+        "write_timeout": 1.0,
+    }
+    if os.name == "posix":
+        kwargs["exclusive"] = True
+    connection: Any = serial.Serial(port, **kwargs)
     return connection
 
 
@@ -237,20 +242,24 @@ async def detect(
     for port in ports:
         for profile in candidates:
             logger.info("Probing %s for %s", port, profile.name)
-            open_fut: asyncio.Future[ProbePort] = asyncio.ensure_future(
-                asyncio.to_thread(opener, port, profile)
-            )
-            try:
-                connection = await open_fut
-            except asyncio.CancelledError:
-                # If the opener thread still succeeds after cancellation,
-                # close the port so the file descriptor is not leaked.
-                def _close_late(fut: asyncio.Future[ProbePort]) -> None:
-                    if not fut.cancelled() and fut.exception() is None:
-                        with contextlib.suppress(Exception):
-                            fut.result().close()
+            cancelled = threading.Event()
 
-                open_fut.add_done_callback(_close_late)
+            def _open_with_cancel(
+                p: str = port,
+                prof: TimerProfile = profile,
+                flag: threading.Event = cancelled,
+            ) -> ProbePort:
+                conn = opener(p, prof)
+                if flag.is_set():
+                    with contextlib.suppress(Exception):
+                        conn.close()
+                    raise RuntimeError("Port open cancelled")
+                return conn
+
+            try:
+                connection = await asyncio.to_thread(_open_with_cancel)
+            except asyncio.CancelledError:
+                cancelled.set()
                 raise
             except Exception as error:
                 # The port is unusable — busy, gone, or not ours to open. Every
@@ -280,6 +289,10 @@ async def detect(
                     )
             finally:
                 if not matched:
+                    cancel_read = getattr(connection, "cancel_read", None)
+                    if callable(cancel_read):
+                        with contextlib.suppress(Exception):
+                            cancel_read()
                     try:
                         await asyncio.to_thread(connection.close)
                     except Exception as close_err:

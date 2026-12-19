@@ -782,3 +782,328 @@ async def test_state_invariants_and_device_error_and_post_commit_safety(
     assert mgr2._lane_mask == 0
     await mgr.stop()
     await mgr2.stop()
+
+
+# ---------------------------------------------------------------------------
+# Round 2 regression tests (#16, #17, #18)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.anyio
+async def test_proxy_handover_does_not_drain_post_handover_responses():
+    """Post-handover responses (e.g. Champ `on` -> `4`) arriving during
+    `adopt_profile` must reach `receive_bytes`, not be drained as probe noise."""
+
+    class AnsweringTransport:
+        def __init__(self) -> None:
+            self.session: ProxySession | None = None
+            self.rx_tasks: list[asyncio.Task[None]] = []
+
+        async def configure(self, _profile: TimerProfile) -> None:
+            assert self.session is not None
+            self.session.on_ready()
+
+        async def send(self, data: bytes) -> None:
+            assert self.session is not None
+            if data == b"v\r":
+                await self.session.on_bytes(b"eTekGadget SmartLine Timer\r\n")
+            elif data == b"on\r":
+                # Simulate real WebSocket RX arriving in a separate task while
+                # `adopt_profile` is still awaiting post-handover writes.
+                self.rx_tasks.append(
+                    asyncio.create_task(self.session.on_bytes(b"4\r\n"))
+                )
+
+    mgr = TimerManager(track_id=1, device=DEFAULT_PROFILE)
+    transport = AnsweringTransport()
+    session = ProxySession(
+        mgr,
+        transport,
+        profiles=[CHAMP],
+        response_seconds=0.1,
+        settle_seconds=0.0,
+    )
+    transport.session = session
+    session.start()
+    assert session._task is not None
+    await session._task
+    if transport.rx_tasks:
+        await asyncio.gather(*transport.rx_tasks)
+
+    assert mgr.device is CHAMP
+    assert mgr._state is TimerState.IDLE
+    assert mgr._reported_lane_count == 4
+    await session.close()
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_proxy_reopen_failure_surfaces_last_error():
+    class FailingTransport:
+        async def configure(self, _profile: TimerProfile) -> None:
+            raise ConnectionError("socket closed")
+
+        async def send(self, _data: bytes) -> None:
+            pass
+
+    mgr = TimerManager(track_id=1, device=DEFAULT_PROFILE)
+    session = ProxySession(
+        mgr,
+        FailingTransport(),
+        chosen=NEWBOLD,
+        ready_seconds=0.05,
+    )
+    session.start()
+    assert session._task is not None
+    await session._task
+
+    assert mgr.status().last_error is not None
+    assert "NewBold" in mgr.status().last_error
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_mid_heat_connect_proxy_rearms_and_finish_test_run_clears_active():
+    """Mid-heat `connect_proxy` must re-arm (not wedge in CONNECTED), and
+    `has_active_heat()` must become False after `_finish_test_run()`."""
+    mgr = TimerManager(track_id=1, device=CHAMP)
+    await mgr.prepare_heat(heat_id=5, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    await mgr.handle_disconnect()
+    assert mgr._state is TimerState.DISCONNECTED
+
+    sent: list[bytes] = []
+
+    async def write(data: bytes) -> None:
+        sent.append(data)
+
+    await mgr.connect_proxy(CHAMP, write)
+    assert mgr._state is TimerState.ARMED
+    assert mgr._gate_poll_task is not None
+
+    # Bench test: active while armed, NOT active after finishing
+    await mgr.prepare_test_heat(lane_count=2)
+    assert mgr.has_active_heat() is True
+    await mgr.inject_event(LaneResult(lane=1, time_seconds=3.1, place=1))
+    await mgr.inject_event(LaneResult(lane=2, time_seconds=3.2, place=2))
+    assert mgr._state is TimerState.IDLE
+    assert mgr._test_run is True
+    assert mgr.has_active_heat() is False
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_connect_phase2_sends_setup_even_if_banner_arrives_during_reboot_sleep(
+    monkeypatch,
+):
+    """If a banner moves CONNECTED -> IDLE during the 1.0s reboot sleep,
+    `initialization_commands()` must still be sent when phase 2 runs."""
+    orig_sleep = asyncio.sleep
+
+    async def fast_sleep(delay: float) -> None:
+        if delay >= 1.0:
+            await orig_sleep(0.05)
+        else:
+            await orig_sleep(delay)
+
+    monkeypatch.setattr(manager_module.asyncio, "sleep", fast_sleep)
+
+    mgr = TimerManager(track_id=1, device=MICROWIZARD)
+    mgr._state = TimerState.IDLE  # triggers is_reboot=True
+    sent: list[bytes] = []
+
+    async def write(data: bytes) -> None:
+        sent.append(data)
+
+    mgr.set_write_fn(write)
+
+    connect_task = asyncio.create_task(mgr.handle_connect())
+    await orig_sleep(0.01)
+    assert mgr._state is TimerState.CONNECTED
+    # Banner arrives during the reboot sleep
+    await mgr.receive_bytes(b"Copyright (c) Micro Wizard 2002-2009\r\n")
+    assert mgr._state is TimerState.IDLE
+    await connect_task
+
+    assert b"N1" in sent and b"N2" in sent
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_unsolicited_ident_preserves_fault_and_idle_pending_results():
+    mgr = TimerManager(track_id=1, device=MICROWIZARD)
+    mgr._state = TimerState.FAULT
+    mgr._pending_results = {1: LaneResult(lane=1, time_seconds=3.1, place=1)}
+
+    # In FAULT: must NOT clear FAULT or wipe pending results
+    await mgr.receive_bytes(b"Copyright (c) Micro Wizard 2002-2009\r\n")
+    assert mgr._state is TimerState.FAULT
+    assert 1 in mgr._pending_results
+
+    # In IDLE: rebooting must NOT wipe pending results kept for Override
+    mgr._state = TimerState.IDLE
+    await mgr.receive_bytes(b"Copyright (c) Micro Wizard 2002-2009\r\n")
+    assert mgr._state is TimerState.CONNECTED
+    assert 1 in mgr._pending_results
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_prepare_test_heat_and_abort_force_state_guards():
+    mgr = TimerManager(track_id=1, device=MICROWIZARD)
+    # DISCONNECTED: prepare_test_heat(guard_busy=True) refused
+    assert await mgr.prepare_test_heat(4, guard_busy=True) is False
+    # abort_heat / force_results / force_record must NOT move DISCONNECTED -> IDLE
+    await mgr.abort_heat()
+    await mgr.force_results()
+    await mgr.force_record()
+    assert mgr._state is TimerState.DISCONNECTED
+
+    # RESULTS_OVERDUE with active heat: prepare_test_heat(guard_busy=True) refused
+    mgr._state = TimerState.RESULTS_OVERDUE
+    mgr._active_heat_id = 99
+    assert await mgr.prepare_test_heat(4, guard_busy=True) is False
+    assert mgr._active_heat_id == 99
+
+    # FAULT: abort_heat must NOT move FAULT -> IDLE
+    mgr._state = TimerState.FAULT
+    await mgr.abort_heat()
+    assert mgr._state is TimerState.FAULT
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_probe_detect_closes_port_when_cancelled_mid_open():
+    """Cancelling `probe.detect` while the worker thread is blocked in `open_port`
+    must still close the returned handle once the worker thread unblocks."""
+    import threading
+
+    in_open = threading.Event()
+    allow_return = threading.Event()
+    closed = threading.Event()
+
+    class BlockingPort:
+        is_open = True
+
+        def write(self, data: bytes) -> int:
+            return len(data)
+
+        def read(self, _size: int) -> bytes:
+            return b""
+
+        def close(self) -> None:
+            self.is_open = False
+            closed.set()
+
+    def slow_open(_port: str, _prof: TimerProfile) -> BlockingPort:
+        in_open.set()
+        allow_return.wait(timeout=2.0)
+        return BlockingPort()
+
+    task = asyncio.create_task(
+        probe.detect(
+            ["/dev/ttyUSB0"],
+            [MICROWIZARD],
+            open_port=slow_open,
+            response_seconds=1.0,
+        )
+    )
+    # Wait for worker thread to enter slow_open
+    for _ in range(50):
+        if in_open.is_set():
+            break
+        await asyncio.sleep(0.01)
+    assert in_open.is_set()
+
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    allow_return.set()
+    for _ in range(50):
+        if closed.is_set():
+            break
+        await asyncio.sleep(0.01)
+    assert closed.is_set()
+
+
+@pytest.mark.anyio
+async def test_autodetect_skips_ports_claimed_by_other_track(monkeypatch):
+    mgr1 = TimerManager(track_id=1, device=MICROWIZARD)
+    mgr2 = TimerManager(track_id=2, device=MICROWIZARD)
+
+    mock_ser = MagicMock(spec=serial.Serial)
+    mock_ser.is_open = True
+    mock_ser.read.side_effect = itertools.repeat(b"")
+
+    with patch("serial.Serial", return_value=mock_ser):
+        await mgr1.connect_direct("/dev/ttyUSB9")
+
+        probed_ports: list[list[str]] = []
+
+        async def fake_detect(ports, _candidates):
+            probed_ports.append(list(ports))
+            return None
+
+        monkeypatch.setattr(probe, "usb_ports", lambda: ["/dev/ttyUSB9"])
+        monkeypatch.setattr(probe, "detect", fake_detect)
+
+        result = await mgr2.autodetect()
+        assert result is None
+        assert probed_ports == []
+        assert mgr2.status().last_error is not None
+        assert "already in use" in mgr2.status().last_error
+
+        await mgr1.stop()
+        await mgr2.stop()
+
+
+@pytest.mark.anyio
+async def test_send_commands_write_error_faults_prepare_heat_and_fails_remote_start():
+    async def broken_write(_data: bytes) -> None:
+        raise OSError("broken pipe")
+
+    mgr = TimerManager(track_id=1, device=MICROWIZARD, remote_start_installed=True)
+    mgr._state = TimerState.IDLE
+    mgr.set_write_fn(broken_write)
+
+    ok = await mgr.prepare_heat(
+        heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b11
+    )
+    assert ok is False
+    assert mgr._state is TimerState.FAULT
+    assert mgr._active_heat_id is None
+    # Failed command must NOT be logged as TX
+    assert [e for e in mgr._serial_log if e.direction == "TX"] == []
+
+    # release_start_gate returns an error message when write fails
+    mgr._state = TimerState.ARMED
+    err = await mgr.release_start_gate()
+    assert err is not None
+    assert "Failed" in err
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_reverse_lanes_snapshotted_at_arm_time_and_stale_profile_fallback():
+    from types import SimpleNamespace
+
+    from backend.services.timer.manager import chosen_profile_for_track
+
+    assert (
+        chosen_profile_for_track(SimpleNamespace(timer_profile="nonexistent")) is None
+    )
+    assert chosen_profile_for_track(SimpleNamespace(timer_profile=FAKE.key)) is None
+    assert (
+        chosen_profile_for_track(SimpleNamespace(timer_profile=NEWBOLD.key)) is NEWBOLD
+    )
+
+    mgr = TimerManager(
+        track_id=1, device=MICROWIZARD, lane_count=4, reverse_lanes=False
+    )
+    await mgr.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    # Flip reverse_lanes mid-heat; incoming lane 1 must still map to lane 1
+    mgr.set_lane_translation(lane_count=4, reverse_lanes=True)
+    await mgr.receive_bytes(b"A=3.123!\r\n")
+    assert 1 in mgr._pending_results
+    assert 4 not in mgr._pending_results
+    await mgr.stop()

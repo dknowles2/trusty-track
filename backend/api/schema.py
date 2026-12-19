@@ -4462,6 +4462,13 @@ def _race_id_for_racers(db: Session, racer_ids: list[int]) -> int | None:
     return race_ids.pop() if race_ids else None
 
 
+def _chosen_profile_for(track: Any) -> TimerProfile | None:
+    """Return the validated chosen profile for *track*, or ``None`` if unset/stale."""
+    from backend.services.timer.manager import chosen_profile_for_track
+
+    return chosen_profile_for_track(track)
+
+
 def _device_for(track: Any) -> TimerProfile:
     """The profile a track should run on.
 
@@ -5950,8 +5957,9 @@ class Mutation:
             # track left unstarted sits DISCONNECTED until something else
             # happens to kick it, which for a freshly created track is nothing.
             if new_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
-                chosen = _device_for(new_track) if new_track.timer_profile else None
-                _start_backend_direct(mgr, new_track.serial_port, chosen)
+                _start_backend_direct(
+                    mgr, new_track.serial_port, _chosen_profile_for(new_track)
+                )
 
         return new_track
 
@@ -6036,7 +6044,7 @@ class Mutation:
                     _start_backend_direct(
                         mgr,
                         track.serial_port,
-                        device if track.timer_profile else None,
+                        _chosen_profile_for(updated_track),
                     )
             elif old_timer_type == models.TimerType.AUTO_DETECT_BACKEND:
                 # Stopped being backend-direct, ensure it's closed
@@ -6347,8 +6355,9 @@ class Mutation:
             return False
         # No configured port is no longer a reason to refuse: that is precisely
         # the case where the operator wants us to go and look (#89).
-        if track.timer_profile:
-            _start_backend_direct(mgr, track.serial_port, _device_for(track))
+        chosen = _chosen_profile_for(track)
+        if chosen is not None:
+            _start_backend_direct(mgr, track.serial_port, chosen)
         else:
             _start_backend_direct(mgr, track.serial_port)
         return True
@@ -6788,8 +6797,9 @@ class Mutation:
                 mgr = _manager_for(track, info)
                 timer_managers[track.id] = mgr
                 if track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
-                    chosen = _device_for(track) if track.timer_profile else None
-                    _start_backend_direct(mgr, track.serial_port, chosen)
+                    _start_backend_direct(
+                        mgr, track.serial_port, _chosen_profile_for(track)
+                    )
 
         # Link existing races if any
         if tracks:
@@ -6985,8 +6995,9 @@ class Mutation:
                 mgr = _manager_for(new_track, info)
                 timer_managers[new_track.id] = mgr
                 if new_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
-                    chosen = _device_for(new_track) if new_track.timer_profile else None
-                    _start_backend_direct(mgr, new_track.serial_port, chosen)
+                    _start_backend_direct(
+                        mgr, new_track.serial_port, _chosen_profile_for(new_track)
+                    )
                 continue
 
             db_track = db_tracks_by_id.get(input_track.id)
@@ -7040,7 +7051,7 @@ class Mutation:
                         _start_backend_direct(
                             mgr,
                             input_track.serial_port,
-                            device if input_track.timer_profile else None,
+                            _chosen_profile_for(db_track),
                         )
                 elif old_timer_type == models.TimerType.AUTO_DETECT_BACKEND:
                     await mgr.stop()
