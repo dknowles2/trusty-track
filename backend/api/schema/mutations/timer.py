@@ -36,7 +36,8 @@ class TimerMutations:
     async def reconnect_timer(self, info: Info, track_id: int) -> bool:
         """Re-trigger the serial connection for a backend-direct timer.
 
-        No-op for FAKE or proxy timers; returns False if the track has no serial port.
+        No-op for FAKE or proxy timers; returns False if the track is not
+        backend-direct or if autodetection is already in progress.
         """
         db: Session = info.context["db"]
         timer_managers = info.context.get("timer_managers", {})
@@ -46,10 +47,11 @@ class TimerMutations:
         track = crud.get_track(db, track_id)
         if track is None or track.timer_type != models.TimerType.AUTO_DETECT_BACKEND:
             return False
+        if mgr.is_detecting and not track.serial_port:
+            return False
         # No configured port is no longer a reason to refuse: that is precisely
         # the case where the operator wants us to go and look (#89).
-        _start_backend_direct_pkg(mgr, track.serial_port)
-        return True
+        return _start_backend_direct_pkg(mgr, track.serial_port)
 
     @strawberry.mutation
     async def abort_heat(self, info: Info, track_id: int) -> bool:

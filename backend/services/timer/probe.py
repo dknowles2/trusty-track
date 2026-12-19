@@ -24,7 +24,9 @@ leaving the manager waiting in CONNECTED for a greeting that already happened.
 """
 
 import asyncio
+import contextlib
 import logging
+import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -46,6 +48,12 @@ RESPONSE_SECONDS = 0.6
 #: value; the timers that need a reset before they will talk also need time to
 #: come back from it.
 PRE_PROBE_SETTLE_SECONDS = 2.0
+
+#: Minimum pause between consecutive commands written to a serial timer.
+#: DerbyNet's ``TimerPortWrapper.COMMAND_DRAIN_MS`` (100 ms); older MicroWizard
+#: K2 firmware wedges into an indeterminate state if commands arrive back-to-
+#: back without a gap (#1455). Named so tests can shorten it.
+COMMAND_DELAY_SECONDS = 0.1
 
 #: Read size per poll. Banners are tens of bytes; this only bounds one read.
 CHUNK = 256
@@ -161,11 +169,15 @@ async def _banner_from(
     # then need a moment. The pause is why this is a separate field rather than
     # two more probe commands.
     if profile.pre_probe:
-        for command in profile.pre_probe:
+        for i, command in enumerate(profile.pre_probe):
+            if i > 0 and COMMAND_DELAY_SECONDS > 0:
+                await asyncio.sleep(COMMAND_DELAY_SECONDS)
             await asyncio.to_thread(connection.write, profile.wire(command))
         await asyncio.sleep(PRE_PROBE_SETTLE_SECONDS)
 
-    for command in profile.probe:
+    for i, command in enumerate(profile.probe):
+        if i > 0 and COMMAND_DELAY_SECONDS > 0:
+            await asyncio.sleep(COMMAND_DELAY_SECONDS)
         await asyncio.to_thread(connection.write, profile.wire(command))
 
     matcher = BannerMatcher(profile)
@@ -180,6 +192,70 @@ async def _banner_from(
             return banner
 
     return None
+
+
+async def close_port_async(connection: ProbePort) -> None:
+    """Close ``connection`` in a worker thread without double-closing on cancel.
+
+    If a second cancellation interrupts ``asyncio.to_thread`` before the worker
+    starts, the fallback closes the port synchronously; if the worker already
+    entered ``close()``, the guard avoids a concurrent double-close (#1455).
+    """
+    lock = threading.Lock()
+    closed = False
+
+    def _close_once() -> None:
+        nonlocal closed
+        with lock:
+            if closed:
+                return
+            closed = True
+        connection.close()
+
+    try:
+        await asyncio.to_thread(_close_once)
+    except asyncio.CancelledError:
+        with contextlib.suppress(Exception):
+            _close_once()
+        raise
+
+
+async def _open_with_cancel_guard(
+    opener: PortOpener, port: str, profile: TimerProfile
+) -> ProbePort:
+    """Open ``port`` in a worker thread, closing it if cancelled mid-open.
+
+    ``serial.Serial(...)`` can block for 50–500 ms on USB devices; if the
+    caller is cancelled while the worker thread is still opening, this ensures
+    the returned ``ProbePort`` is closed rather than leaked (#1455).
+    """
+    lock = threading.Lock()
+    cancelled = False
+    opened: list[ProbePort] = []
+
+    def _run() -> ProbePort:
+        conn = opener(port, profile)
+        with lock:
+            if cancelled:
+                should_close = True
+            else:
+                opened.append(conn)
+                should_close = False
+        if should_close:
+            with contextlib.suppress(Exception):
+                conn.close()
+        return conn
+
+    try:
+        return await asyncio.to_thread(_run)
+    except asyncio.CancelledError:
+        with lock:
+            cancelled = True
+            already_opened = opened.pop() if opened else None
+        if already_opened is not None:
+            with contextlib.suppress(Exception):
+                already_opened.close()
+        raise
 
 
 async def detect(
@@ -209,7 +285,7 @@ async def detect(
         for profile in candidates:
             logger.info("Probing %s for %s", port, profile.name)
             try:
-                connection = await asyncio.to_thread(opener, port, profile)
+                connection = await _open_with_cancel_guard(opener, port, profile)
             except Exception as error:
                 # The port is unusable — busy, gone, or not ours to open. Every
                 # other profile would fail the same way, so move to the next
@@ -217,21 +293,27 @@ async def detect(
                 logger.info("Cannot open %s: %s", port, error)
                 break
 
+            handed_off = False
             try:
-                banner = await _banner_from(connection, profile, deadline_seconds)
-            except Exception as error:
-                logger.info("Probe of %s for %s failed: %s", port, profile.name, error)
-                banner = None
+                try:
+                    banner = await _banner_from(connection, profile, deadline_seconds)
+                except Exception as error:
+                    logger.info(
+                        "Probe of %s for %s failed: %s", port, profile.name, error
+                    )
+                    banner = None
 
-            if banner is not None:
-                logger.info("Found %s on %s: %r", profile.name, port, banner)
-                return Detection(
-                    port=port,
-                    profile=profile,
-                    banner=banner,
-                    connection=connection,
-                )
-
-            await asyncio.to_thread(connection.close)
+                if banner is not None:
+                    logger.info("Found %s on %s: %r", profile.name, port, banner)
+                    handed_off = True
+                    return Detection(
+                        port=port,
+                        profile=profile,
+                        banner=banner,
+                        connection=connection,
+                    )
+            finally:
+                if not handed_off:
+                    await close_port_async(connection)
 
     return None
