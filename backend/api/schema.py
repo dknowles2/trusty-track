@@ -54,8 +54,7 @@ from backend.services import replays as replays_service
 from backend.services.image_processing import convert_to_browser_safe_png
 from backend.services.importers.derbynet import parse_derbynet_database
 from backend.services.importers.gprm import parse_gprm_database
-from backend.services.timer.devices import ALL_PROFILES, DEFAULT_PROFILE, FAKE, NO_TIMER
-from backend.services.timer.devices import by_key as _profile_by_key
+from backend.services.timer.devices import ALL_PROFILES
 from backend.services.timer.devices import fake as fake_timer
 from backend.services.timer.devices.base import (
     LaneResult as TimerLaneResult,
@@ -3788,6 +3787,16 @@ def _build_heat_session(
     # delete a round while its heat is still armed.
     stored = _stored_lanes(db, heat) if heat is not None else None
 
+    pending_matches = (
+        status is not None
+        and heat is not None
+        and (
+            status.results_heat_id == heat.id
+            if status.results_heat_id is not None
+            else status.active_heat_id == heat.id
+        )
+    )
+
     return HeatSession(
         track_id=track_id,
         heat_id=heat.id if heat is not None else None,
@@ -3797,8 +3806,12 @@ def _build_heat_session(
             _live_lanes(
                 domain_heat_session.merge(
                     stored,
-                    _pending_lanes(status),
-                    racer_by_lane=status.racer_by_lane if status else None,
+                    _pending_lanes(status) if pending_matches else (),
+                    racer_by_lane=(
+                        status.racer_by_lane
+                        if pending_matches and status is not None
+                        else None
+                    ),
                 )
             )
             if stored is not None
@@ -4452,22 +4465,12 @@ def _race_id_for_racers(db: Session, racer_ids: list[int]) -> int | None:
 def _device_for(track: Any) -> TimerProfile:
     """The profile a track should run on.
 
-    ``FAKE`` and ``NONE`` are each their own device — neither is ever probed
-    or refined by anything a track's ``timer_profile`` names. Otherwise it is
-    the model the operator picked, and ``DEFAULT_PROFILE`` only when they
-    picked none — where it is an assumption a probe is expected to replace,
-    not an answer (#143).
-
-    A key that names nothing, or names the fake timer on a transport that needs
-    a real port, falls back rather than failing: a stale setting should leave
-    the track detecting, not leave it dead.
+    Delegates to ``device_for_track`` so startup, restore, and runtime track
+    mutations always resolve profiles identically.
     """
-    if track.timer_type == models.TimerType.FAKE:
-        return FAKE
-    if track.timer_type == models.TimerType.NONE:
-        return NO_TIMER
-    chosen = _profile_by_key(track.timer_profile) if track.timer_profile else None
-    return chosen if chosen in ALL_PROFILES else DEFAULT_PROFILE
+    from backend.services.timer.manager import device_for_track
+
+    return device_for_track(track)
 
 
 def _manager_for(track: Any, info: Info) -> TimerManager:
@@ -4507,7 +4510,9 @@ def _start_backend_direct(
     four, and #48 is the standing reminder of what happens when a rule like
     this ends up on only some of them.
     """
-    if serial_port:
+    if hasattr(mgr, "start_backend_direct"):
+        mgr.start_backend_direct(serial_port, profile)
+    elif serial_port:
         asyncio.create_task(mgr.connect_direct(serial_port))
     else:
         asyncio.create_task(mgr.autodetect([profile] if profile else None))
@@ -5945,7 +5950,8 @@ class Mutation:
             # track left unstarted sits DISCONNECTED until something else
             # happens to kick it, which for a freshly created track is nothing.
             if new_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
-                _start_backend_direct(mgr, new_track.serial_port)
+                chosen = _device_for(new_track) if new_track.timer_profile else None
+                _start_backend_direct(mgr, new_track.serial_port, chosen)
 
         return new_track
 
@@ -6014,6 +6020,10 @@ class Mutation:
             # transport, or the model on it (#143).
             device = _device_for(updated_track)
             if track.timer_type != old_timer_type or track.timer_profile != old_profile:
+                if old_timer_type == models.TimerType.AUTO_DETECT_PROXY:
+                    from backend.api.main import close_timer_ws
+
+                    await close_timer_ws(id, reason="Track timer configuration changed")
                 await mgr.set_device(device)
 
             # If backend-direct mode, handle connection
@@ -6043,10 +6053,11 @@ class Mutation:
         except ValueError:
             return False
         if deleted:
+            from backend.api.main import TIMER_MANAGERS, close_timer_ws
+
+            await close_timer_ws(id, reason="Track deleted")
             timer_managers = info.context.get("timer_managers")
             if timer_managers is None:
-                from backend.api.main import TIMER_MANAGERS
-
                 timer_managers = TIMER_MANAGERS
             mgr = timer_managers.pop(id, None)
             if mgr:
@@ -6336,7 +6347,10 @@ class Mutation:
             return False
         # No configured port is no longer a reason to refuse: that is precisely
         # the case where the operator wants us to go and look (#89).
-        _start_backend_direct(mgr, track.serial_port)
+        if track.timer_profile:
+            _start_backend_direct(mgr, track.serial_port, _device_for(track))
+        else:
+            _start_backend_direct(mgr, track.serial_port)
         return True
 
     @strawberry.mutation
@@ -6387,10 +6401,6 @@ class Mutation:
         mgr = timer_managers.get(track_id)
         if mgr is None:
             return False
-        busy = mgr._state in (TimerState.ARMED, TimerState.READY, TimerState.RUNNING)
-        if busy and not mgr.status().test_run:
-            return False
-
         track = crud.get_track(db, track_id)
         if track is None:
             return False
@@ -6398,8 +6408,7 @@ class Mutation:
             # A bench test exercises the device's own commands (#235) — there
             # is no device on a track configured this way (#490).
             return False
-        await mgr.prepare_test_heat(track.lane_count)
-        return True
+        return await mgr.prepare_test_heat(track.lane_count, guard_busy=True)
 
     @strawberry.mutation
     async def release_start_gate(self, info: Info, track_id: int) -> str | None:
@@ -6496,6 +6505,8 @@ class Mutation:
             and mgr._active_heat_id != heat_id
         ):
             return False
+        if mgr._state in (TimerState.DISCONNECTED, TimerState.FAULT):
+            return False
 
         lane_mask = 0
         racer_by_lane: dict[int, int | None] = {}
@@ -6527,13 +6538,13 @@ class Mutation:
         # that just finished has had its turn (#177 stage 1a).
         await _purge_older_replays(db, race.id, heat_id)
 
-        await mgr.prepare_heat(
+        return await mgr.prepare_heat(
             heat_id=heat_id,
             kind=heat.kind,
             lane_mask=lane_mask,
             racer_by_lane=racer_by_lane,
+            guard_running=True,
         )
-        return True
 
     @strawberry.mutation
     async def fake_timer_finish(
@@ -6750,7 +6761,7 @@ class Mutation:
         return count
 
     @strawberry.mutation
-    def create_initial_config(
+    async def create_initial_config(
         self, info: Info, config: InitialConfigInput
     ) -> InitialConfigStatus:
         """Initialize the system with organization name and tracks."""
@@ -6774,7 +6785,11 @@ class Mutation:
         timer_managers = info.context.get("timer_managers", {})
         for track in tracks:
             if track.id not in timer_managers:
-                timer_managers[track.id] = _manager_for(track, info)
+                mgr = _manager_for(track, info)
+                timer_managers[track.id] = mgr
+                if track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
+                    chosen = _device_for(track) if track.timer_profile else None
+                    _start_backend_direct(mgr, track.serial_port, chosen)
 
         # Link existing races if any
         if tracks:
@@ -6970,7 +6985,8 @@ class Mutation:
                 mgr = _manager_for(new_track, info)
                 timer_managers[new_track.id] = mgr
                 if new_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
-                    _start_backend_direct(mgr, new_track.serial_port)
+                    chosen = _device_for(new_track) if new_track.timer_profile else None
+                    _start_backend_direct(mgr, new_track.serial_port, chosen)
                 continue
 
             db_track = db_tracks_by_id.get(input_track.id)
@@ -7008,6 +7024,12 @@ class Mutation:
                     input_track.timer_type != old_timer_type
                     or input_track.timer_profile != old_profile
                 ):
+                    if old_timer_type == models.TimerType.AUTO_DETECT_PROXY:
+                        from backend.api.main import close_timer_ws
+
+                        await close_timer_ws(
+                            db_track.id, reason="Track timer configuration changed"
+                        )
                     await mgr.set_device(device)
                 if input_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
                     if (
@@ -7037,6 +7059,9 @@ class Mutation:
             except ValueError:
                 delete_failures.append(db_track.name)
                 continue
+            from backend.api.main import close_timer_ws
+
+            await close_timer_ws(db_track.id, reason="Track deleted")
             mgr = timer_managers.pop(db_track.id, None)
             if mgr:
                 await mgr.stop()
@@ -8119,7 +8144,9 @@ class Subscription:
         """
         timer_managers = info.context.get("timer_managers", {})
         mgr = timer_managers.get(track_id)
-        async with pubsub.subscribe(f"timer_state:{track_id}") as stream:
+        async with pubsub.subscribe(
+            f"timer_state:{track_id}", f"timer_serial_log:{track_id}"
+        ) as stream:
             if mgr is not None:
                 yield TimerStateChangedEvent(
                     track_id=track_id,

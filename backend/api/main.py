@@ -4,6 +4,7 @@ FastAPI application entry point.
 Mounts the GraphQL router and static file serving.
 """
 
+import asyncio
 import base64
 import io
 import logging
@@ -93,6 +94,28 @@ TIMER_MANAGERS: dict[int, TimerManager] = {}
 # lost the timer says so — but that is only for the person watching the
 # screen; the manager's state is already settled by the time it happens.
 TIMER_WS_CONNECTIONS: dict[int, tuple[WebSocket, ProxySession]] = {}
+TIMER_WS_LOCKS: dict[int, asyncio.Lock] = {}
+
+
+async def close_timer_ws(track_id: int, reason: str = "Timer reconfigured") -> None:
+    """Close and remove any active proxy WebSocket for ``track_id``."""
+    lock = TIMER_WS_LOCKS.setdefault(track_id, asyncio.Lock())
+    async with lock:
+        existing = TIMER_WS_CONNECTIONS.pop(track_id, None)
+        if existing is None:
+            return
+        ws, session = existing
+        with suppress(Exception):
+            await session.close()
+        with suppress(Exception):
+            await ws.close(code=4000, reason=reason)
+
+
+async def close_all_timer_ws(reason: str = "Server shutting down") -> None:
+    """Close and remove all active proxy WebSockets."""
+    for track_id in list(TIMER_WS_CONNECTIONS.keys()):
+        await close_timer_ws(track_id, reason=reason)
+
 
 # The mDNS registration for this process, if any (#723) — `None` whenever
 # `discovery.start()` declined (demo mode, `TRUSTYTRACK_MDNS=off`, avahi
@@ -332,6 +355,14 @@ async def lifespan(_app: FastAPI):
         logger.error("Could not start mDNS advertising: %s", e)
 
     yield
+
+    await close_all_timer_ws("Server shutting down")
+    for manager in list(TIMER_MANAGERS.values()):
+        try:
+            await manager.stop()
+        except Exception as exc:  # pragma: no cover - best effort teardown
+            logger.warning("Timer manager did not stop cleanly on shutdown: %s", exc)
+    TIMER_MANAGERS.clear()
 
     if MDNS_RESPONDER:
         MDNS_RESPONDER.stop()
@@ -921,8 +952,10 @@ async def restore_backup(
     db.close()
 
     # Timer managers hold serial ports and write through their own sessions
-    # (#9), and the track ids they are keyed on are about to change. Stop them
-    # before the swap; they are rebuilt from the restored tracks below.
+    # (#9), and the track ids they are keyed on are about to change. Close any
+    # active proxy WebSockets and stop all managers before the swap; they are
+    # rebuilt from the restored tracks below.
+    await close_all_timer_ws("Database restored")
     for manager in list(TIMER_MANAGERS.values()):
         try:
             await manager.stop()
@@ -1310,40 +1343,42 @@ async def timer_websocket(websocket: WebSocket, track_id: int):
             )
             return
         if track.timer_profile:
-            chosen_profile = devices.by_key(track.timer_profile)
+            candidate = devices.by_key(track.timer_profile)
+            if candidate in devices.ALL_PROFILES:
+                chosen_profile = candidate
     finally:
         db.close()
 
     await websocket.accept()
 
-    # A second connection for this track takes over rather than sharing it
-    # silently (#301). Popped rather than merely read, so the outgoing
-    # connection's own `finally` — once its receive loop eventually notices
-    # the close below — finds no entry naming it and skips tearing its
-    # session down a second time; see TIMER_WS_CONNECTIONS above for why that
-    # matters.
-    previous = TIMER_WS_CONNECTIONS.pop(track_id, None)
-    if previous is not None:
-        prev_websocket, prev_session = previous
-        logger.info(
-            "Timer %d: a new proxy connection is taking over from an existing one",
-            track_id,
-        )
-        await prev_session.close()
-        with suppress(Exception):
-            await prev_websocket.close(
-                code=4000, reason="Another connection took over this timer"
+    # Serialize takeover + registration per track so two concurrent connections
+    # can never race across `await prev_session.close()` and leave two
+    # ProxySessions driving the same TimerManager.
+    ws_lock = TIMER_WS_LOCKS.setdefault(track_id, asyncio.Lock())
+    async with ws_lock:
+        previous = TIMER_WS_CONNECTIONS.pop(track_id, None)
+        if previous is not None:
+            prev_websocket, prev_session = previous
+            logger.info(
+                "Timer %d: a new proxy connection is taking over from an existing one",
+                track_id,
             )
+            await prev_session.close()
+            with suppress(Exception):
+                await prev_websocket.close(
+                    code=4000, reason="Another connection took over this timer"
+                )
 
-    # Everything ordered — asking for the port, walking the candidate profiles,
-    # handing the identified device to the manager — is the session's. What is
-    # left here is the message encoding, which is what this endpoint is for.
-    transport = WebSocketTransport(websocket.send_json, track_id)
-    manager.set_write_fn(transport.send)
-    # A track whose model the operator named skips the walk entirely (#143).
-    session = ProxySession(manager, transport, chosen=chosen_profile)
-    TIMER_WS_CONNECTIONS[track_id] = (websocket, session)
-    session.start()
+        # Everything ordered — asking for the port, walking the candidate
+        # profiles, handing the identified device (and write_fn) to the manager
+        # — is the session's. Do not install `transport.send` on the manager
+        # before probing finishes, so background tasks cannot transmit bytes
+        # onto the port while probing is switching framing.
+        transport = WebSocketTransport(websocket.send_json, track_id)
+        # A track whose model the operator named skips the walk entirely (#143).
+        session = ProxySession(manager, transport, chosen=chosen_profile)
+        TIMER_WS_CONNECTIONS[track_id] = (websocket, session)
+        session.start()
 
     try:
         while True:

@@ -49,6 +49,10 @@ logger = logging.getLogger(__name__)
 #: costs an undetected timer rather than a slow one.
 READY_SECONDS = 5.0
 
+#: Upper bound on buffered chunks during probing so continuous noise cannot
+#: grow memory without bound.
+MAX_PROXY_RX_QUEUE = 256
+
 Framing = tuple[int, int, float, str]
 
 #: Sending one JSON message to the browser.
@@ -118,8 +122,9 @@ class ProxySession:
         )
         self._ready_seconds = ready_seconds
 
-        self._rx: asyncio.Queue[bytes] = asyncio.Queue()
+        self._rx: asyncio.Queue[bytes] = asyncio.Queue(maxsize=MAX_PROXY_RX_QUEUE)
         self._ready = asyncio.Event()
+        self._awaiting_ready = False
         self._probing = True
         self._task: asyncio.Task | None = None
         self._open_framing: Framing | None = None
@@ -134,11 +139,15 @@ class ProxySession:
 
     def on_ready(self) -> None:
         """The browser has the port open with the framing last asked for."""
-        self._ready.set()
+        if self._awaiting_ready:
+            self._ready.set()
 
     async def on_bytes(self, data: bytes) -> None:
         """The device said something."""
         if self._probing:
+            if self._rx.full():
+                with contextlib.suppress(asyncio.QueueEmpty):
+                    self._rx.get_nowait()
             self._rx.put_nowait(data)
         else:
             await self._manager.receive_bytes(data)
@@ -170,6 +179,21 @@ class ProxySession:
             logger.exception("Timer %d: proxy session failed", self._manager.track_id)
 
     async def _identify_then_hand_over(self) -> None:
+        # Never probe other profiles while a heat is armed or running: other
+        # profiles' probe/pre-probe commands (e.g. resets) would disrupt the
+        # active heat. Reopen at the manager's current device framing instead.
+        if self._chosen is None and self._manager.has_active_heat():
+            current_device = self._manager.device
+            logger.info(
+                "Timer %d: skipping proxy probe mid-heat; reconnecting as %s",
+                self._manager.track_id,
+                current_device.name,
+            )
+            if await self._reopen(current_device):
+                await self._manager.connect_proxy(current_device, self._transport.send)
+                self._finish_handover()
+            return
+
         try:
             profile = await self._identify()
         except asyncio.CancelledError:
@@ -178,26 +202,11 @@ class ProxySession:
             logger.exception("Timer %d: proxy probe failed", self._manager.track_id)
             profile = None
 
-        # No await between reading the queue and clearing the flag, so nothing
-        # can arrive and be filed under the wrong half of the session.
-        pending = self._rx.qsize()
-        self._probing = False
-        self._drain()
-
         if profile is not None:
-            if pending:
-                logger.debug(
-                    "Timer %d: discarding %d chunk(s) left from probing",
-                    self._manager.track_id,
-                    pending,
-                )
-            await self._manager.adopt_profile(profile)
+            await self._manager.adopt_profile(profile, write_fn=self._transport.send)
+            self._finish_handover()
             return
 
-        # No `set_device` here: the fallback is the profile the manager was
-        # built with, and set_device stops the manager — which on this path
-        # would drop the write function the socket installed, leaving the
-        # handshake below talking to nobody.
         if self._chosen is not None:
             logger.info(
                 "Timer %d: using the configured %s over the proxy",
@@ -211,7 +220,20 @@ class ProxySession:
                 self._fallback.name,
             )
         if await self._reopen(self._fallback):
-            await self._manager.handle_connect()
+            await self._manager.connect_proxy(self._fallback, self._transport.send)
+            self._finish_handover()
+
+    def _finish_handover(self) -> None:
+        """Switch from probing to live delivery after handover completes."""
+        pending = self._rx.qsize()
+        self._drain()
+        self._probing = False
+        if pending:
+            logger.debug(
+                "Timer %d: discarding %d chunk(s) left from probing",
+                self._manager.track_id,
+                pending,
+            )
 
     async def _identify(self) -> TimerProfile | None:
         for profile in self._candidates:
@@ -257,8 +279,9 @@ class ProxySession:
         # Cleared before the request, not after: a browser that answers before
         # this coroutine is resumed would otherwise have its answer thrown away.
         self._ready.clear()
-        await self._transport.configure(profile)
+        self._awaiting_ready = True
         try:
+            await self._transport.configure(profile)
             await asyncio.wait_for(self._ready.wait(), self._ready_seconds)
         except asyncio.TimeoutError:
             logger.warning(
@@ -267,6 +290,16 @@ class ProxySession:
                 profile.name,
             )
             return False
+        except Exception as error:
+            logger.warning(
+                "Timer %d: failed to configure browser port for %s: %s",
+                self._manager.track_id,
+                profile.name,
+                error,
+            )
+            return False
+        finally:
+            self._awaiting_ready = False
 
         self._open_framing = wanted
         # Whatever a freshly opened port coughed up belongs to no probe.
@@ -280,11 +313,11 @@ class ProxySession:
         while True:
             remaining = deadline - loop.time()
             if remaining <= 0:
-                return None
+                return matcher.flush()
             try:
                 chunk = await asyncio.wait_for(self._rx.get(), remaining)
             except asyncio.TimeoutError:
-                return None
+                return matcher.flush()
             banner = matcher.feed(chunk)
             if banner is not None:
                 return banner
@@ -309,15 +342,21 @@ class WebSocketTransport:
         # All four framing parameters, not just the baud rate: the Web Serial
         # API defaults to 8-N-1 exactly as pyserial does, so a device that is
         # not 8-N-1 was previously opened wrong on this path too.
-        await self._send_json(
-            {
-                "type": "configure",
-                "baud_rate": profile.baud_rate,
-                "data_bits": profile.data_bits,
-                "stop_bits": profile.stop_bits,
-                "parity": profile.parity,
-            }
-        )
+        try:
+            await self._send_json(
+                {
+                    "type": "configure",
+                    "baud_rate": profile.baud_rate,
+                    "data_bits": profile.data_bits,
+                    "stop_bits": profile.stop_bits,
+                    "parity": profile.parity,
+                }
+            )
+        except Exception as error:
+            logger.error(
+                "Failed to send configure to track %d: %s", self._track_id, error
+            )
+            raise
 
     async def send(self, data: bytes) -> None:
         try:
@@ -331,3 +370,4 @@ class WebSocketTransport:
             logger.error(
                 "Failed to send serial_tx to track %d: %s", self._track_id, error
             )
+            raise

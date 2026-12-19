@@ -24,6 +24,7 @@ leaving the manager waiting in CONNECTED for a greeting that already happened.
 """
 
 import asyncio
+import contextlib
 import logging
 import time
 from collections.abc import Callable, Sequence
@@ -49,6 +50,10 @@ PRE_PROBE_SETTLE_SECONDS = 2.0
 
 #: Read size per poll. Banners are tens of bytes; this only bounds one read.
 CHUNK = 256
+
+#: Upper bound on buffered bytes inside `BannerMatcher` so continuous
+#: delimiter-less noise cannot grow memory without bound.
+MAX_BANNER_BUFFER = 8192
 
 
 class ProbePort(Protocol):
@@ -137,17 +142,34 @@ class BannerMatcher:
         """Take more bytes. Returns the whole banner once it is complete."""
         if not self._wanted:
             return None
+        if self._seen >= len(self._wanted):
+            return b" ".join(self._matched)
         self._buffer += chunk
         lines, self._buffer = _split(self._buffer, self._delimiter)
+        if len(self._buffer) > MAX_BANNER_BUFFER:
+            self._buffer = self._buffer[-MAX_BANNER_BUFFER:]
         for line in lines:
-            stripped = line.strip()
-            if not stripped:
-                continue
-            if self._wanted[self._seen].search(stripped):
-                self._matched.append(stripped)
-                self._seen += 1
-                if self._seen == len(self._wanted):
-                    return b" ".join(self._matched)
+            banner = self._match_line(line)
+            if banner is not None:
+                return banner
+        return None
+
+    def flush(self) -> bytes | None:
+        """Check any remaining unterminated buffered line at deadline."""
+        if not self._wanted or self._seen >= len(self._wanted) or not self._buffer:
+            return None
+        line, self._buffer = self._buffer, b""
+        return self._match_line(line)
+
+    def _match_line(self, line: bytes) -> bytes | None:
+        stripped = line.strip()
+        if not stripped:
+            return None
+        if self._seen < len(self._wanted) and self._wanted[self._seen].search(stripped):
+            self._matched.append(stripped)
+            self._seen += 1
+            if self._seen == len(self._wanted):
+                return b" ".join(self._matched)
         return None
 
 
@@ -172,14 +194,21 @@ async def _banner_from(
     deadline = time.monotonic() + response_seconds
 
     while time.monotonic() < deadline:
+        before = time.monotonic()
         chunk = await asyncio.to_thread(connection.read, CHUNK)
         if not chunk:
+            if not connection.is_open:
+                break
+            # Avoid a 100% CPU busy-spin if the port returns b"" immediately
+            # (EOF, non-blocking handle, or test fake).
+            if time.monotonic() - before < 0.01:
+                await asyncio.sleep(0.01)
             continue
         banner = matcher.feed(chunk)
         if banner is not None:
             return banner
 
-    return None
+    return matcher.flush()
 
 
 async def detect(
@@ -208,8 +237,21 @@ async def detect(
     for port in ports:
         for profile in candidates:
             logger.info("Probing %s for %s", port, profile.name)
+            open_fut: asyncio.Future[ProbePort] = asyncio.ensure_future(
+                asyncio.to_thread(opener, port, profile)
+            )
             try:
-                connection = await asyncio.to_thread(opener, port, profile)
+                connection = await open_fut
+            except asyncio.CancelledError:
+                # If the opener thread still succeeds after cancellation,
+                # close the port so the file descriptor is not leaked.
+                def _close_late(fut: asyncio.Future[ProbePort]) -> None:
+                    if not fut.cancelled() and fut.exception() is None:
+                        with contextlib.suppress(Exception):
+                            fut.result().close()
+
+                open_fut.add_done_callback(_close_late)
+                raise
             except Exception as error:
                 # The port is unusable — busy, gone, or not ours to open. Every
                 # other profile would fail the same way, so move to the next
@@ -217,21 +259,32 @@ async def detect(
                 logger.info("Cannot open %s: %s", port, error)
                 break
 
+            matched = False
             try:
-                banner = await _banner_from(connection, profile, deadline_seconds)
-            except Exception as error:
-                logger.info("Probe of %s for %s failed: %s", port, profile.name, error)
-                banner = None
+                try:
+                    banner = await _banner_from(connection, profile, deadline_seconds)
+                except Exception as error:
+                    logger.info(
+                        "Probe of %s for %s failed: %s", port, profile.name, error
+                    )
+                    banner = None
 
-            if banner is not None:
-                logger.info("Found %s on %s: %r", profile.name, port, banner)
-                return Detection(
-                    port=port,
-                    profile=profile,
-                    banner=banner,
-                    connection=connection,
-                )
-
-            await asyncio.to_thread(connection.close)
+                if banner is not None:
+                    matched = True
+                    logger.info("Found %s on %s: %r", profile.name, port, banner)
+                    return Detection(
+                        port=port,
+                        profile=profile,
+                        banner=banner,
+                        connection=connection,
+                    )
+            finally:
+                if not matched:
+                    try:
+                        await asyncio.to_thread(connection.close)
+                    except Exception as close_err:
+                        logger.debug(
+                            "Error closing %s after probe: %s", port, close_err
+                        )
 
     return None

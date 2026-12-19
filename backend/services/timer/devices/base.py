@@ -128,6 +128,8 @@ class Event(str, Enum):
     #: Recognised, and should not have arrived — an acknowledgement nobody was
     #: waiting for. Same absence of an event, but worth a warning.
     UNEXPECTED = "UNEXPECTED"
+    #: The device reported a hardware fault or error condition.
+    DEVICE_ERROR = "DEVICE_ERROR"
 
 
 # ---------------------------------------------------------------------------
@@ -508,19 +510,30 @@ class TimerProfile:
     def initialization_commands(self) -> list[bytes]:
         return list(self.setup)
 
-    def prepare_heat_commands(self, lane_mask: int) -> list[bytes]:
+    def prepare_heat_commands(
+        self, lane_mask: int, lane_count: int | None = None
+    ) -> list[bytes]:
         """Unmask every lane, mask out the ones not racing, then arm."""
         prep = self.heat_prep
         commands: list[bytes] = []
         if prep.unmask:
             commands.append(prep.unmask)
         if prep.mask:
-            first = prep.first_lane[0]
-            commands += [
-                prep.mask + bytes([first + lane - 1])
-                for lane in range(1, self.max_lanes + 1)
-                if not lane_mask & (1 << (lane - 1))
-            ]
+            total_lanes = max(self.max_lanes, lane_count or 0)
+            if prep.first_lane.isdigit():
+                first_num = int(prep.first_lane)
+                commands += [
+                    prep.mask + str(first_num + lane - 1).encode("ascii")
+                    for lane in range(1, total_lanes + 1)
+                    if not lane_mask & (1 << (lane - 1))
+                ]
+            else:
+                first = prep.first_lane[0]
+                commands += [
+                    prep.mask + bytes([first + lane - 1])
+                    for lane in range(1, total_lanes + 1)
+                    if not lane_mask & (1 << (lane - 1))
+                ]
         if prep.arm:
             commands.append(prep.arm)
         return commands
@@ -591,13 +604,20 @@ class TimerProfile:
 
         for matcher in self.matchers:
             if matcher.repeat:
+                matches = list(matcher.pattern.finditer(cleaned))
+                if not matches:
+                    continue
+                if matcher.event is Event.UNEXPECTED:
+                    logger.warning("%s: unsolicited %r", self.name, cleaned)
                 events = [
                     self._event_from(matcher, match, occurrence=i)
-                    for i, match in enumerate(matcher.pattern.finditer(cleaned))
+                    for i, match in enumerate(matches)
                 ]
                 found = [event for event in events if event is not None]
                 if found:
                     return found
+                if matcher.event in (Event.IGNORE, Event.UNEXPECTED):
+                    return []
                 continue
 
             match = matcher.pattern.search(cleaned)
@@ -625,22 +645,37 @@ class TimerProfile:
         other caller passes the default, since a non-repeating match has
         nothing to number.
         """
-        if matcher.event is Event.RACE_STARTED:
-            return RaceStarted()
-        if matcher.event is Event.GATE_CLOSED:
-            return GateClosed()
-        if matcher.event is Event.GATE_OPEN:
-            return GateOpen()
-        if matcher.event is Event.GATE_UNSUPPORTED:
-            return GateWatcherUnsupported()
-        if matcher.event is Event.LANE_COUNT:
-            return LaneCount(lanes=self._lane_value(matcher.lane, match, occurrence))
-        if matcher.event is Event.LANE_RESULT:
-            return LaneResult(
-                lane=self._lane_value(matcher.lane, match, occurrence),
-                time_seconds=_read(matcher.time, match, 0.0),
-                place=int(_read(matcher.place, match, 0)),
+        try:
+            if matcher.event is Event.RACE_STARTED:
+                return RaceStarted()
+            if matcher.event is Event.GATE_CLOSED:
+                return GateClosed()
+            if matcher.event is Event.GATE_OPEN:
+                return GateOpen()
+            if matcher.event is Event.GATE_UNSUPPORTED:
+                return GateWatcherUnsupported()
+            if matcher.event is Event.DEVICE_ERROR:
+                return DeviceError(
+                    message=match.group(0).decode("utf-8", errors="replace")
+                )
+            if matcher.event is Event.LANE_COUNT:
+                return LaneCount(
+                    lanes=self._lane_value(matcher.lane, match, occurrence)
+                )
+            if matcher.event is Event.LANE_RESULT:
+                return LaneResult(
+                    lane=self._lane_value(matcher.lane, match, occurrence),
+                    time_seconds=_read(matcher.time, match, 0.0),
+                    place=int(_read(matcher.place, match, 0)),
+                )
+        except ValueError as exc:
+            logger.warning(
+                "%s: ignoring malformed match %r: %s",
+                self.name,
+                match.group(0),
+                exc,
             )
+            return None
         return None
 
     @staticmethod

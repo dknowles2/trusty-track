@@ -66,6 +66,10 @@ class _PubSub:
         """Initialise an empty subscriber registry."""
         self._subscribers: dict[str, list[asyncio.Queue[Any]]] = {}
 
+    def has_subscribers(self, channel: str) -> bool:
+        """Return True if at least one subscriber is listening on *channel*."""
+        return bool(self._subscribers.get(channel))
+
     async def publish(self, channel: str, payload: Any) -> None:
         """Broadcast *payload* to every subscriber on *channel*.
 
