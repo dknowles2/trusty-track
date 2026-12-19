@@ -59,7 +59,7 @@ from backend.services.timer.devices import fake as fake_timer
 from backend.services.timer.devices.base import (
     LaneResult as TimerLaneResult,
 )
-from backend.services.timer.devices.base import RaceStarted, TimerProfile
+from backend.services.timer.devices.base import TimerProfile
 from backend.services.timer.manager import TimerManager
 from backend.services.timer.state_machine import TimerState
 
@@ -6479,11 +6479,7 @@ class Mutation:
         if found is None:
             return False
         _heat, _race, mgr = found
-        if mgr._state != TimerState.ARMED or mgr._active_heat_id != heat_id:
-            return False
-
-        await mgr.inject_event(RaceStarted())
-        return True
+        return await mgr.inject_race_started_if_armed(heat_id)
 
     @strawberry.mutation
     async def prepare_heat(
@@ -6625,12 +6621,11 @@ class Mutation:
         # Keyed on the heat rather than drawn from a running sequence — see
         # `devices.fake.lane_times`.
         timed = fake_timer.lane_times(occupied, key=f"{race.name}#{heat.heat_number}")
-        for place, (lane, t) in enumerate(timed, start=1):
-            await mgr.inject_event(
-                TimerLaneResult(lane=lane, time_seconds=t, place=place)
-            )
-
-        return True
+        lane_results = [
+            TimerLaneResult(lane=lane, time_seconds=t, place=place)
+            for place, (lane, t) in enumerate(timed, start=1)
+        ]
+        return await mgr.inject_lane_results_if_running(heat_id, lane_results)
 
     # Heat Mutations
     @strawberry.mutation
@@ -6680,8 +6675,8 @@ class Mutation:
             )
             if race is not None and race.track_id is not None:
                 mgr = info.context.get("timer_managers", {}).get(race.track_id)
-                if mgr is not None and mgr._active_heat_id == heat_id:
-                    await mgr.abort_heat()
+                if mgr is not None:
+                    await mgr.abort_heat(expected_heat_id=heat_id)
         await _revalidate_timers(info)
         if updated_heat:
             # An earlier heat's replay clip is now stale (#177 stage 1a).
@@ -7919,8 +7914,8 @@ class Mutation:
                 )
                 if race is not None and race.track_id is not None:
                     mgr = info.context.get("timer_managers", {}).get(race.track_id)
-                    if mgr is not None and mgr._active_heat_id == heat_id:
-                        await mgr.abort_heat()
+                    if mgr is not None:
+                        await mgr.abort_heat(expected_heat_id=heat_id)
             await _purge_older_replays(db, updated.race_id, heat_id)
             await _publish_race_state(updated.race_id)
         return updated

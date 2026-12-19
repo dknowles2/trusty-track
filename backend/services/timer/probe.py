@@ -338,11 +338,24 @@ async def detect(
                     if callable(cancel_read):
                         with contextlib.suppress(Exception):
                             cancel_read()
-                    try:
-                        await asyncio.to_thread(connection.close)
-                    except Exception as close_err:
-                        logger.debug(
-                            "Error closing %s after probe: %s", port, close_err
-                        )
+                    # Shield close against cancellation so the worker thread
+                    # finishes releasing the POSIX exclusive FD before detect()
+                    # unwinds (preventing immediate EBUSY on the next open).
+                    close_task: asyncio.Task[Any] = asyncio.create_task(
+                        asyncio.to_thread(connection.close)
+                    )
+                    was_cancelled = False
+                    while not close_task.done():
+                        try:
+                            await asyncio.shield(close_task)
+                        except asyncio.CancelledError:
+                            was_cancelled = True
+                        except Exception as close_err:
+                            logger.debug(
+                                "Error closing %s after probe: %s", port, close_err
+                            )
+                            break
+                    if was_cancelled:
+                        raise asyncio.CancelledError
 
     return None

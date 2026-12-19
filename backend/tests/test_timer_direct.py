@@ -78,10 +78,13 @@ async def test_timer_manager_read_loop_exception():
 @pytest.mark.anyio
 async def test_timer_manager_reset():
     """Verifies that reset clears buffers and transitions to IDLE."""
+    from unittest.mock import AsyncMock
+
     from backend.services.timer.devices.base import LaneResult
 
     device = MICROWIZARD
     manager = TimerManager(track_id=1, device=device)
+    manager.set_write_fn(AsyncMock())
     manager._state = TimerState.FAULT
     manager._active_heat_id = 99
     manager._buf = b"some garbage"

@@ -172,11 +172,14 @@ class ProxySession:
         if task is not None:
             task.cancel()
             current = asyncio.current_task()
+            cancelling_fn = getattr(current, "cancelling", None)
+            cancelling_before = cancelling_fn() if callable(cancelling_fn) else 0
             try:
                 await task
             except asyncio.CancelledError:
-                cancelling = getattr(current, "cancelling", None)
-                if not task.done() or (callable(cancelling) and cancelling() > 0):
+                if not task.done() or (
+                    callable(cancelling_fn) and cancelling_fn() > cancelling_before
+                ):
                     raise
         await self._manager.handle_disconnect()
 
@@ -375,6 +378,9 @@ class ProxySession:
             self._rx.get_nowait()
 
 
+WS_SEND_TIMEOUT_SECONDS = 5.0
+
+
 class WebSocketTransport:
     """``ProxyTransport`` over the ``/ws/timer/{track_id}`` protocol.
 
@@ -391,14 +397,17 @@ class WebSocketTransport:
         # API defaults to 8-N-1 exactly as pyserial does, so a device that is
         # not 8-N-1 was previously opened wrong on this path too.
         try:
-            await self._send_json(
-                {
-                    "type": "configure",
-                    "baud_rate": profile.baud_rate,
-                    "data_bits": profile.data_bits,
-                    "stop_bits": profile.stop_bits,
-                    "parity": profile.parity,
-                }
+            await asyncio.wait_for(
+                self._send_json(
+                    {
+                        "type": "configure",
+                        "baud_rate": profile.baud_rate,
+                        "data_bits": profile.data_bits,
+                        "stop_bits": profile.stop_bits,
+                        "parity": profile.parity,
+                    }
+                ),
+                timeout=WS_SEND_TIMEOUT_SECONDS,
             )
         except Exception as error:
             logger.error(
@@ -408,11 +417,14 @@ class WebSocketTransport:
 
     async def send(self, data: bytes) -> None:
         try:
-            await self._send_json(
-                {
-                    "type": "serial_tx",
-                    "data": base64.b64encode(data).decode("utf-8"),
-                }
+            await asyncio.wait_for(
+                self._send_json(
+                    {
+                        "type": "serial_tx",
+                        "data": base64.b64encode(data).decode("utf-8"),
+                    }
+                ),
+                timeout=WS_SEND_TIMEOUT_SECONDS,
             )
         except Exception as error:
             logger.error(

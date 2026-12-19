@@ -1165,7 +1165,7 @@ async def test_rearm_preserves_inflight_setup_acks_and_remaining_rx_chunk():
 
     # `adopt_profile` sent N1, N2 (setup) then MG, MC..MF, LR (re-arm).
     # N1 and N2 must still be at the front of `_pending_acks` ahead of MG/LR!
-    queued_cmds = [cmd for cmd, _ in mgr._pending_acks]
+    queued_cmds = [cmd for _, cmd, _ in mgr._pending_acks]
     assert queued_cmds[:2] == [b"N1", b"N2"]
     assert queued_cmds[-1] == b"LR"
 
@@ -1671,4 +1671,421 @@ async def test_build_heat_session_does_not_leak_running_phase_to_other_heat(
     managers = {track.id: mgr}
     assert _build_heat_session(db, managers, track.id, heat1.id).phase is Phase.RUNNING
     assert _build_heat_session(db, managers, track.id, heat2.id).phase is Phase.WAITING
+    await mgr.stop()
+
+
+# ===========================================================================
+# Round 6 regression tests (#51, #52, #53)
+# ===========================================================================
+
+
+@pytest.mark.anyio
+async def test_cancel_and_await_completes_cleanup_inside_cancelled_outer_task():
+    """#52 #1: stop() called inside a cancelled task's finally: must not abort
+    on the first cancelling child task; serial handle and _CLAIMED_PORTS must
+    be fully cleaned up."""
+    mock_ser = MagicMock(spec=serial.Serial)
+    mock_ser.is_open = True
+    mock_ser.read.side_effect = itertools.repeat(b"")
+
+    mgr = TimerManager(track_id=501, device=MICROWIZARD)
+    with patch("serial.Serial", return_value=mock_ser):
+        await mgr.connect_direct("/dev/ttyUSB_R6_CANCEL")
+
+    assert "/dev/ttyUSB_R6_CANCEL" in manager_module._CLAIMED_PORTS
+    # Give the manager an active arm-ack task that re-raises CancelledError
+    await mgr.prepare_heat(heat_id=10, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    assert mgr._arm_ack_task is not None
+
+    started = asyncio.Event()
+
+    async def outer():
+        try:
+            started.set()
+            await asyncio.sleep(10)
+        finally:
+            await mgr.stop()
+
+    task = asyncio.create_task(outer())
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert mgr._serial is None
+    assert mock_ser.close.called
+    assert "/dev/ttyUSB_R6_CANCEL" not in manager_module._CLAIMED_PORTS
+    assert mgr._state is TimerState.DISCONNECTED
+
+
+@pytest.mark.anyio
+async def test_proxy_session_close_calls_disconnect_inside_cancelled_outer_task():
+    """#52 #1: ProxySession.close() called from a cancelled websocket finally:
+    must finish cancelling its probe task AND call manager.handle_disconnect()."""
+    from backend.services.timer.proxy import ProxySession
+
+    class _SlowTransport:
+        async def configure(self, _profile):
+            await asyncio.sleep(10)
+
+        async def send(self, data: bytes) -> None:
+            pass
+
+    mgr = TimerManager(track_id=502, device=MICROWIZARD)
+    mgr._state = TimerState.IDLE
+    session = ProxySession(mgr, _SlowTransport(), chosen=None)
+    session.start()
+    await asyncio.sleep(0.02)
+
+    started = asyncio.Event()
+
+    async def ws_handler():
+        try:
+            started.set()
+            await asyncio.sleep(10)
+        finally:
+            await session.close()
+
+    ws_task = asyncio.create_task(ws_handler())
+    await started.wait()
+    ws_task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await ws_task
+
+    assert mgr._state is TimerState.DISCONNECTED
+
+
+@pytest.mark.anyio
+async def test_closing_connect_tasks_does_not_abort_slow_serial_close():
+    """#53 #1: start_backend_direct must not double-cancel a closing task and
+    must wait for the slow OS close() to finish before opening the port again."""
+    import threading
+    import time
+
+    close_finished = threading.Event()
+    open_saw_closed: list[bool] = []
+    call_count = 0
+
+    serial_cls = serial.Serial
+
+    def make_serial(*_args, **_kwargs):
+        nonlocal call_count
+        call_count += 1
+        ser = MagicMock(spec=serial_cls)
+        ser.is_open = True
+        ser.read.side_effect = itertools.repeat(b"")
+        if call_count == 1:
+
+            def slow_close():
+                time.sleep(0.08)
+                ser.is_open = False
+                close_finished.set()
+
+            ser.close.side_effect = slow_close
+        else:
+            open_saw_closed.append(close_finished.is_set())
+        return ser
+
+    mgr = TimerManager(track_id=503, device=MICROWIZARD)
+    with patch("serial.Serial", side_effect=make_serial):
+        await mgr.connect_direct("/dev/ttyUSB_R6_SLOW")
+        # Trigger a reboot-connect task, then immediately supersede it twice
+        t1 = mgr.start_backend_direct("/dev/ttyUSB_R6_SLOW")
+        await asyncio.sleep(0.01)
+        t2 = mgr.start_backend_direct("/dev/ttyUSB_R6_SLOW")
+        await asyncio.gather(t1, t2, return_exceptions=True)
+
+    assert close_finished.is_set()
+    assert open_saw_closed and all(open_saw_closed)
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_prepare_heat_and_prepare_test_heat_publish_when_already_armed():
+    """#52 #2: Switching heats or bench tests while already ARMED must still
+    publish to timer_state:{track_id}."""
+    import contextlib
+
+    from backend.api.pubsub import pubsub
+
+    mgr = TimerManager(track_id=504, device=FAKE)
+    published = []
+
+    async def collect():
+        async with pubsub.subscribe("timer_state:504") as stream:
+            async for item in stream:
+                published.append(item)
+
+    sub_task = asyncio.create_task(collect())
+    await asyncio.sleep(0)
+    try:
+        await mgr.prepare_heat(101, models.HeatKind.OFFICIAL, lane_mask=0b11)
+        await asyncio.sleep(0)
+        assert len(published) == 1
+        assert published[-1].active_heat_id == 101
+
+        # Switch to heat 102 while already ARMED
+        await mgr.prepare_heat(102, models.HeatKind.OFFICIAL, lane_mask=0b11)
+        await asyncio.sleep(0)
+        assert len(published) == 2
+        assert published[-1].active_heat_id == 102
+
+        # Switch to a bench test while already ARMED
+        await mgr.prepare_test_heat(4)
+        await asyncio.sleep(0)
+        assert len(published) == 3
+        assert published[-1].test_run is True
+        assert published[-1].active_heat_id is None
+    finally:
+        sub_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await sub_task
+        await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_mid_heat_unsolicited_reboot_with_2line_banner_sends_setup_and_rearms():
+    """#51 #1: On a 2-line startup banner (e.g. DERBY_TIMER RESET + READY 4 LANES),
+    receiving the non-ident LaneCount line during the 1.0s post-reboot settle must
+    still send initialization_commands() and re-arm the active heat."""
+    from backend.services.timer.devices.derbynet import DERBY_TIMER
+
+    sent: list[bytes] = []
+
+    async def fake_write(data: bytes) -> None:
+        sent.append(data)
+
+    mgr = TimerManager(track_id=505, device=DERBY_TIMER)
+    mgr.set_write_fn(fake_write)
+    mgr._state = TimerState.IDLE
+    await mgr.prepare_heat(heat_id=77, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    assert mgr._state is TimerState.ARMED
+    sent.clear()
+
+    # Line 1: unsolicited RESET banner triggers CONNECTED + 1.0s settle
+    await mgr.receive_bytes(b"RESET\r\n")
+    assert mgr._state is TimerState.CONNECTED
+    assert mgr._init_sent_for_gen != mgr._connect_generation
+
+    # Line 2 arrives immediately during settle: non-ident LaneCount event
+    await mgr.receive_bytes(b"READY 4 LANES\r\n")
+    assert mgr._state is TimerState.ARMED
+    assert mgr._reported_lane_count == 4
+    assert mgr._init_sent_for_gen == mgr._connect_generation
+    # Must have re-sent arming commands for the active heat!
+    assert len(sent) > 0
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_reset_from_fault_with_no_transport_lands_in_disconnected():
+    """#51 #2: reset() from a transport FAULT with no open serial/proxy link
+    must transition to DISCONNECTED, not IDLE."""
+    mgr = TimerManager(track_id=506, device=MICROWIZARD)
+    mgr._state = TimerState.FAULT
+    mgr._last_error = "Serial error: unplugged"
+
+    await mgr.reset()
+    assert mgr._state is TimerState.DISCONNECTED
+    assert mgr._last_error is None
+
+    # With an open transport (e.g. proxy), reset() from FAULT still lands in IDLE
+    async def fake_write(_data: bytes) -> None:
+        pass
+
+    mgr.set_write_fn(fake_write)
+    mgr._state = TimerState.FAULT
+    await mgr.reset()
+    assert mgr._state is TimerState.IDLE
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_serial_write_failure_faults_cleanly_and_preserves_active_heat():
+    """#53 #2: Serial write failure in _make_serial_writer must run full
+    transport-fault teardown (FAULT state, stop gate polling, cancel arm-ack
+    watch, close serial) while preserving _active_heat_id and _lane_mask for
+    watchdog auto-rearm."""
+    mock_ser = MagicMock(spec=serial.Serial)
+    mock_ser.is_open = True
+    mock_ser.write.side_effect = serial.SerialTimeoutException("Write timeout")
+
+    mgr = TimerManager(track_id=507, device=MICROWIZARD, remote_start_installed=True)
+    mgr._serial = mock_ser
+    mgr._direct_port = "/dev/ttyUSB_R6_WRITE"
+    mgr.set_write_fn(mgr._make_serial_writer())
+    mgr._state = TimerState.ARMED
+    mgr._active_heat_id = 42
+    mgr._lane_mask = 0b11
+    mgr._start_gate_polling()
+
+    err = await mgr.release_start_gate()
+    assert err is not None
+    assert mgr._state is TimerState.FAULT
+    assert mgr._serial is None
+    assert mock_ser.close.called
+    assert mgr._gate_poll_task is None
+    assert mgr._arm_ack_task is None
+    # Preserved so watchdog reconnect can auto-rearm heat 42
+    assert mgr._active_heat_id == 42
+    assert mgr._lane_mask == 0b11
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_arm_ack_watch_matches_per_command_ack_id_on_pdt(monkeypatch):
+    """#53 #3: PDT uses b'R' in both setup and heat_prep.arm.
+    1) Setup's K must NOT falsely confirm arm when arm's R is dropped.
+    2) Setup's R failing must NOT falsely fault when arm's R succeeds."""
+    from backend.services.timer.devices.derbynet import PDT
+
+    monkeypatch.setattr(manager_module, "ARM_ACK_WAIT_SECONDS", 0.15)
+    monkeypatch.setattr(manager_module, "ARM_ACK_POLL_SECONDS", 0.01)
+
+    async def fake_write(_data: bytes) -> None:
+        pass
+
+    # Case 1: setup's R gets K, arm's R gets nothing -> must FAULT
+    mgr1 = TimerManager(track_id=508, device=PDT)
+    mgr1.set_write_fn(fake_write)
+    mgr1._state = TimerState.CONNECTED
+    mgr1._init_sent_for_gen = -1  # force setup commands before arm
+    await mgr1.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    # Only answer setup's R with K (not arm's R)
+    await mgr1.receive_bytes(b"K\r\n")
+    await asyncio.sleep(0.22)
+    assert mgr1._state is TimerState.FAULT
+    await mgr1.stop()
+
+    # Case 2: setup's R fails with garbage, arm's R gets K -> must stay ARMED
+    mgr2 = TimerManager(track_id=509, device=PDT)
+    mgr2.set_write_fn(fake_write)
+    mgr2._state = TimerState.CONNECTED
+    mgr2._init_sent_for_gen = -1
+    await mgr2.prepare_heat(heat_id=2, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    # Garbage pops setup's R as False, then N's K (or next K) confirms arm's R
+    await mgr2.receive_bytes(b"GARBAGE\r\n")
+    await mgr2.receive_bytes(b"K\r\n")
+    await asyncio.sleep(0.22)
+    assert mgr2._state is TimerState.ARMED
+    await mgr2.stop()
+
+
+@pytest.mark.anyio
+async def test_nudge_probe_reply_after_prepare_heat_does_not_trigger_reboot():
+    """#53 #4: A solicited nudge banner arriving after prepare_heat() moved
+    CONNECTED -> ARMED must be consumed without triggering an unsolicited
+    power-cycle reboot."""
+
+    async def fake_write(_data: bytes) -> None:
+        pass
+
+    mgr = TimerManager(track_id=510, device=MICROWIZARD)
+    mgr.set_write_fn(fake_write)
+    mgr._state = TimerState.CONNECTED
+    mgr._init_sent_for_gen = mgr._connect_generation
+
+    assert await mgr.nudge_if_unidentified() is True
+    await mgr.prepare_heat(heat_id=55, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    assert mgr._state is TimerState.ARMED
+
+    # Solicited RV banner arrives now while ARMED
+    await mgr.receive_bytes(b"Micro Wizard Fast Track K3\r\n")
+    assert mgr._state is TimerState.ARMED
+    assert mgr._reboot_task is None
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_recalculate_places_normalizes_gapped_and_duplicate_hardware_places():
+    """#53 #5: _recalculate_places must normalize gapped [2, 3] and duplicate
+    unequal-time [1, 1] hardware places to valid 1..k competition places while
+    preserving sub-millisecond hardware tiebreaks on equal times."""
+    mgr = TimerManager(track_id=511, device=FAKE)
+
+    # Case 1: unarmed lane took hardware place 1 -> armed lanes reported [2, 3]
+    mgr._reported_places = {1: 2, 2: 3}
+    mgr._pending_results = {
+        1: LaneResult(lane=1, time_seconds=3.100, place=2),
+        2: LaneResult(lane=2, time_seconds=3.200, place=3),
+    }
+    mgr._recalculate_places()
+    assert mgr._pending_results[1].place == 1
+    assert mgr._pending_results[2].place == 2
+
+    # Case 2: duplicate hardware places [1, 1] on UNEQUAL times -> [1, 2]
+    mgr._reported_places = {1: 1, 2: 1}
+    mgr._pending_results = {
+        1: LaneResult(lane=1, time_seconds=3.200, place=1),
+        2: LaneResult(lane=2, time_seconds=3.100, place=1),
+    }
+    mgr._recalculate_places()
+    assert mgr._pending_results[2].place == 1
+    assert mgr._pending_results[1].place == 2
+
+    # Case 3: sub-millisecond hardware tiebreak on EQUAL times -> preserved [1, 2]
+    mgr._reported_places = {1: 2, 2: 1}
+    mgr._pending_results = {
+        1: LaneResult(lane=1, time_seconds=3.000, place=2),
+        2: LaneResult(lane=2, time_seconds=3.000, place=1),
+    }
+    mgr._recalculate_places()
+    assert mgr._pending_results[2].place == 1
+    assert mgr._pending_results[1].place == 2
+
+    # Case 4: genuine tie with gapped hardware places [2, 2] on equal times -> [1, 1]
+    mgr._reported_places = {1: 2, 2: 2}
+    mgr._pending_results = {
+        1: LaneResult(lane=1, time_seconds=3.000, place=2),
+        2: LaneResult(lane=2, time_seconds=3.000, place=2),
+    }
+    mgr._recalculate_places()
+    assert mgr._pending_results[1].place == 1
+    assert mgr._pending_results[2].place == 1
+
+
+@pytest.mark.anyio
+async def test_rx_log_preserves_partial_frame_prefix_after_silent_gate_poll():
+    """#52 NB1 / #53 NB6: A silent gate-poll reply sharing a chunk with the
+    start of a real frame must not drop the real frame's prefix from _serial_log."""
+    mgr = TimerManager(track_id=512, device=CHAMP)
+    await mgr.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    mgr._serial_log.clear()
+    mgr._gate_window_until = asyncio.get_running_loop().time() + 5.0
+
+    # Chunk contains silent gate poll "0\r\n" + partial result "A=3.12"
+    await mgr.receive_bytes(b"0\r\nA=3.12")
+    assert [e for e in mgr._serial_log if e.direction == "RX"] == []
+
+    # Remainder completes the result frame
+    await mgr.receive_bytes(b"3!\r\n")
+    rx_entries = [e.data for e in mgr._serial_log if e.direction == "RX"]
+    assert rx_entries == ["A=3.123!\\r\\n"]
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_abort_heat_expected_heat_id_and_pushed_gate_open_in_armed():
+    """#52 NB3 & #53 NB8: abort_heat(expected_heat_id=...) skips mismatched heat;
+    pushed GateOpen in ARMED resets GateBelief.changing_since."""
+    from backend.services.timer.devices.base import GateOpen
+
+    mgr = TimerManager(track_id=513, device=FAKE)
+    await mgr.prepare_heat(heat_id=10, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+
+    # Mismatched expected_heat_id must NOT abort heat 10
+    await mgr.abort_heat(expected_heat_id=99)
+    assert mgr._state is TimerState.ARMED
+    assert mgr._active_heat_id == 10
+
+    # Pushed GateOpen in ARMED resets pending GateBelief debounce
+    mgr._gate.observe(True, 100.0)
+    assert mgr._gate.changing_since is not None
+    await mgr.inject_event(GateOpen())
+    assert mgr._gate.changing_since is None
+
+    # Matching expected_heat_id DOES abort heat 10
+    await mgr.abort_heat(expected_heat_id=10)
+    assert mgr._state is TimerState.IDLE
+    assert mgr._active_heat_id is None
     await mgr.stop()
