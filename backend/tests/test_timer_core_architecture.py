@@ -1256,3 +1256,194 @@ async def test_serial_writer_raises_when_closed_and_reset_keeps_disconnected():
     assert mgr._state is TimerState.DISCONNECTED
     assert mgr._lane_count_window_until == 0.0
     await mgr.stop()
+
+
+# ---------------------------------------------------------------------------
+# Round 4 regression tests (#35, #36, #37)
+# ---------------------------------------------------------------------------
+
+
+def test_prepare_heat_commands_never_exceeds_profile_max_lanes():
+    """MicroWizard (`max_lanes=6`) on an 8-lane track must NEVER emit lane 7's
+    `MG` (global unmask-all), and Bill V (`max_lanes=2`) on a 4-lane track must
+    never emit `M3`/`M4`."""
+    from backend.services.timer.devices.bill_v import BILL_V
+
+    mw_cmds = MICROWIZARD.prepare_heat_commands(0b001111)
+    assert mw_cmds.count(b"MG") == 1
+    assert mw_cmds == [b"MG", b"ME", b"MF", b"LR"]
+
+    bv_cmds = BILL_V.prepare_heat_commands(0b11)
+    assert b"M3" not in bv_cmds
+    assert b"M4" not in bv_cmds
+
+
+def test_read_available_reads_one_byte_then_drains_in_waiting():
+    class FakeSerial:
+        def __init__(self) -> None:
+            self.calls: list[int] = []
+            self.in_waiting = 3
+
+        def read(self, size: int) -> bytes:
+            self.calls.append(size)
+            if size == 1:
+                return b"A"
+            self.in_waiting = 0
+            return b"=3."
+
+    ser = FakeSerial()
+    assert TimerManager._read_available(ser) == b"A=3."  # type: ignore[arg-type]
+    assert ser.calls == [1, 3]
+
+
+@pytest.mark.anyio
+async def test_nudge_waits_for_init_and_prepare_heat_does_not_abort_connect_phase2(
+    monkeypatch,
+):
+    orig_sleep = asyncio.sleep
+
+    async def fast_sleep(delay: float) -> None:
+        await orig_sleep(0.05 if delay >= 1.0 else delay)
+
+    monkeypatch.setattr(manager_module.asyncio, "sleep", fast_sleep)
+
+    mgr = TimerManager(track_id=1, device=MICROWIZARD)
+    mgr._state = TimerState.IDLE
+    sent: list[bytes] = []
+
+    async def write(data: bytes) -> None:
+        sent.append(data)
+
+    mgr.set_write_fn(write)
+    task = asyncio.create_task(mgr.handle_connect())
+    await orig_sleep(0.01)
+    assert mgr._state is TimerState.CONNECTED
+    # While in reboot sleep before Phase 2, nudge_if_unidentified must not fire
+    assert await mgr.nudge_if_unidentified() is False
+    # Calling prepare_heat during reboot sleep must NOT abort Phase 2 setup
+    await mgr.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    await task
+
+    assert b"N1" in sent and b"N2" in sent
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_secondary_banner_ignore_line_does_not_pop_pending_acks(monkeypatch):
+    """MicroWizard's 2-line banner (`Copyright...\\rK3 Version...\\r`) on a
+    mid-heat reconnect must not pop `(MG, ^AC$)` or false-FAULT `LR`."""
+    monkeypatch.setattr(manager_module, "ARM_ACK_WAIT_SECONDS", 0.15)
+    monkeypatch.setattr(manager_module, "ARM_ACK_POLL_SECONDS", 0.01)
+
+    mgr = TimerManager(track_id=1, device=MICROWIZARD)
+    mgr._state = TimerState.CONNECTED
+    mgr._active_heat_id = 1
+    mgr._lane_mask = 0b111111  # full 6-lane heat: [MG, LR]
+
+    await mgr.receive_bytes(
+        b"Copyright (c) Micro Wizard 2002-2009\r\n"
+        b"K3 Version 1.05A Serial Number 15985\r\n"
+    )
+    await mgr.receive_bytes(b"AC\r\n*\r\n")
+    await asyncio.sleep(0.2)
+
+    assert mgr._state is TimerState.ARMED
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_partial_rerun_force_record_clears_stale_prior_run_lanes(
+    db, timer_session_factory
+):
+    """On a re-run of an already-recorded heat, forcing partial results must
+    clear unfinished lanes instead of keeping their previous run's times/places."""
+    _race, track, racers, make_heat = _setup_race_and_heats(db, lane_count=2)
+    heat = make_heat(1, racers)
+
+    mgr = TimerManager(
+        track_id=track.id, device=FAKE, session_factory=timer_session_factory
+    )
+    # Run 1: both lanes finish
+    await mgr.prepare_heat(
+        heat.id,
+        models.HeatKind.OFFICIAL,
+        lane_mask=0b11,
+        racer_by_lane={1: racers[0].id, 2: racers[1].id},
+    )
+    await mgr.inject_event(RaceStarted())
+    await mgr.inject_event(LaneResult(lane=1, time_seconds=3.1, place=1))
+    await mgr.inject_event(LaneResult(lane=2, time_seconds=3.2, place=2))
+    assert mgr._state is TimerState.IDLE
+
+    # Run 2 (re-run): only lane 1 finishes, then force_record
+    await mgr.prepare_heat(
+        heat.id,
+        models.HeatKind.OFFICIAL,
+        lane_mask=0b11,
+        racer_by_lane={1: racers[0].id, 2: racers[1].id},
+    )
+    await mgr.inject_event(RaceStarted())
+    await mgr.inject_event(LaneResult(lane=1, time_seconds=3.5, place=1))
+    await mgr.force_record()
+
+    lanes = {lane.lane: lane for lane in crud.heat_lanes_of(db, heat)}
+    assert lanes[1].time == pytest.approx(3.5)
+    assert lanes[1].place == 1
+    assert lanes[2].time is None
+    assert lanes[2].place is None
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_abandon_abort_reset_preserve_disconnected_and_connected_states():
+    mgr = TimerManager(track_id=1, device=MICROWIZARD)
+    mgr._state = TimerState.DISCONNECTED
+    mgr._active_heat_id = 5
+    await mgr._abandon_run("heat deleted")
+    assert mgr._state is TimerState.DISCONNECTED
+    assert mgr._active_heat_id is None
+
+    mgr._state = TimerState.CONNECTED
+    mgr._active_heat_id = 6
+    await mgr.abort_heat()
+    assert mgr._state is TimerState.CONNECTED
+    await mgr.reset()
+    assert mgr._state is TimerState.CONNECTED
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_adopt_profile_write_failure_faults_and_proxy_no_double_reopen():
+    async def broken_write(_data: bytes) -> None:
+        raise OSError("ws closed")
+
+    mgr = TimerManager(track_id=1, device=MICROWIZARD)
+    await mgr.adopt_profile(MICROWIZARD, write_fn=broken_write)
+    assert mgr._state is TimerState.FAULT
+
+    configure_calls = 0
+
+    class TimeoutTransport:
+        async def configure(self, _profile: TimerProfile) -> None:
+            nonlocal configure_calls
+            configure_calls += 1
+
+        async def send(self, _data: bytes) -> None:
+            pass
+
+    mgr2 = TimerManager(track_id=2, device=DEFAULT_PROFILE)
+    session = ProxySession(
+        mgr2,
+        TimeoutTransport(),
+        profiles=[MICROWIZARD],
+        ready_seconds=0.03,
+    )
+    session.start()
+    assert session._task is not None
+    await session._task
+
+    # Must NOT retry `_reopen(fallback)` a second time after `_identify` failed!
+    assert configure_calls == 1
+    assert mgr2.status().last_error is not None
+    await mgr.stop()
+    await mgr2.stop()

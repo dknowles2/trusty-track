@@ -6025,14 +6025,38 @@ class Mutation:
             )
 
             # Swap the device when either half of "which timer" moved: the
-            # transport, or the model on it (#143).
+            # transport, or the model on it (#143), or when serial_port changed
+            # on a backend-direct track whose autodetected device differs from
+            # the configured device.
             device = _device_for(updated_track)
-            if track.timer_type != old_timer_type or track.timer_profile != old_profile:
-                if old_timer_type == models.TimerType.AUTO_DETECT_PROXY:
-                    from backend.api.main import close_timer_ws
+            device_changed = (
+                track.timer_type != old_timer_type
+                or track.timer_profile != old_profile
+                or (
+                    track.timer_type == models.TimerType.AUTO_DETECT_BACKEND
+                    and track.serial_port != old_serial_port
+                    and mgr.device is not device
+                )
+            )
+            if device_changed:
+                involves_proxy = (
+                    old_timer_type == models.TimerType.AUTO_DETECT_PROXY
+                    or track.timer_type == models.TimerType.AUTO_DETECT_PROXY
+                )
+                if involves_proxy:
+                    from backend.api.main import reconfigure_timer_device
 
-                    await close_timer_ws(id, reason="Track timer configuration changed")
-                await mgr.set_device(device)
+                    await reconfigure_timer_device(
+                        id,
+                        mgr,
+                        device,
+                        close_existing_ws=(
+                            old_timer_type == models.TimerType.AUTO_DETECT_PROXY
+                        ),
+                        reason="Track timer configuration changed",
+                    )
+                else:
+                    await mgr.set_device(device)
 
             # If backend-direct mode, handle connection
             if track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
@@ -6063,7 +6087,7 @@ class Mutation:
         if deleted:
             from backend.api.main import TIMER_MANAGERS, close_timer_ws
 
-            await close_timer_ws(id, reason="Track deleted")
+            await close_timer_ws(id, reason="Track deleted", prune=True)
             timer_managers = info.context.get("timer_managers")
             if timer_managers is None:
                 timer_managers = TIMER_MANAGERS
@@ -6543,17 +6567,21 @@ class Mutation:
         if lane_mask == 0:
             return False
 
-        # This heat is now the one that might get a replay clip; the heat
-        # that just finished has had its turn (#177 stage 1a).
-        await _purge_older_replays(db, race.id, heat_id)
-
-        return await mgr.prepare_heat(
+        prepared = await mgr.prepare_heat(
             heat_id=heat_id,
             kind=heat.kind,
             lane_mask=lane_mask,
             racer_by_lane=racer_by_lane,
             guard_running=True,
         )
+        if not prepared:
+            return False
+
+        # This heat is now the one that might get a replay clip; the heat
+        # that just finished has had its turn (#177 stage 1a). Purged only
+        # after arming actually succeeded.
+        await _purge_older_replays(db, race.id, heat_id)
+        return True
 
     @strawberry.mutation
     async def fake_timer_finish(
@@ -7031,17 +7059,34 @@ class Mutation:
                     reverse_lanes=input_track.reverse_lanes,
                 )
                 device = _device_for(db_track)
-                if (
+                device_changed = (
                     input_track.timer_type != old_timer_type
                     or input_track.timer_profile != old_profile
-                ):
-                    if old_timer_type == models.TimerType.AUTO_DETECT_PROXY:
-                        from backend.api.main import close_timer_ws
+                    or (
+                        input_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND
+                        and input_track.serial_port != old_serial_port
+                        and mgr.device is not device
+                    )
+                )
+                if device_changed:
+                    involves_proxy = (
+                        old_timer_type == models.TimerType.AUTO_DETECT_PROXY
+                        or input_track.timer_type == models.TimerType.AUTO_DETECT_PROXY
+                    )
+                    if involves_proxy:
+                        from backend.api.main import reconfigure_timer_device
 
-                        await close_timer_ws(
-                            db_track.id, reason="Track timer configuration changed"
+                        await reconfigure_timer_device(
+                            db_track.id,
+                            mgr,
+                            device,
+                            close_existing_ws=(
+                                old_timer_type == models.TimerType.AUTO_DETECT_PROXY
+                            ),
+                            reason="Track timer configuration changed",
                         )
-                    await mgr.set_device(device)
+                    else:
+                        await mgr.set_device(device)
                 if input_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
                     if (
                         input_track.serial_port != old_serial_port
@@ -7072,7 +7117,7 @@ class Mutation:
                 continue
             from backend.api.main import close_timer_ws
 
-            await close_timer_ws(db_track.id, reason="Track deleted")
+            await close_timer_ws(db_track.id, reason="Track deleted", prune=True)
             mgr = timer_managers.pop(db_track.id, None)
             if mgr:
                 await mgr.stop()
@@ -8155,9 +8200,21 @@ class Subscription:
         """
         timer_managers = info.context.get("timer_managers", {})
         mgr = timer_managers.get(track_id)
-        async with pubsub.subscribe(
-            f"timer_state:{track_id}", f"timer_serial_log:{track_id}"
-        ) as stream:
+        # Only subscribe to `timer_serial_log:{track_id}` when the GraphQL
+        # selection actually asks for `serialLog`, avoiding 4 Hz gate-poll
+        # fanout to spectator/badge subscribers that never read serial logs.
+        wants_serial_log = False
+        for field in getattr(info, "selected_fields", ()):
+            for sel in getattr(field, "selections", ()):
+                if getattr(sel, "name", None) == "status":
+                    for sub in getattr(sel, "selections", ()):
+                        if getattr(sub, "name", None) in ("serialLog", "serial_log"):
+                            wants_serial_log = True
+                            break
+        channels = [f"timer_state:{track_id}"]
+        if wants_serial_log:
+            channels.append(f"timer_serial_log:{track_id}")
+        async with pubsub.subscribe(*channels) as stream:
             if mgr is not None:
                 yield TimerStateChangedEvent(
                     track_id=track_id,

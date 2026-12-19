@@ -127,6 +127,7 @@ class ProxySession:
         self._awaiting_ready = False
         self._probing = True
         self._closed = False
+        self._transport_failed = False
         self._task: asyncio.Task | None = None
         self._open_framing: Framing | None = None
 
@@ -220,6 +221,7 @@ class ProxySession:
             raise
         except Exception:
             logger.exception("Timer %d: proxy probe failed", self._manager.track_id)
+            self._transport_failed = True
             profile = None
 
         if profile is not None:
@@ -227,6 +229,13 @@ class ProxySession:
                 profile,
                 write_fn=self._transport.send,
                 on_ready=self._finish_handover,
+            )
+            return
+
+        if self._transport_failed:
+            await self._manager.report_error(
+                f"Browser did not open or respond on the serial port for "
+                f"{self._fallback.name}"
             )
             return
 
@@ -276,7 +285,8 @@ class ProxySession:
             if not await self._reopen(profile):
                 # The browser never came back. Every remaining candidate would
                 # wait the same way, so stop rather than spend the operator's
-                # time proving it.
+                # time proving it (and do not retry fallback for another 5s).
+                self._transport_failed = True
                 return None
 
             matcher = probe.BannerMatcher(profile)

@@ -13,6 +13,7 @@ import re
 import sys
 import urllib.parse
 import uuid
+import weakref
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
@@ -94,27 +95,74 @@ TIMER_MANAGERS: dict[int, TimerManager] = {}
 # lost the timer says so — but that is only for the person watching the
 # screen; the manager's state is already settled by the time it happens.
 TIMER_WS_CONNECTIONS: dict[int, tuple[WebSocket, ProxySession]] = {}
-TIMER_WS_LOCKS: dict[int, asyncio.Lock] = {}
+_TIMER_WS_LOCKS_BY_LOOP: weakref.WeakKeyDictionary[
+    asyncio.AbstractEventLoop, dict[int, asyncio.Lock]
+] = weakref.WeakKeyDictionary()
 
 
-async def close_timer_ws(track_id: int, reason: str = "Timer reconfigured") -> None:
+def _timer_ws_lock(track_id: int) -> asyncio.Lock:
+    """Return a per-track lock scoped to the running event loop."""
+    loop = asyncio.get_running_loop()
+    locks = _TIMER_WS_LOCKS_BY_LOOP.get(loop)
+    if locks is None:
+        locks = {}
+        _TIMER_WS_LOCKS_BY_LOOP[loop] = locks
+    lock = locks.get(track_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        locks[track_id] = lock
+    return lock
+
+
+async def close_timer_ws(
+    track_id: int, reason: str = "Timer reconfigured", *, prune: bool = False
+) -> None:
     """Close and remove any active proxy WebSocket for ``track_id``."""
-    lock = TIMER_WS_LOCKS.setdefault(track_id, asyncio.Lock())
+    lock = _timer_ws_lock(track_id)
     async with lock:
         existing = TIMER_WS_CONNECTIONS.pop(track_id, None)
-        if existing is None:
-            return
-        ws, session = existing
-        with suppress(Exception):
-            await session.close()
-        with suppress(Exception):
-            await ws.close(code=4000, reason=reason)
+        if existing is not None:
+            ws, session = existing
+            with suppress(Exception):
+                await session.close()
+            with suppress(Exception):
+                await ws.close(code=4000, reason=reason)
+    if prune:
+        locks = _TIMER_WS_LOCKS_BY_LOOP.get(asyncio.get_running_loop())
+        if locks is not None and not lock.locked():
+            locks.pop(track_id, None)
+
+
+async def reconfigure_timer_device(
+    track_id: int,
+    manager: TimerManager,
+    device: devices.TimerProfile,
+    *,
+    close_existing_ws: bool,
+    reason: str = "Track timer configuration changed",
+) -> None:
+    """Atomically close any active proxy WS and swap the manager's device.
+
+    Holds the track's WS lock across both steps so a browser WebSocket cannot
+    reconnect between closing the old socket and ``manager.set_device()``.
+    """
+    lock = _timer_ws_lock(track_id)
+    async with lock:
+        if close_existing_ws:
+            existing = TIMER_WS_CONNECTIONS.pop(track_id, None)
+            if existing is not None:
+                ws, session = existing
+                with suppress(Exception):
+                    await session.close()
+                with suppress(Exception):
+                    await ws.close(code=4000, reason=reason)
+        await manager.set_device(device)
 
 
 async def close_all_timer_ws(reason: str = "Server shutting down") -> None:
     """Close and remove all active proxy WebSockets."""
     for track_id in list(TIMER_WS_CONNECTIONS.keys()):
-        await close_timer_ws(track_id, reason=reason)
+        await close_timer_ws(track_id, reason=reason, prune=True)
 
 
 # The mDNS registration for this process, if any (#723) — `None` whenever
@@ -1358,7 +1406,7 @@ async def timer_websocket(websocket: WebSocket, track_id: int):
     # Serialize takeover + registration per track so two concurrent connections
     # can never race across `await prev_session.close()` and leave two
     # ProxySessions driving the same TimerManager.
-    ws_lock = TIMER_WS_LOCKS.setdefault(track_id, asyncio.Lock())
+    ws_lock = _timer_ws_lock(track_id)
     async with ws_lock:
         # Guard against racing with delete_track / restore_backup / update_track
         # while waiting for accept/ws_lock: re-verify manager identity,

@@ -507,31 +507,45 @@ class TimerProfile:
             return False
         return self.identification[0].search(line) is not None
 
+    def is_ignored_line(self, line: bytes) -> bool:
+        """Whether *line* is a known informational or banner line.
+
+        Used by ``TimerManager`` to avoid popping ``_pending_acks`` as a
+        mismatch when a secondary banner line (e.g. MicroWizard version line)
+        or other ``Event.IGNORE`` status line arrives while an ack is pending.
+        """
+        cleaned = line.strip()
+        if not cleaned:
+            return True
+        if any(pattern.search(cleaned) is not None for pattern in self.identification):
+            return True
+        for matcher in self.matchers:
+            if matcher.event is Event.IGNORE and matcher.pattern.search(cleaned):
+                return True
+        return False
+
     def initialization_commands(self) -> list[bytes]:
         return list(self.setup)
 
-    def prepare_heat_commands(
-        self, lane_mask: int, lane_count: int | None = None
-    ) -> list[bytes]:
+    def prepare_heat_commands(self, lane_mask: int) -> list[bytes]:
         """Unmask every lane, mask out the ones not racing, then arm."""
         prep = self.heat_prep
         commands: list[bytes] = []
         if prep.unmask:
             commands.append(prep.unmask)
         if prep.mask:
-            total_lanes = max(self.max_lanes, lane_count or 0)
             if prep.first_lane.isdigit():
                 first_num = int(prep.first_lane)
                 commands += [
                     prep.mask + str(first_num + lane - 1).encode("ascii")
-                    for lane in range(1, total_lanes + 1)
+                    for lane in range(1, self.max_lanes + 1)
                     if not lane_mask & (1 << (lane - 1))
                 ]
             else:
                 first = prep.first_lane[0]
                 commands += [
                     prep.mask + bytes([first + lane - 1])
-                    for lane in range(1, total_lanes + 1)
+                    for lane in range(1, self.max_lanes + 1)
                     if not lane_mask & (1 << (lane - 1))
                 ]
         if prep.arm:
