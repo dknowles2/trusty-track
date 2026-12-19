@@ -13,7 +13,7 @@
 
 import { Icon } from '@mdi/react';
 import { mdiFlagCheckered, mdiTrophy } from '@mdi/js';
-import RacerAvatar from '../../management/components/RacerAvatar';
+import ProjectorPhotoPair from './ProjectorPhotoPair';
 import { formatDisplayName, shouldShowRacerPhoto, type NameDisplay } from '../../core/displayName';
 
 export interface FinalStanding {
@@ -23,6 +23,7 @@ export interface FinalStanding {
     lastName: string;
     carNumber?: number | null;
     racerImageUrl?: string | null;
+    carImageUrl?: string | null;
     score: number;
 }
 
@@ -36,6 +37,7 @@ interface RaceFinishedOverlayProps {
     scoreLabel: string;
     nameDisplay: NameDisplay | string;
     vehicle: string;
+    vehicleLabel?: string;
 }
 
 export default function RaceFinishedOverlay({
@@ -45,6 +47,7 @@ export default function RaceFinishedOverlay({
     scoreLabel,
     nameDisplay,
     vehicle,
+    vehicleLabel,
 }: RaceFinishedOverlayProps) {
     // Enough to fill a screen without dwarfing a small pack's own field —
     // the same top-5 cut the projector layout's own standings panel uses.
@@ -112,21 +115,23 @@ export default function RaceFinishedOverlay({
                                 }`,
                             }}
                         >
-                            <div style={{ fontSize: '3vmin', fontWeight: 'bold', width: '4.5vmin', textAlign: 'center' }}>
+                            <div style={{ fontSize: '3vmin', fontWeight: 'bold', width: '4.5vmin', textAlign: 'center', flexShrink: 0 }}>
                                 {standing.rank === 1 ? <Icon path={mdiTrophy} size="3vmin" color="#d4af37" /> : standing.rank}
                             </div>
-                            <RacerAvatar
-                                racer={{
-                                    id: standing.racerId,
-                                    first_name: standing.firstName,
-                                    last_name: standing.lastName,
-                                    racer_image_url: shouldShowRacerPhoto(nameDisplay) ? standing.racerImageUrl : null,
-                                }}
-                                size="6vmin"
-                                style={{ border: '0.3vmin solid var(--display-border-color)', flexShrink: 0 }}
+                            <ProjectorPhotoPair
+                                racerImageUrl={standing.racerImageUrl}
+                                carImageUrl={standing.carImageUrl}
+                                displayName={formatDisplayName(nameDisplay, standing.firstName, standing.lastName)}
+                                showRacerPhoto={shouldShowRacerPhoto(nameDisplay)}
+                                vehicleLabel={vehicleLabel ?? vehicle.toLowerCase()}
+                                singleSize="6vmin"
+                                pairSize="5.5vmin"
+                                vehicleRadius="0.8vmin"
+                                gap="0.6vmin"
+                                border="0.3vmin solid var(--display-border-color)"
                             />
                             <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ fontSize: '2.5vmin', fontWeight: 'bold' }}>
+                                <div style={{ fontSize: '2.5vmin', fontWeight: 'bold', minWidth: 0, overflowWrap: 'break-word' }}>
                                     {formatDisplayName(nameDisplay, standing.firstName, standing.lastName)}
                                 </div>
                                 {standing.carNumber != null && (

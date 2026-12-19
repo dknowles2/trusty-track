@@ -1085,6 +1085,7 @@ type TimingStatsLane {
   time: Float
   place: Int
   racerImageUrl: String
+  carImageUrl: String
   scaleMph: Float
 }
 

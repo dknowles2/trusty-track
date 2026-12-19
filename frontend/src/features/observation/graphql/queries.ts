@@ -80,6 +80,7 @@ export const TimingStatsSubscription = gql`
         time
         place
         racerImageUrl
+        carImageUrl
         scaleMph
       }
       recordBreak {

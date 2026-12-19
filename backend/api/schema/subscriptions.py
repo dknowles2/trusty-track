@@ -521,6 +521,7 @@ class Subscription:
                             place=lane.place,
                             scale_mph=_scale_mph(lane.seconds),
                             racer_image_url=racer.racer_image_url if racer else None,
+                            car_image_url=racer.car_image_url if racer else None,
                         )
                     )
 

@@ -504,8 +504,10 @@ to identify a racer, not carried around the venue like a pit pass.
 **The same choice also covers a racer's own photograph on the audience
 displays.** A picture of a child's face beside "Jordan M." is not
 anonymised, so picking anything but Full name hides the racer photo there
-too — replaced by the same initials placeholder the roster's avatar already
-falls back to when no photo has been uploaded. The *car* photo is a
+too — replaced on Projector Mode and the heat results / race-finished
+overlays by the car photo when one has been uploaded or otherwise by an
+initials placeholder derived from the abbreviated display name, and on
+standard heat/standings panels by the initials placeholder. The *car* photo is a
 different question and is never hidden. Printables keep the racer photo
 regardless of this setting; a pit pass is handed to the checked-in child it
 names, not read by a stranger on a wall.
