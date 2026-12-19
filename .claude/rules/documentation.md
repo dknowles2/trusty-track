@@ -151,9 +151,11 @@ guarded.
 page — a parent volunteer, once a year — so the same rule applies with the
 volume turned up rather than a different one: say what the person does, name
 things the way the app names them, and put the honest caveat next to the claim
-it qualifies. The timer list says outright which seven profiles have never been
-run against their hardware, because a page that implies eight tested devices is
-worse for the pack that turns up with the eighth than a page that says nothing.
+it qualifies. The timer list says outright which profiles have never been
+run against their hardware (only the three in `RECORDED_PROFILES` carry a
+recording badge; the rest of `ALL_PROFILES` do not), because a page that implies
+every listed device is hardware-tested is worse for the pack that turns up with
+an unverified one than a page that says nothing.
 
 **The two halves share a palette, a display face and a header treatment**, and
 nothing else. `docs/assets/extra.css` defines the same four colours as
@@ -181,10 +183,10 @@ by an author about their own project is not a neutral document, and a reader can
 tell. So: every claim about somebody else comes from *their* own site, linked,
 with the date it was checked stated near the top; a cell nobody could confirm is
 blank and the page says a blank means unknown rather than no; and **When to pick
-something else** comes before **When to pick this one**, naming seven months of
-history against DerbyNet's eleven years, five timer profiles that have never met
-their hardware, and no support desk. It credits DerbyNet directly — seven of our
-eight profiles are adapted from theirs.
+something else** comes before **When to pick this one**, naming the project's
+shorter history against DerbyNet's eleven years, timer profiles that have never
+met their hardware, and no support desk. It credits DerbyNet directly — eleven
+of our thirteen profiles (`devices/derbynet.py`) are adapted from theirs.
 
 **It is written as prose, and the first draft was not.** That draft had a callout
 box titled "The honest headline", five parallel `**Choose X** if…` blocks, and a
@@ -262,7 +264,7 @@ That guard exists because the guideline was not enough on its own: `setLaneOutag
 
 ### The screenshots
 
-They come from Playwright specs in `frontend/e2e/docs/`, each building its own data against a real backend. `race-day.spec.ts` covers setting a race up and then running it; `screenshot-first-run.spec.ts`, `screenshot-observation.spec.ts`, `screenshot-race-stats.spec.ts`, `screenshot-awards.spec.ts`, `screenshot-balanced.spec.ts`, `screenshot-bulk-upload.spec.ts`, `screenshot-elimination.spec.ts`, `screenshot-free-race.spec.ts`, `screenshot-printables.spec.ts`, `screenshot-settings.spec.ts`, `screenshot-slowest-race.spec.ts` and `screenshot-timers.spec.ts` cover the rest.
+They come from Playwright specs in `frontend/e2e/docs/`, each building its own data against a real backend: `race-day.spec.ts` covers setting a race up and then running it, and the `screenshot-*.spec.ts` files cover the rest (see the directory listing for the current set rather than maintaining a list here, since it only grows).
 
 **They run in parallel against one backend, in two phases**, set out in `playwright.screenshots.config.ts` as Playwright *projects*. That is not a scheduling detail; it is where the rules below are enforced. Worker count is `75%` of the cores locally and a flat `4` in CI: ten cores run the set in 23 seconds against 30 at four workers, which is a third of a developer's run thrown away — but a hosted runner has a fraction of those cores, and every worker drives a real browser against the one shared backend.
 
