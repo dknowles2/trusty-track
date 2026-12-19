@@ -470,7 +470,7 @@ def _manager_for(track: Any, info: Info) -> TimerManager:
 
 def _start_backend_direct(
     mgr: TimerManager, serial_port: str | None, profile: TimerProfile | None = None
-) -> None:
+) -> bool:
     """Bring a backend-direct timer up, in the background.
 
     A port entered by hand is honoured exactly as given — the operator may know
@@ -489,8 +489,8 @@ def _start_backend_direct(
     """
     if serial_port:
         asyncio.create_task(mgr.connect_direct(serial_port))
-    else:
-        asyncio.create_task(mgr.autodetect([profile] if profile else None))
+        return True
+    return mgr.start_autodetect([profile] if profile else None) is not None
 
 
 def _apply_pins(organization: Any, config: "InitialConfigInput") -> None:
@@ -639,14 +639,15 @@ async def _publish_race_state_pkg(
 
 def _start_backend_direct_pkg(
     mgr: TimerManager, serial_port: str | None, profile: TimerProfile | None = None
-) -> None:
+) -> bool:
     """Dispatch `_start_backend_direct` via `backend.api.schema` for test patches."""
     import backend.api.schema as schema_pkg
 
     if profile is not None:
-        schema_pkg._start_backend_direct(mgr, serial_port, profile)
+        result: Any = schema_pkg._start_backend_direct(mgr, serial_port, profile)
     else:
-        schema_pkg._start_backend_direct(mgr, serial_port)
+        result = schema_pkg._start_backend_direct(mgr, serial_port)
+    return True if result is None else bool(result)
 
 
 def _get_max_upload_bytes() -> int:

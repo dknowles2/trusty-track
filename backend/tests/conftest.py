@@ -250,6 +250,7 @@ def no_probe_wall_clock(monkeypatch):
     """
     monkeypatch.setattr(probe, "PRE_PROBE_SETTLE_SECONDS", 0.0)
     monkeypatch.setattr(probe, "RESPONSE_SECONDS", 0.05)
+    monkeypatch.setattr(probe, "COMMAND_DELAY_SECONDS", 0.0)
 
 
 @pytest.fixture(scope="function")
