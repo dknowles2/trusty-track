@@ -1107,3 +1107,152 @@ async def test_reverse_lanes_snapshotted_at_arm_time_and_stale_profile_fallback(
     assert 1 in mgr._pending_results
     assert 4 not in mgr._pending_results
     await mgr.stop()
+
+
+# ---------------------------------------------------------------------------
+# Round 3 regression tests (#25, #26, #27)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.anyio
+async def test_reverse_lanes_true_to_false_mid_heat_still_unmirrors():
+    """Flipping reverse_lanes True -> False mid-heat must still un-mirror
+    incoming LaneResults using the armed snapshot."""
+    mgr = TimerManager(track_id=1, device=MICROWIZARD, lane_count=4, reverse_lanes=True)
+    await mgr.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b1111)
+    mgr.set_lane_translation(lane_count=4, reverse_lanes=False)
+
+    # Device lane 1 (A) must still mirror to track lane 4!
+    await mgr.receive_bytes(b"A=3.123!\r\n")
+    assert 4 in mgr._pending_results
+    assert 1 not in mgr._pending_results
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_idle_flush_unterminated_banner_rearms_without_self_cancelling():
+    """An unterminated banner flushed by `_idle_flush` in CONNECTED with an
+    active heat must complete `_rearm_active_heat_locked` without self-cancelling."""
+    fast_profile = replace(MICROWIZARD, line_idle_timeout_seconds=0.02)
+    mgr = TimerManager(track_id=1, device=fast_profile)
+    sent: list[bytes] = []
+
+    async def slow_write(data: bytes) -> None:
+        await asyncio.sleep(0)  # real suspension point inside _send_commands
+        sent.append(data)
+
+    mgr.set_write_fn(slow_write)
+    mgr._state = TimerState.CONNECTED
+    mgr._active_heat_id = 12
+    mgr._lane_mask = 0b11
+
+    # Send banner WITHOUT delimiter so `_idle_flush` fires it
+    await mgr.receive_bytes(b"Copyright (c) Micro Wizard 2002-2009")
+    await asyncio.sleep(0.08)
+
+    assert mgr._state is TimerState.ARMED
+    assert b"LR" in sent
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_rearm_preserves_inflight_setup_acks_and_remaining_rx_chunk():
+    """Mid-heat re-arm must not wipe in-flight setup acks (N1/N2) or trailing
+    bytes already buffered in the same RX chunk."""
+    mgr = TimerManager(track_id=1, device=MICROWIZARD)
+    await mgr.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    await mgr.adopt_profile(MICROWIZARD)
+
+    # `adopt_profile` sent N1, N2 (setup) then MG, MC..MF, LR (re-arm).
+    # N1 and N2 must still be at the front of `_pending_acks` ahead of MG/LR!
+    queued_cmds = [cmd for cmd, _ in mgr._pending_acks]
+    assert queued_cmds[:2] == [b"N1", b"N2"]
+    assert queued_cmds[-1] == b"LR"
+
+    # Trailing bytes after banner in same chunk (e.g. immediate '@') survive re-arm
+    mgr._state = TimerState.CONNECTED
+    mgr._pending_acks.clear()
+    await mgr.receive_bytes(b"Copyright (c) Micro Wizard 2002-2009\r\n@")
+    assert mgr._state is TimerState.RUNNING
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_connect_direct_cancelled_waiting_for_event_lock_closes_serial():
+    """If `connect_direct` opens a port and is cancelled while waiting to
+    re-acquire `_event_lock`, it must still close the opened Serial handle."""
+    opened_ser = MagicMock(spec=serial.Serial)
+    opened_ser.is_open = True
+    open_done = asyncio.Event()
+
+    def fake_serial(*_args, **_kwargs):
+        open_done.set()
+        return opened_ser
+
+    mgr = TimerManager(track_id=1, device=MICROWIZARD)
+    # Pre-acquire `_event_lock` right after open_done via a small helper
+    with patch("serial.Serial", side_effect=fake_serial):
+        # Start connect_direct, let it pass phase 1 and open the port while
+        # another coroutine grabs `_event_lock`.
+        orig_to_thread = asyncio.to_thread
+
+        async def hooked_to_thread(fn, *args, **kwargs):
+            res = await orig_to_thread(fn, *args, **kwargs)
+            await asyncio.sleep(0.05)  # let test acquire _event_lock
+            return res
+
+        with patch.object(
+            manager_module.asyncio, "to_thread", side_effect=hooked_to_thread
+        ):
+            task = asyncio.create_task(mgr.connect_direct("/dev/ttyUSB7"))
+            await asyncio.wait_for(open_done.wait(), timeout=1.0)
+            async with mgr._event_lock:
+                await asyncio.sleep(0.08)  # task is now blocked on _event_lock
+                task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+
+    assert opened_ser.close.called
+    assert mgr._serial is None
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_unsolicited_ident_ignored_in_disconnected_and_closed_proxy_ignores_rx():
+    mgr = TimerManager(track_id=1, device=MICROWIZARD)
+    assert mgr._state is TimerState.DISCONNECTED
+
+    # Stale banner while DISCONNECTED must NOT move to CONNECTED
+    await mgr.receive_bytes(b"Copyright (c) Micro Wizard 2002-2009\r\n")
+    assert mgr._state is TimerState.DISCONNECTED
+
+    # Closed ProxySession must drop trailing on_bytes / on_ready
+    class NoopTransport:
+        async def configure(self, _profile: TimerProfile) -> None:
+            pass
+
+        async def send(self, _data: bytes) -> None:
+            pass
+
+    session = ProxySession(mgr, NoopTransport(), chosen=MICROWIZARD)
+    session._probing = False
+    await session.close()
+    log_before = len(mgr._serial_log)
+    await session.on_bytes(b"Copyright (c) Micro Wizard 2002-2009\r\n")
+    assert len(mgr._serial_log) == log_before
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_serial_writer_raises_when_closed_and_reset_keeps_disconnected():
+    mgr = TimerManager(track_id=1, device=MICROWIZARD)
+    writer = mgr._make_serial_writer()
+    with pytest.raises(serial.SerialException):
+        await writer(b"LR")
+
+    # reset() on a DISCONNECTED serial manager stays DISCONNECTED and clears window
+    mgr._lane_count_window_until = 999999.0
+    await mgr.reset()
+    assert mgr._state is TimerState.DISCONNECTED
+    assert mgr._lane_count_window_until == 0.0
+    await mgr.stop()

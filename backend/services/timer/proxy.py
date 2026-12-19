@@ -126,6 +126,7 @@ class ProxySession:
         self._ready = asyncio.Event()
         self._awaiting_ready = False
         self._probing = True
+        self._closed = False
         self._task: asyncio.Task | None = None
         self._open_framing: Framing | None = None
 
@@ -139,11 +140,15 @@ class ProxySession:
 
     def on_ready(self) -> None:
         """The browser has the port open with the framing last asked for."""
+        if self._closed:
+            return
         if self._awaiting_ready:
             self._ready.set()
 
     async def on_bytes(self, data: bytes) -> None:
         """The device said something."""
+        if self._closed:
+            return
         if self._probing:
             if self._rx.full():
                 with contextlib.suppress(asyncio.QueueEmpty):
@@ -155,15 +160,23 @@ class ProxySession:
     async def close(self) -> None:
         """The link is gone.
 
-        The walk is not merely cancelled but waited for: a task still unwinding
-        could otherwise send a command, or hand over a profile, *after* the
-        manager has been told the connection is down.
+        Marks the session closed immediately so any trailing in-flight
+        ``on_bytes`` / ``on_ready`` calls are ignored, waits for the probing
+        task without swallowing caller cancellation, then disconnects the
+        manager.
         """
-        if self._task is not None:
-            self._task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._task
-            self._task = None
+        self._closed = True
+        task = self._task
+        self._task = None
+        if task is not None:
+            task.cancel()
+            current = asyncio.current_task()
+            try:
+                await task
+            except asyncio.CancelledError:
+                cancelling = getattr(current, "cancelling", None)
+                if not task.done() or (callable(cancelling) and cancelling() > 0):
+                    raise
         await self._manager.handle_disconnect()
 
     # ------------------------------------------------------------------ #

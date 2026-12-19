@@ -11,6 +11,7 @@ import logging
 import os
 import re
 import threading
+import weakref
 from collections import deque
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
@@ -116,9 +117,22 @@ LANE_COUNT_QUERY_WINDOW_SECONDS = 0.5
 #: never urgent, so it yields.
 GATE_QUIET_SECONDS = 0.1
 
-#: Process-wide lock serialising USB port autodetection across tracks so two
-#: tracks never probe or claim the same serial port simultaneously.
-_AUTODETECT_LOCK = asyncio.Lock()
+#: Per-event-loop lock serialising USB port autodetection across tracks so two
+#: tracks never probe or claim the same serial port simultaneously, without
+#: binding an `asyncio.Lock` to a single loop across tests.
+_AUTODETECT_LOCKS: weakref.WeakKeyDictionary[
+    asyncio.AbstractEventLoop, asyncio.Lock
+] = weakref.WeakKeyDictionary()
+
+
+def _autodetect_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    lock = _AUTODETECT_LOCKS.get(loop)
+    if lock is None:
+        lock = asyncio.Lock()
+        _AUTODETECT_LOCKS[loop] = lock
+    return lock
+
 
 #: Serial ports currently open/claimed by any `TimerManager` in this process.
 _CLAIMED_PORTS: set[str] = set()
@@ -373,6 +387,7 @@ class TimerManager:
             self._pending_acks.clear()
             self._gate_watcher_off = False
             self._last_nudge = None
+            self._lane_count_window_until = 0.0
             self._gate.reset(closed=False)
             self._last_error = None
 
@@ -559,6 +574,8 @@ class TimerManager:
     async def reset(self) -> None:
         """Manually reset the timer to IDLE state, clearing buffers and active heat."""
         async with self._event_lock:
+            self._cancel_reboot_task()
+            self._connect_generation += 1
             self._cancel_arm_ack_watch()
             self._arm_generation += 1
             self._active_heat_id = None
@@ -568,13 +585,18 @@ class TimerManager:
             self._lane_mask = 0
             self._running_since = None
             self._last_error = None
+            self._lane_count_window_until = 0.0
             self._pending_acks.clear()
             self._buf = b""
             self._stop_gate_polling()
             self._schedule_idle_flush()
+            self._gate.reset(closed=False)
             self._pending_results = {}
             self._reported_places = {}
             self._racer_by_lane = {}
+            if self._device.requires_serial and self._state is TimerState.DISCONNECTED:
+                await self._publish_state()
+                return
             await self._transition(TimerState.IDLE)
 
     # ------------------------------------------------------------------ #
@@ -656,7 +678,8 @@ class TimerManager:
         there is exactly one crossing from the device's lane numbering to
         the track's.
         """
-        if not self._reverse_lanes or event_or_list is None:
+        _, reverse_lanes = self._active_lane_mapping()
+        if not reverse_lanes or event_or_list is None:
             return event_or_list
         if isinstance(event_or_list, list):
             return [self._mirror_lane(e) for e in event_or_list]
@@ -697,6 +720,8 @@ class TimerManager:
                     return False
                 if self._state in (TimerState.DISCONNECTED, TimerState.FAULT):
                     return False
+            self._cancel_reboot_task()
+            self._connect_generation += 1
             self._cancel_arm_ack_watch()
             self._arm_generation += 1
             self._active_heat_id = heat_id
@@ -711,6 +736,7 @@ class TimerManager:
             self._racer_by_lane = dict(racer_by_lane) if racer_by_lane else {}
             self._running_since = None
             self._last_error = None
+            self._lane_count_window_until = 0.0
             self._pending_acks.clear()
             self._buf = b""
             self._schedule_idle_flush()
@@ -751,6 +777,8 @@ class TimerManager:
                     return False
                 if self._state in (TimerState.DISCONNECTED, TimerState.FAULT):
                     return False
+            self._cancel_reboot_task()
+            self._connect_generation += 1
             self._cancel_arm_ack_watch()
             self._arm_generation += 1
             self._active_heat_id = None
@@ -765,6 +793,7 @@ class TimerManager:
             self._racer_by_lane = {}
             self._running_since = None
             self._last_error = None
+            self._lane_count_window_until = 0.0
             self._pending_acks.clear()
             self._buf = b""
             self._schedule_idle_flush()
@@ -805,6 +834,8 @@ class TimerManager:
     async def abort_heat(self) -> None:
         """Abort the current heat. Sends device reset commands and returns to IDLE."""
         async with self._event_lock:
+            self._cancel_reboot_task()
+            self._connect_generation += 1
             self._cancel_arm_ack_watch()
             self._arm_generation += 1
             self._active_heat_id = None
@@ -813,6 +844,7 @@ class TimerManager:
             self._test_run = False
             self._lane_mask = 0
             self._running_since = None
+            self._lane_count_window_until = 0.0
             self._pending_acks.clear()
             self._buf = b""
             self._schedule_idle_flush()
@@ -1065,12 +1097,18 @@ class TimerManager:
                 i for i in range(1, 17) if self._lane_mask & (1 << (i - 1))
             }
             commands = self._device.force_results_commands()
+            sent_ok = True
             if commands:
                 logger.info("Timer %d: force_results requested", self._track_id)
-                await self._send_commands(commands)
-            settled = self._state is TimerState.IDLE or (
-                bool(expected_lanes)
-                and expected_lanes.issubset(self._pending_results.keys())
+                sent_ok = await self._send_commands(commands)
+            settled = (
+                not sent_ok
+                or self._state
+                in (TimerState.IDLE, TimerState.DISCONNECTED, TimerState.FAULT)
+                or (
+                    bool(expected_lanes)
+                    and expected_lanes.issubset(self._pending_results.keys())
+                )
             )
 
         if commands and not settled:
@@ -1081,7 +1119,8 @@ class TimerManager:
                 async with self._event_lock:
                     if (
                         self._arm_generation != arm_gen
-                        or self._state is TimerState.IDLE
+                        or self._state
+                        in (TimerState.IDLE, TimerState.DISCONNECTED, TimerState.FAULT)
                         or (
                             expected_lanes
                             and expected_lanes.issubset(self._pending_results.keys())
@@ -1171,7 +1210,11 @@ class TimerManager:
         arrived during the 1.0s reboot sleep, `initialization_commands()` are
         still sent to put the device into the expected output format.
         """
-        if self._connect_generation != gen or self._init_sent_for_gen == gen:
+        if (
+            self._connect_generation != gen
+            or self._init_sent_for_gen == gen
+            or self._state in (TimerState.DISCONNECTED, TimerState.FAULT)
+        ):
             return
         self._init_sent_for_gen = gen
         commands = (
@@ -1219,7 +1262,12 @@ class TimerManager:
                 self._reboot_task = None
 
     async def _rearm_active_heat_locked(self) -> None:
-        """Re-send arming commands for the active heat after reconnect/reboot."""
+        """Re-send arming commands for the active heat after reconnect/reboot.
+
+        Deliberately preserves `_pending_acks` and `_buf` so in-flight setup
+        acks (`N1`/`N2`) and remaining buffered bytes in the same RX chunk are
+        not wiped.
+        """
         logger.info(
             "Timer %d: re-sending lane mask %X after identification",
             self._track_id,
@@ -1230,9 +1278,6 @@ class TimerManager:
         self._pending_results = {}
         self._reported_places = {}
         self._running_since = None
-        self._pending_acks.clear()
-        self._buf = b""
-        self._schedule_idle_flush()
         self._gate.reset(closed=False)
         sent_ok = await self._send_commands(
             self._device.prepare_heat_commands(
@@ -1300,9 +1345,11 @@ class TimerManager:
 
     async def _handle_disconnect_locked(self) -> None:
         """Internal disconnect handler (must be called with `_event_lock` held)."""
+        self._connect_generation += 1
         self._cancel_reboot_task()
         self._cancel_arm_ack_watch()
         self._stop_gate_polling()
+        self._lane_count_window_until = 0.0
         self._buf = b""
         # Nothing more is coming, so a partial line is not a line — it is the
         # front of a message the device was cut off mid-way through.
@@ -1398,7 +1445,10 @@ class TimerManager:
         Called with ``_event_lock`` held, at the end of every read. The flush
         task takes the lock itself, so it is created rather than awaited.
         """
-        if self._idle_flush_task is not None:
+        if (
+            self._idle_flush_task is not None
+            and self._idle_flush_task is not asyncio.current_task()
+        ):
             self._idle_flush_task.cancel()
             self._idle_flush_task = None
 
@@ -1425,6 +1475,8 @@ class TimerManager:
             return
 
         async with self._event_lock:
+            if self._idle_flush_task is asyncio.current_task():
+                self._idle_flush_task = None
             line, self._buf = self._buf, b""
             if not line.strip():
                 return
@@ -1558,12 +1610,14 @@ class TimerManager:
         identified = is_ident or len(events) > 0
 
         if is_ident and self._state != TimerState.CONNECTED:
-            # Never auto-clear FAULT (e.g. after `_recording_failed`) or wipe
-            # pending results the operator needs for Override.
-            if self._state is TimerState.FAULT:
+            # Never auto-clear FAULT (e.g. after `_recording_failed`), wipe
+            # pending results needed for Override, or resurrect a DISCONNECTED
+            # manager from a trailing stale byte.
+            if self._state in (TimerState.FAULT, TimerState.DISCONNECTED):
                 logger.warning(
-                    "Timer %d: unsolicited identification ignored while in FAULT",
+                    "Timer %d: unsolicited identification ignored while in %s",
                     self._track_id,
+                    self._state.value,
                 )
                 return
             # If we see an identification line while not in CONNECTED state,
@@ -2154,7 +2208,7 @@ class TimerManager:
             await self._stop_locked(cancel_connect_task=False)
 
         candidates = ALL_PROFILES if profiles is None else profiles
-        async with _AUTODETECT_LOCK:
+        async with _autodetect_lock():
             all_ports = await asyncio.to_thread(probe.usb_ports)
             ports = [p for p in all_ports if p not in _CLAIMED_PORTS]
             if not ports:
@@ -2312,12 +2366,13 @@ class TimerManager:
     def _make_serial_writer(self) -> Callable[[bytes], Awaitable[None]]:
         async def send_to_serial(data: bytes) -> None:
             ser = self._serial
-            if ser and ser.is_open:
-                try:
-                    await asyncio.to_thread(ser.write, data)
-                except Exception as e:
-                    logger.error("Timer %d write error: %s", self._track_id, e)
-                    raise
+            if not (ser and ser.is_open):
+                raise serial.SerialException("Serial port is not open")
+            try:
+                await asyncio.to_thread(ser.write, data)
+            except Exception as e:
+                logger.error("Timer %d write error: %s", self._track_id, e)
+                raise
 
         return send_to_serial
 
@@ -2379,9 +2434,12 @@ class TimerManager:
             open_gen = self._connect_generation
             device = self._device
 
-        # Open outside `_event_lock` with a thread-level cancel flag so a
-        # cancelled open closes the port inside the worker thread (no FD leak).
-        cancelled = threading.Event()
+        # Open outside `_event_lock` with a lock-guarded handle box so a
+        # cancellation at any point — mid-open or while acquiring `_event_lock`
+        # — always closes the opened handle and releases the exclusive lock.
+        open_lock = threading.Lock()
+        opened: list[serial.Serial] = []
+        cancelled = False
 
         def _open_port() -> serial.Serial:
             kwargs: dict[str, Any] = {
@@ -2395,7 +2453,13 @@ class TimerManager:
             if os.name == "posix":
                 kwargs["exclusive"] = True
             conn = serial.Serial(port, **kwargs)
-            if cancelled.is_set():
+            with open_lock:
+                if cancelled:
+                    should_close = True
+                else:
+                    opened.append(conn)
+                    should_close = False
+            if should_close:
                 with contextlib.suppress(Exception):
                     conn.close()
                 raise RuntimeError("Port open cancelled")
@@ -2404,7 +2468,14 @@ class TimerManager:
         try:
             ser = await asyncio.to_thread(_open_port)
         except asyncio.CancelledError:
-            cancelled.set()
+            to_close: serial.Serial | None = None
+            with open_lock:
+                cancelled = True
+                if opened:
+                    to_close = opened.pop()
+            if to_close is not None:
+                with contextlib.suppress(Exception):
+                    to_close.close()
             raise
         except Exception as e:
             async with self._event_lock:
@@ -2417,29 +2488,37 @@ class TimerManager:
                     self._watchdog_task = asyncio.create_task(self._watchdog_loop())
             return
 
-        async with self._event_lock:
-            # If stop()/set_device()/another connect_direct superseded us while
-            # opening, close this handle immediately instead of installing it.
-            if self._connect_generation != open_gen or self._direct_port != port:
+        installed = False
+        try:
+            async with self._event_lock:
+                # If stop()/set_device()/another connect_direct superseded us
+                # while opening, close this handle immediately.
+                if self._connect_generation != open_gen or self._direct_port != port:
+                    await self._close_serial(ser)
+                    installed = True
+                    return
+
+                self._serial = ser
+                installed = True
+                self._claimed_port = port
+                _CLAIMED_PORTS.add(port)
+                self.set_write_fn(self._make_serial_writer())
+                gen, is_reboot = await self._begin_connect_locked()
+
+                # Start background read task bound to this specific Serial handle
+                self._read_task = asyncio.create_task(self._read_loop(ser))
+
+                # Start watchdog if not already running
+                if not self._watchdog_task:
+                    self._watchdog_task = asyncio.create_task(self._watchdog_loop())
+
+                logger.info(
+                    "Timer %d: Started direct serial mode on %s", self._track_id, port
+                )
+        except BaseException:
+            if not installed:
                 await self._close_serial(ser)
-                return
-
-            self._serial = ser
-            self._claimed_port = port
-            _CLAIMED_PORTS.add(port)
-            self.set_write_fn(self._make_serial_writer())
-            gen, is_reboot = await self._begin_connect_locked()
-
-            # Start background read task bound to this specific Serial handle
-            self._read_task = asyncio.create_task(self._read_loop(ser))
-
-            # Start watchdog if not already running
-            if not self._watchdog_task:
-                self._watchdog_task = asyncio.create_task(self._watchdog_loop())
-
-            logger.info(
-                "Timer %d: Started direct serial mode on %s", self._track_id, port
-            )
+            raise
 
         if is_reboot:
             await asyncio.sleep(1.0)
@@ -2670,6 +2749,14 @@ class TimerManager:
                 else:
                     # Small sleep to yield if no data (timeout reached)
                     await asyncio.sleep(0.01)
+            # If the port closed cleanly (ser.is_open became False) while we
+            # still own it, notify disconnect so `_write_fn` is reset.
+            if self._serial is ser:
+                async with self._event_lock:
+                    if self._serial is ser:
+                        self._serial = None
+                        self._release_claimed_port()
+                        await self._handle_disconnect_locked()
         except asyncio.CancelledError:
             logger.info("Timer %d: Serial read task cancelled", self._track_id)
         except Exception as e:

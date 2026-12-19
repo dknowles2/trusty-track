@@ -356,13 +356,16 @@ async def lifespan(_app: FastAPI):
 
     yield
 
+    # Snapshot and clear TIMER_MANAGERS before awaiting close/stop so no
+    # concurrent WebSocket can attach to a stopping manager.
+    managers = list(TIMER_MANAGERS.values())
+    TIMER_MANAGERS.clear()
     await close_all_timer_ws("Server shutting down")
-    for manager in list(TIMER_MANAGERS.values()):
+    for manager in managers:
         try:
             await manager.stop()
         except Exception as exc:  # pragma: no cover - best effort teardown
             logger.warning("Timer manager did not stop cleanly on shutdown: %s", exc)
-    TIMER_MANAGERS.clear()
 
     if MDNS_RESPONDER:
         MDNS_RESPONDER.stop()
@@ -952,16 +955,17 @@ async def restore_backup(
     db.close()
 
     # Timer managers hold serial ports and write through their own sessions
-    # (#9), and the track ids they are keyed on are about to change. Close any
-    # active proxy WebSockets and stop all managers before the swap; they are
-    # rebuilt from the restored tracks below.
+    # (#9), and the track ids they are keyed on are about to change. Snapshot
+    # and clear TIMER_MANAGERS *before* closing WebSockets / stopping managers
+    # so no concurrent WebSocket can attach to a manager being torn down.
+    managers = list(TIMER_MANAGERS.values())
+    TIMER_MANAGERS.clear()
     await close_all_timer_ws("Database restored")
-    for manager in list(TIMER_MANAGERS.values()):
+    for manager in managers:
         try:
             await manager.stop()
         except Exception as exc:  # pragma: no cover - best effort teardown
             logger.warning("Timer manager did not stop cleanly: %s", exc)
-    TIMER_MANAGERS.clear()
 
     try:
         manifest = backup.restore_archive(
@@ -1356,12 +1360,35 @@ async def timer_websocket(websocket: WebSocket, track_id: int):
     # ProxySessions driving the same TimerManager.
     ws_lock = TIMER_WS_LOCKS.setdefault(track_id, asyncio.Lock())
     async with ws_lock:
-        # Guard against racing with delete_track / restore_backup while waiting
-        # for ws_lock: never attach a session to a replaced/deleted manager.
+        # Guard against racing with delete_track / restore_backup / update_track
+        # while waiting for accept/ws_lock: re-verify manager identity,
+        # timer_type, and chosen_profile before attaching a ProxySession.
         if TIMER_MANAGERS.get(track_id) is not manager:
             with suppress(Exception):
                 await websocket.close(code=4000, reason="Track no longer active")
             return
+
+        db_check = SessionLocal()
+        try:
+            current_track = (
+                db_check.query(models.Track).filter(models.Track.id == track_id).first()
+            )
+            if (
+                not current_track
+                or current_track.timer_type != models.TimerType.AUTO_DETECT_PROXY
+            ):
+                with suppress(Exception):
+                    await websocket.close(
+                        code=4000, reason="Proxy mode not enabled for this track"
+                    )
+                return
+            chosen_profile = None
+            if current_track.timer_profile:
+                candidate = devices.by_key(current_track.timer_profile)
+                if candidate in devices.ALL_PROFILES:
+                    chosen_profile = candidate
+        finally:
+            db_check.close()
 
         previous = TIMER_WS_CONNECTIONS.pop(track_id, None)
         if previous is not None:

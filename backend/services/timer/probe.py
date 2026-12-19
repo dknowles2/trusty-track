@@ -242,15 +242,25 @@ async def detect(
     for port in ports:
         for profile in candidates:
             logger.info("Probing %s for %s", port, profile.name)
-            cancelled = threading.Event()
+            open_lock = threading.Lock()
+            opened: list[ProbePort] = []
+            cancelled_flag = [False]
 
             def _open_with_cancel(
                 p: str = port,
                 prof: TimerProfile = profile,
-                flag: threading.Event = cancelled,
+                lock: threading.Lock = open_lock,
+                box: list[ProbePort] = opened,
+                flag: list[bool] = cancelled_flag,
             ) -> ProbePort:
                 conn = opener(p, prof)
-                if flag.is_set():
+                with lock:
+                    if flag[0]:
+                        should_close = True
+                    else:
+                        box.append(conn)
+                        should_close = False
+                if should_close:
                     with contextlib.suppress(Exception):
                         conn.close()
                     raise RuntimeError("Port open cancelled")
@@ -259,7 +269,14 @@ async def detect(
             try:
                 connection = await asyncio.to_thread(_open_with_cancel)
             except asyncio.CancelledError:
-                cancelled.set()
+                to_close: ProbePort | None = None
+                with open_lock:
+                    cancelled_flag[0] = True
+                    if opened:
+                        to_close = opened.pop()
+                if to_close is not None:
+                    with contextlib.suppress(Exception):
+                        to_close.close()
                 raise
             except Exception as error:
                 # The port is unusable — busy, gone, or not ours to open. Every
