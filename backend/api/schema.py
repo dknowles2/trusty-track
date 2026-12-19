@@ -4409,7 +4409,7 @@ async def _revalidate_timers(info: Info) -> None:
     out which races each track could be running.
     """
     db = info.context["db"]
-    for mgr in info.context.get("timer_managers", {}).values():
+    for mgr in list(info.context.get("timer_managers", {}).values()):
         reason = await mgr.revalidate_armed_heat(db)
         if reason is not None:
             logger.warning("Track %d disarmed: %s", mgr.track_id, reason)

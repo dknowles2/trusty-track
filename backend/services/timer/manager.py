@@ -67,6 +67,12 @@ MAX_TRANSITIONS_LOG = 50
 #: operator watching the badge sees it settle.
 NUDGE_SECONDS = 3.0
 
+#: How long an unacknowledged command stays in `_pending_acks` before expiring.
+#: Preserves genuinely in-flight setup/abort acks across `IDLE -> ARMED` while
+#: ensuring a dropped wire ack never permanently blocks `_gate_poll_loop` or
+#: misattributes a future heat's arm ack.
+ACK_TTL_SECONDS = 5.0
+
 #: How long after `nudge_if_unidentified()` sends a probe command that a
 #: returning identification banner is treated as the solicited answer rather
 #: than an unsolicited hardware power-cycle reboot.
@@ -142,6 +148,11 @@ def _autodetect_lock() -> asyncio.Lock:
 
 #: Serial ports currently open/claimed by any `TimerManager` in this process.
 _CLAIMED_PORTS: set[str] = set()
+
+#: Serial ports explicitly configured (`connect_direct`) per `track_id`, so
+#: another track's `autodetect()` never probes a pinned track's port during
+#: simultaneous startup or reconnect.
+_PINNED_PORTS: dict[int, str] = {}
 
 
 def _format_serial_bytes(data: bytes) -> str:
@@ -313,10 +324,11 @@ class TimerManager:
         self._event_lock = asyncio.Lock()
         self._serial_log: deque = deque(maxlen=MAX_SERIAL_LOG)
         self._transitions: deque = deque(maxlen=MAX_TRANSITIONS_LOG)
-        # Queue of (ack_id, command, expected_response_pattern) for commands
-        # that have been sent but whose acknowledgment has not yet arrived.
+        # Queue of (ack_id, command, expected_response_pattern, expires_at) for
+        # commands that have been sent but whose acknowledgment has not yet
+        # arrived.
         self._next_ack_id: int = 0
-        self._pending_acks: deque[tuple[int, bytes, re.Pattern[bytes]]] = deque(
+        self._pending_acks: deque[tuple[int, bytes, re.Pattern[bytes], float]] = deque(
             maxlen=64
         )
         #: Every acknowledgement resolved off `_pending_acks`, in order: a
@@ -493,7 +505,10 @@ class TimerManager:
             expected = self._device.expected_response_for(cmd)
             if expected is not None:
                 self._next_ack_id += 1
-                self._pending_acks.append((self._next_ack_id, cmd, expected))
+                expires_at = asyncio.get_running_loop().time() + ACK_TTL_SECONDS
+                self._pending_acks.append(
+                    (self._next_ack_id, cmd, expected, expires_at)
+                )
         if sent_any:
             await self._publish_serial_log()
         return True
@@ -515,7 +530,7 @@ class TimerManager:
             {
                 "lane": r.lane,
                 "time": r.time_seconds,
-                "place": r.place,
+                "place": r.place if (r.time_seconds > 0 and r.place > 0) else None,
             }
             for r in self._pending_results.values()
         ]
@@ -579,21 +594,27 @@ class TimerManager:
     # Race control                                                         #
     # ------------------------------------------------------------------ #
 
-    async def _fault_locked(self) -> None:
-        """Transition to FAULT, publishing only when entering FAULT or when
-        `_last_error` actually changed (avoids 1 Hz storm on unplugged ports)."""
+    async def _fault_locked(self, *, force_publish: bool = False) -> None:
+        """Transition to FAULT, publishing when entering FAULT, when
+        `_last_error` changed, or when `force_publish=True` (e.g. after
+        clearing stale `active_heat_id` / `test_run` on a write failure)."""
         was_fault = self._state is TimerState.FAULT
         error_changed = self._last_error != self._last_published_fault_error
         self._last_published_fault_error = self._last_error
         await self._transition(TimerState.FAULT)
-        if was_fault and error_changed:
+        if was_fault and (error_changed or force_publish):
             await self._publish_state()
 
     async def reset(self) -> None:
         """Manually reset the timer to IDLE state, clearing buffers and active heat."""
         async with self._event_lock:
-            self._cancel_reboot_task()
-            self._reboot_generation += 1
+            keep_reboot_settle = self._state is TimerState.CONNECTED and (
+                self._reboot_task is not None
+                or self._init_sent_for_gen != self._connect_generation
+            )
+            if not keep_reboot_settle:
+                self._cancel_reboot_task()
+                self._reboot_generation += 1
             self._cancel_arm_ack_watch()
             self._arm_generation += 1
             self._active_heat_id = None
@@ -799,7 +820,7 @@ class TimerManager:
                     self._lane_mask = 0
                     self._pending_acks.clear()
                     self._stop_gate_polling()
-                    await self._fault_locked()
+                    await self._fault_locked(force_publish=True)
                     return False
             sent_ok = await self._send_commands(
                 self._device.prepare_heat_commands(self._device_lane_mask(lane_mask))
@@ -810,7 +831,7 @@ class TimerManager:
                 self._lane_mask = 0
                 self._pending_acks.clear()
                 self._stop_gate_polling()
-                await self._fault_locked()
+                await self._fault_locked(force_publish=True)
                 return False
             await self._transition(TimerState.ARMED, force_publish=True)
             self._start_gate_polling()
@@ -867,7 +888,7 @@ class TimerManager:
                     self._lane_mask = 0
                     self._pending_acks.clear()
                     self._stop_gate_polling()
-                    await self._fault_locked()
+                    await self._fault_locked(force_publish=True)
                     return False
             sent_ok = await self._send_commands(
                 self._device.prepare_heat_commands(
@@ -879,7 +900,7 @@ class TimerManager:
                 self._lane_mask = 0
                 self._pending_acks.clear()
                 self._stop_gate_polling()
-                await self._fault_locked()
+                await self._fault_locked(force_publish=True)
                 return False
             await self._transition(TimerState.ARMED, force_publish=True)
             self._start_gate_polling()
@@ -899,6 +920,7 @@ class TimerManager:
             len(self._pending_results),
         )
         self._cancel_arm_ack_watch()
+        self._pending_acks.clear()
         self._lane_mask = 0
         self._running_since = None
         self._stop_gate_polling()
@@ -917,8 +939,13 @@ class TimerManager:
                 and self._active_heat_id != expected_heat_id
             ):
                 return
-            self._cancel_reboot_task()
-            self._reboot_generation += 1
+            keep_reboot_settle = self._state is TimerState.CONNECTED and (
+                self._reboot_task is not None
+                or self._init_sent_for_gen != self._connect_generation
+            )
+            if not keep_reboot_settle:
+                self._cancel_reboot_task()
+                self._reboot_generation += 1
             self._cancel_arm_ack_watch()
             self._arm_generation += 1
             self._active_heat_id = None
@@ -959,10 +986,17 @@ class TimerManager:
         self._ack_seq += 1
         self._ack_log.append((self._ack_seq, ack_id, cmd, success))
 
+    def _prune_expired_acks(self, now: float) -> None:
+        """Expire stale `_pending_acks` entries older than `ACK_TTL_SECONDS`."""
+        while self._pending_acks and self._pending_acks[0][3] <= now:
+            ack_id, cmd, _, _ = self._pending_acks.popleft()
+            self._log_ack(ack_id, cmd, False)
+
     def _cancel_arm_ack_watch(self) -> None:
-        if self._arm_ack_task is not None:
-            self._arm_ack_task.cancel()
-            self._arm_ack_task = None
+        task = self._arm_ack_task
+        self._arm_ack_task = None
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
 
     def _start_arm_ack_watch(self) -> None:
         """Confirm, in the background, that the device acknowledged the
@@ -972,7 +1006,7 @@ class TimerManager:
         if not arm_cmd or self._device.expected_response_for(arm_cmd) is None:
             return
         arm_ack_id: int | None = None
-        for entry_ack_id, entry_cmd, _ in reversed(self._pending_acks):
+        for entry_ack_id, entry_cmd, _, _ in reversed(self._pending_acks):
             if entry_cmd == arm_cmd:
                 arm_ack_id = entry_ack_id
                 break
@@ -1048,8 +1082,9 @@ class TimerManager:
         self._lane_mask = 0
         self._running_since = None
         self._test_run = False
+        self._pending_acks.clear()
         self._stop_gate_polling()
-        await self._transition(TimerState.FAULT)
+        await self._fault_locked()
 
     def can_remote_start(self) -> bool:
         """Whether releasing the start gate from software is available here.
@@ -1139,6 +1174,7 @@ class TimerManager:
             if commands:
                 logger.info("Timer %d: force_results requested", self._track_id)
                 sent_ok = await self._send_commands(commands)
+            write_faulted = not sent_ok and self._state is TimerState.FAULT
             settled = (
                 not sent_ok
                 or self._state
@@ -1186,18 +1222,22 @@ class TimerManager:
                     TimerState.IDLE,
                     TimerState.CONNECTED,
                     TimerState.DISCONNECTED,
-                    TimerState.FAULT,
                 )
+                or (self._state is TimerState.FAULT and not write_faulted)
             ):
                 return
             if self._test_run:
                 logger.info("Timer %d: force_results on a test run", self._track_id)
                 await self._finish_test_run()
+                if write_faulted:
+                    await self._fault_locked(force_publish=True)
             elif self._active_heat_id is not None and self._pending_results:
                 logger.info("Timer %d: force_results recording", self._track_id)
                 await self._record_results()
+                if write_faulted:
+                    await self._fault_locked(force_publish=True)
             elif not sent_ok:
-                await self._fault_locked()
+                await self._fault_locked(force_publish=True)
             else:
                 logger.info(
                     "Timer %d: force_results found no pending lane results; "
@@ -1206,9 +1246,10 @@ class TimerManager:
                 )
 
     def _cancel_reboot_task(self) -> None:
-        if self._reboot_task is not None:
-            self._reboot_task.cancel()
-            self._reboot_task = None
+        task = self._reboot_task
+        self._reboot_task = None
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
 
     async def _begin_connect_locked(self) -> tuple[int, bool]:
         """Phase 1 of connect/reconnect (must be called with `_event_lock` held).
@@ -1233,7 +1274,7 @@ class TimerManager:
                 "Timer %d: clearing %d unacknowledged command(s) on reconnect: %s",
                 self._track_id,
                 len(self._pending_acks),
-                [cmd for _, cmd, _ in self._pending_acks],
+                [cmd for _, cmd, _, _ in self._pending_acks],
             )
             self._pending_acks.clear()
 
@@ -1370,13 +1411,11 @@ class TimerManager:
             self._device.prepare_heat_commands(self._device_lane_mask(self._lane_mask))
         )
         if not sent_ok:
-            self._active_heat_id = None
-            self._active_heat_kind = None
-            self._test_run = False
-            self._lane_mask = 0
+            # Preserve `_active_heat_id`, `_test_run`, and `_lane_mask` so
+            # `_watchdog_loop` can reconnect and retry re-arming the active heat.
             self._pending_acks.clear()
             self._stop_gate_polling()
-            await self._fault_locked()
+            await self._fault_locked(force_publish=True)
             return
         await self._transition(TimerState.ARMED, force_publish=True)
         self._start_gate_polling()
@@ -1553,7 +1592,7 @@ class TimerManager:
             self._idle_flush_task = None
 
         timeout = self._device.line_idle_timeout_seconds
-        if timeout is None or not self._buf:
+        if timeout is None or not self._buf or self._state is TimerState.DISCONNECTED:
             return
 
         self._idle_flush_task = asyncio.create_task(self._idle_flush(timeout))
@@ -1627,12 +1666,13 @@ class TimerManager:
                 return False
 
         # Check whether this line is the expected acknowledgment for a pending
-        # command. We do this before parse_line so that acks are consumed here
-        # rather than falling through to generic catch-alls.
+        # command. Expire stale entries first so a lost ack never blocks or
+        # misattributes a later heat's confirmation.
+        self._prune_expired_acks(now)
         parsed_cached = False
         cached_parse: TimerEvent | list[TimerEvent] | None = None
         if self._pending_acks:
-            pending_ack_id, pending_cmd, expected_pattern = self._pending_acks[0]
+            pending_ack_id, pending_cmd, expected_pattern, _ = self._pending_acks[0]
             if expected_pattern.search(line):
                 self._pending_acks.popleft()
                 self._log_ack(pending_ack_id, pending_cmd, True)
@@ -1646,7 +1686,7 @@ class TimerManager:
             # Ignore serial echoes of *any* currently queued command (not only
             # index 0), because `_send_commands` burst-writes multi-command
             # batches (`[MG, LR]`, `[N1, N2, MG, LR]`).
-            if any(line == cmd.strip() for _, cmd, _ in self._pending_acks):
+            if any(line == cmd.strip() for _, cmd, _, _ in self._pending_acks):
                 logger.debug("Timer %d: ignoring echo of %r", self._track_id, line)
                 return False
 
@@ -1659,7 +1699,7 @@ class TimerManager:
                     break
             if matched_idx is not None:
                 for _ in range(matched_idx):
-                    skipped_ack_id, skipped_cmd, _ = self._pending_acks.popleft()
+                    skipped_ack_id, skipped_cmd, _, _ = self._pending_acks.popleft()
                     self._log_ack(skipped_ack_id, skipped_cmd, False)
                     logger.debug(
                         "Timer %d: command %r had no ack before %r arrived",
@@ -1667,7 +1707,7 @@ class TimerManager:
                         skipped_cmd,
                         line,
                     )
-                matched_ack_id, matched_cmd, _ = self._pending_acks.popleft()
+                matched_ack_id, matched_cmd, _, _ = self._pending_acks.popleft()
                 self._log_ack(matched_ack_id, matched_cmd, True)
                 logger.debug(
                     "Timer %d: command %r acknowledged by %r",
@@ -2024,9 +2064,12 @@ class TimerManager:
             await self._publish_state()
 
         elif isinstance(event, DeviceError):
+            if self._state is TimerState.DISCONNECTED:
+                return
             self._last_error = event.message
             logger.error("Timer %d device error: %s", self._track_id, event.message)
             self._cancel_arm_ack_watch()
+            self._pending_acks.clear()
             self._stop_gate_polling()
             self._active_heat_id = None
             self._active_heat_kind = None
@@ -2047,7 +2090,11 @@ class TimerManager:
             logger.info(
                 "Timer %d: sending %s for %s", self._track_id, commands, trigger.value
             )
-            await self._send_commands(commands)
+            if (
+                not await self._send_commands(commands)
+                and self._state is not TimerState.FAULT
+            ):
+                await self._fault_locked()
 
     def _recalculate_places(self) -> None:
         """Give every timed lane a place, preferring the ones the device reported.
@@ -2187,6 +2234,7 @@ class TimerManager:
         """
         logger.error("Timer %d: %s", self._track_id, reason)
         self._cancel_arm_ack_watch()
+        self._pending_acks.clear()
         self._last_error = reason
         self._active_heat_id = None
         self._active_heat_kind = None
@@ -2228,6 +2276,7 @@ class TimerManager:
         """
         logger.error("Timer %d: %s", self._track_id, reason)
         self._cancel_arm_ack_watch()
+        self._pending_acks.clear()
         self._last_error = reason
         self._active_heat_id = None
         self._active_heat_kind = None
@@ -2331,6 +2380,7 @@ class TimerManager:
         # so woken subscribers never see RUNNING over already-recorded DB rows,
         # and post-commit publish errors can never leave the timer wedged.
         self._cancel_arm_ack_watch()
+        self._pending_acks.clear()
         self._active_heat_id = None
         self._active_heat_kind = None
         self._lane_mask = 0
@@ -2436,7 +2486,10 @@ class TimerManager:
 
         async with _autodetect_lock():
             all_ports = await asyncio.to_thread(probe.usb_ports)
-            ports = [p for p in all_ports if p not in _CLAIMED_PORTS]
+            excluded = _CLAIMED_PORTS | {
+                p for tid, p in _PINNED_PORTS.items() if tid != self._track_id
+            }
+            ports = [p for p in all_ports if p not in excluded]
             if not ports:
                 reason = (
                     "All USB serial ports are already in use by other tracks"
@@ -2723,6 +2776,7 @@ class TimerManager:
         """
         async with self._event_lock:
             self._direct_port = port
+            _PINNED_PORTS[self._track_id] = port
 
             # Interrupt any blocked ser.read() before awaiting `_read_task` so
             # cancellation does not stall up to the serial read timeout.
@@ -2747,6 +2801,7 @@ class TimerManager:
 
             old_serial = self._serial
             self._serial = None
+            self._write_fn = self._noop_write
             self._release_claimed_port()
             await self._close_serial(old_serial)
 
@@ -2794,8 +2849,7 @@ class TimerManager:
                 if opened:
                     to_close = opened.pop()
             if to_close is not None:
-                with contextlib.suppress(Exception):
-                    to_close.close()
+                await self._close_serial(to_close)
             raise
         except Exception as e:
             async with self._event_lock:
@@ -2858,9 +2912,10 @@ class TimerManager:
         self._gate_poll_task = asyncio.create_task(self._gate_poll_loop())
 
     def _stop_gate_polling(self) -> None:
-        if self._gate_poll_task is not None:
-            self._gate_poll_task.cancel()
-            self._gate_poll_task = None
+        task = self._gate_poll_task
+        self._gate_poll_task = None
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
         self._gate_window_until = 0.0
 
     async def _gate_poll_loop(self) -> None:
@@ -2879,35 +2934,35 @@ class TimerManager:
             while True:
                 await asyncio.sleep(GATE_POLL_SECONDS)
 
-                try:
-                    async with self._event_lock:
-                        if self._state not in (TimerState.ARMED, TimerState.READY):
-                            continue
-                        if self._gate_watcher_off:
-                            return
-                        # Yield while waiting on command acks (e.g. PDT `R`->`K`)
-                        # so a gate-poll reply cannot interleave with `_pending_acks`.
-                        if self._pending_acks:
-                            continue
-
-                        now = asyncio.get_running_loop().time()
-                        if now - self._last_rx < GATE_QUIET_SECONDS:
-                            continue
-
-                        await self._write_fn(self._device.wire(watcher.command))
-                        # Open window only after the write actually succeeded.
-                        self._gate_window_until = (
-                            asyncio.get_running_loop().time() + QUERY_WINDOW_SECONDS
-                        )
-                except asyncio.CancelledError:
-                    raise
-                except Exception as e:
-                    logger.error("Timer %d gate poll error: %s", self._track_id, e)
-                    if (
-                        self._state is TimerState.FAULT
-                        or self._gate_poll_task is not asyncio.current_task()
-                    ):
+                async with self._event_lock:
+                    if self._state not in (TimerState.ARMED, TimerState.READY):
+                        continue
+                    if self._gate_watcher_off:
                         return
+                    now = asyncio.get_running_loop().time()
+                    self._prune_expired_acks(now)
+                    # Yield while waiting on command acks (e.g. PDT `R`->`K`)
+                    # so a gate-poll reply cannot interleave with `_pending_acks`.
+                    if self._pending_acks:
+                        continue
+                    if now - self._last_rx < GATE_QUIET_SECONDS:
+                        continue
+
+                    try:
+                        await self._write_fn(self._device.wire(watcher.command))
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as e:
+                        logger.error("Timer %d gate poll error: %s", self._track_id, e)
+                        if self._state in (TimerState.ARMED, TimerState.READY):
+                            self._last_error = f"Write failed: {e}"
+                            self._stop_gate_polling()
+                            await self._fault_locked()
+                        return
+                    # Open window only after the write actually succeeded.
+                    self._gate_window_until = (
+                        asyncio.get_running_loop().time() + QUERY_WINDOW_SECONDS
+                    )
         except asyncio.CancelledError:
             pass
         finally:
@@ -3166,6 +3221,7 @@ class TimerManager:
         await self._cancel_and_await(read_task)
 
         self._direct_port = None
+        _PINNED_PORTS.pop(self._track_id, None)
 
         ser = self._serial
         self._serial = None

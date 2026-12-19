@@ -164,8 +164,10 @@ class ProxySession:
         Marks the session closed immediately so any trailing in-flight
         ``on_bytes`` / ``on_ready`` calls are ignored, waits for the probing
         task without swallowing caller cancellation, then disconnects the
-        manager.
+        manager. Idempotent if called more than once.
         """
+        if self._closed:
+            return
         self._closed = True
         task = self._task
         self._task = None

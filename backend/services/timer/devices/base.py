@@ -25,6 +25,7 @@ for the port to be reopened as it goes — see ``services/timer/proxy.py``.
 """
 
 import logging
+import math
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -163,7 +164,10 @@ def seconds(raw: bytes) -> float:
     time in the older single-lane format, where the place symbol is not
     separated from the digits.
     """
-    return float(raw.strip(b"!").strip())
+    value = float(raw.strip(b"!").strip())
+    if not math.isfinite(value):
+        raise ValueError(f"Non-finite time value: {raw!r}")
+    return value
 
 
 def milliseconds(raw: bytes) -> float:

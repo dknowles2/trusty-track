@@ -1165,7 +1165,7 @@ async def test_rearm_preserves_inflight_setup_acks_and_remaining_rx_chunk():
 
     # `adopt_profile` sent N1, N2 (setup) then MG, MC..MF, LR (re-arm).
     # N1 and N2 must still be at the front of `_pending_acks` ahead of MG/LR!
-    queued_cmds = [cmd for _, cmd, _ in mgr._pending_acks]
+    queued_cmds = [cmd for _, cmd, _, _ in mgr._pending_acks]
     assert queued_cmds[:2] == [b"N1", b"N2"]
     assert queued_cmds[-1] == b"LR"
 
@@ -2089,3 +2089,297 @@ async def test_abort_heat_expected_heat_id_and_pushed_gate_open_in_armed():
     assert mgr._state is TimerState.IDLE
     assert mgr._active_heat_id is None
     await mgr.stop()
+
+
+# ===========================================================================
+# Round 7 regression tests (#59, #60, #61)
+# ===========================================================================
+
+
+@pytest.mark.anyio
+async def test_gate_poll_serial_write_failure_does_not_self_cancel_fault(monkeypatch):
+    """#60 B1 / #61 #1: Serial write failure inside _gate_poll_loop must not
+    self-cancel _close_serial and skip _fault_locked()."""
+    monkeypatch.setattr(manager_module, "GATE_POLL_SECONDS", 0.01)
+    monkeypatch.setattr(manager_module, "GATE_QUIET_SECONDS", 0.0)
+
+    mock_ser = MagicMock(spec=serial.Serial)
+    mock_ser.is_open = True
+    mock_ser.write.side_effect = serial.SerialTimeoutException("Write timeout")
+
+    mgr = TimerManager(track_id=601, device=CHAMP)
+    mgr._serial = mock_ser
+    mgr._direct_port = "/dev/ttyUSB_R7_GP"
+    mgr.set_write_fn(mgr._make_serial_writer())
+    mgr._state = TimerState.ARMED
+    mgr._active_heat_id = 77
+    mgr._lane_mask = 0b11
+    mgr._start_gate_polling()
+
+    await asyncio.sleep(0.08)
+
+    assert mgr._state is TimerState.FAULT
+    assert mgr._serial is None
+    assert mgr._gate_poll_task is None
+    assert mgr._active_heat_id == 77
+    assert mgr._lane_mask == 0b11
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_proxy_gate_poll_and_send_for_write_failures_fault_immediately(
+    monkeypatch,
+):
+    """#59 #2 / #60 B4 / #61 #2: Proxy write failures in _gate_poll_loop and
+    _send_for must transition to FAULT and stop polling immediately."""
+    monkeypatch.setattr(manager_module, "GATE_POLL_SECONDS", 0.01)
+    monkeypatch.setattr(manager_module, "GATE_QUIET_SECONDS", 0.0)
+
+    calls = 0
+
+    async def failing_proxy_write(_data: bytes) -> None:
+        nonlocal calls
+        calls += 1
+        raise TimeoutError("WS send timed out")
+
+    mgr = TimerManager(track_id=602, device=CHAMP)
+    mgr.set_write_fn(failing_proxy_write)
+    mgr._state = TimerState.ARMED
+    mgr._active_heat_id = 1
+    mgr._lane_mask = 0b11
+    mgr._start_gate_polling()
+
+    await asyncio.sleep(0.08)
+
+    assert mgr._state is TimerState.FAULT
+    assert calls == 1  # Stopped after first failure — no retry spin
+    assert mgr._gate_poll_task is None
+    await mgr.stop()
+
+    # _send_for on proxy write failure also transitions to FAULT
+    from backend.services.timer.devices.base import Event
+
+    mgr2 = TimerManager(track_id=603, device=CHAMP)
+    mgr2.set_write_fn(failing_proxy_write)
+    mgr2._state = TimerState.RUNNING
+    await mgr2._send_for(Event.RACE_STARTED)
+    assert mgr2._state is TimerState.FAULT
+    await mgr2.stop()
+
+
+@pytest.mark.anyio
+async def test_prepare_heat_serial_write_failure_publishes_cleared_fault_snapshot():
+    """#59 #1 / #60 B3: prepare_heat write failure must publish a FAULT snapshot
+    with active_heat_id=None (not suppressed by _fault_locked dedupe), and
+    _rearm_active_heat_locked must preserve active_heat_id on transport fault."""
+    import contextlib
+
+    from backend.api.pubsub import pubsub
+
+    mock_ser = MagicMock(spec=serial.Serial)
+    mock_ser.is_open = True
+    mock_ser.write.side_effect = serial.SerialTimeoutException("Write timeout")
+
+    mgr = TimerManager(track_id=604, device=MICROWIZARD)
+    mgr._serial = mock_ser
+    mgr.set_write_fn(mgr._make_serial_writer())
+    mgr._state = TimerState.IDLE
+
+    published = []
+
+    async def collect():
+        async with pubsub.subscribe("timer_state:604") as stream:
+            async for item in stream:
+                published.append(item)
+
+    sub_task = asyncio.create_task(collect())
+    await asyncio.sleep(0)
+    try:
+        ok = await mgr.prepare_heat(
+            heat_id=42, kind=models.HeatKind.OFFICIAL, lane_mask=0b11
+        )
+        await asyncio.sleep(0)
+        assert ok is False
+        assert mgr._state is TimerState.FAULT
+        assert published
+        assert published[-1].state == "FAULT"
+        assert published[-1].active_heat_id is None
+    finally:
+        sub_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await sub_task
+        await mgr.stop()
+
+    # _rearm_active_heat_locked preserves _active_heat_id and _lane_mask on fault
+    mock_ser2 = MagicMock(spec=serial.Serial)
+    mock_ser2.is_open = True
+    mock_ser2.write.side_effect = serial.SerialTimeoutException("Write timeout")
+    mgr2 = TimerManager(track_id=605, device=MICROWIZARD)
+    mgr2._serial = mock_ser2
+    mgr2.set_write_fn(mgr2._make_serial_writer())
+    mgr2._state = TimerState.CONNECTED
+    mgr2._active_heat_id = 99
+    mgr2._lane_mask = 0b11
+    async with mgr2._event_lock:
+        await mgr2._rearm_active_heat_locked()
+    assert mgr2._state is TimerState.FAULT
+    assert mgr2._active_heat_id == 99
+    assert mgr2._lane_mask == 0b11
+    await mgr2.stop()
+
+
+@pytest.mark.anyio
+async def test_abort_heat_during_reboot_settle_does_not_wedge_in_connected(monkeypatch):
+    """#60 B2: Calling abort_heat() or reset() during the 1.0s post-reboot settle
+    must let _finish_reboot_connect complete setup and land in IDLE."""
+    orig_sleep = asyncio.sleep
+
+    async def fast_sleep(delay: float) -> None:
+        await orig_sleep(0.02 if delay >= 1.0 else delay)
+
+    monkeypatch.setattr(asyncio, "sleep", fast_sleep)
+
+    sent: list[bytes] = []
+
+    async def fake_write(data: bytes) -> None:
+        sent.append(data)
+
+    mgr = TimerManager(track_id=606, device=MICROWIZARD)
+    mgr.set_write_fn(fake_write)
+    mgr._state = TimerState.IDLE
+    await mgr.prepare_heat(heat_id=12, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    sent.clear()
+
+    # Trigger unsolicited reboot settle
+    await mgr.receive_bytes(b"Micro Wizard Fast Track K3\r\n")
+    assert mgr._state is TimerState.CONNECTED
+    assert mgr._reboot_task is not None
+
+    # Operator aborts heat during settle sleep
+    await mgr.abort_heat()
+    assert mgr._active_heat_id is None
+    assert mgr._reboot_task is not None
+
+    # Let settle task finish
+    await orig_sleep(0.06)
+    assert mgr._state is TimerState.IDLE
+    assert mgr._init_sent_for_gen == mgr._connect_generation
+    assert mgr._active_heat_id is None
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_pending_acks_ttl_expiry_does_not_block_next_heat_on_pdt(monkeypatch):
+    """#61 #3: An unacknowledged PDT command from an earlier heat expires after
+    ACK_TTL_SECONDS so it cannot falsely fault Heat 2."""
+    from backend.services.timer.devices.derbynet import PDT
+
+    monkeypatch.setattr(manager_module, "ACK_TTL_SECONDS", 0.05)
+    monkeypatch.setattr(manager_module, "ARM_ACK_WAIT_SECONDS", 0.15)
+    monkeypatch.setattr(manager_module, "ARM_ACK_POLL_SECONDS", 0.01)
+
+    async def fake_write(_data: bytes) -> None:
+        pass
+
+    mgr = TimerManager(track_id=607, device=PDT)
+    mgr.set_write_fn(fake_write)
+    mgr._state = TimerState.IDLE
+
+    # Send a stray command whose K ack is lost on the wire
+    await mgr._send_commands([b"R"])
+    assert len(mgr._pending_acks) == 1
+
+    # Wait past TTL, then arm a real heat and answer its R with K
+    await asyncio.sleep(0.07)
+    await mgr.prepare_heat(heat_id=2, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    await mgr.receive_bytes(b"K\n")
+    await asyncio.sleep(0.20)
+    assert mgr._state is TimerState.ARMED
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_force_results_records_partial_results_even_on_serial_write_failure(
+    db, timer_session_factory
+):
+    """#61 #4: force_results() must still record already-collected partial lane
+    results when sending the force command fails on a dead direct serial port,
+    and remain in FAULT afterward."""
+    _race, track, racers, make_heat = _setup_race_and_heats(db, lane_count=2)
+    heat = make_heat(1, racers)
+
+    mock_ser = MagicMock(spec=serial.Serial)
+    mock_ser.is_open = True
+    mock_ser.write.side_effect = serial.SerialTimeoutException("Port wedged")
+
+    mgr = TimerManager(
+        track_id=track.id, device=MICROWIZARD, session_factory=timer_session_factory
+    )
+    mgr._serial = mock_ser
+    mgr.set_write_fn(mgr._make_serial_writer())
+    mgr._state = TimerState.RUNNING
+    mgr._active_heat_id = heat.id
+    mgr._active_heat_kind = models.HeatKind.OFFICIAL
+    mgr._results_heat_id = heat.id
+    mgr._lane_mask = 0b11
+    mgr._racer_by_lane = {1: racers[0].id, 2: racers[1].id}
+    mgr._pending_results = {1: LaneResult(lane=1, time_seconds=3.21, place=1)}
+
+    await mgr.force_results()
+
+    # Partial lane 1 result must have been persisted to DB
+    db.expire_all()
+    lanes = {lane.lane: lane for lane in crud.heat_lanes_of(db, heat)}
+    assert lanes[1].time == pytest.approx(3.21)
+    assert lanes[1].place == 1
+    assert lanes[2].time is None
+    # Active heat is cleared, and state reflects the dead serial link (FAULT)
+    assert mgr._active_heat_id is None
+    assert mgr._state is TimerState.FAULT
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_connect_direct_clears_write_fn_so_reset_after_fail_is_disconnected():
+    """#61 #5: connect_direct() must clear _write_fn when closing old_serial so
+    reset() after a failed port change transitions FAULT -> DISCONNECTED."""
+    first_ser = MagicMock(spec=serial.Serial)
+    first_ser.is_open = True
+    first_ser.read.side_effect = itertools.repeat(b"")
+
+    mgr = TimerManager(track_id=608, device=MICROWIZARD)
+    with patch("serial.Serial", return_value=first_ser):
+        await mgr.connect_direct("/dev/ttyUSB_R7_A")
+        assert mgr._serial is first_ser
+
+    with patch("serial.Serial", side_effect=serial.SerialException("No such device")):
+        await mgr.connect_direct("/dev/ttyUSB_R7_BAD")
+
+    assert mgr._state is TimerState.FAULT
+    assert mgr._serial is None
+    await mgr.reset()
+    assert mgr._state is TimerState.DISCONNECTED
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_status_emits_none_place_for_dnf_and_seconds_rejects_inf():
+    """#61 #6 & NB3: status().pending_results must emit place=None (never 0) for
+    DNF lanes, and devices.base.seconds() must reject non-finite floats."""
+    from backend.services.timer.devices.base import seconds
+
+    mgr = TimerManager(track_id=609, device=FAKE)
+    mgr._pending_results = {
+        1: LaneResult(lane=1, time_seconds=3.10, place=1),
+        2: LaneResult(lane=2, time_seconds=0.0, place=0),
+    }
+    by_lane = {r["lane"]: r for r in mgr.status().pending_results}
+    assert by_lane[1]["place"] == 1
+    assert by_lane[2]["place"] is None
+
+    with pytest.raises(ValueError):
+        seconds(b"9" * 400)
+    with pytest.raises(ValueError):
+        seconds(b"inf")
+    with pytest.raises(ValueError):
+        seconds(b"nan")

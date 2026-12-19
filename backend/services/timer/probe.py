@@ -299,8 +299,16 @@ async def detect(
                     if opened:
                         to_close = opened.pop()
                 if to_close is not None:
-                    with contextlib.suppress(Exception):
-                        to_close.close()
+                    cancel_close_task: asyncio.Task[Any] = asyncio.create_task(
+                        asyncio.to_thread(to_close.close)
+                    )
+                    while not cancel_close_task.done():
+                        try:
+                            await asyncio.shield(cancel_close_task)
+                        except asyncio.CancelledError:
+                            pass
+                        except Exception:
+                            break
                 raise
             except Exception as error:
                 # The port is unusable — busy, gone, or not ours to open. Every
