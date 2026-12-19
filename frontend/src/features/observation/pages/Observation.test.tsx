@@ -3,6 +3,7 @@ import '../../../setupTests';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor, cleanup, act, within } from '@testing-library/react';
 import Observation from './Observation';
+import { DEFAULT_TERMINOLOGY, TerminologyProvider } from '../../../context/TerminologyContext';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { useQuery, useSubscription } from 'urql';
 import {
@@ -2226,6 +2227,628 @@ describe('Observation Page', () => {
             });
             const grid = screen.getByTestId('checkin-group-1').parentElement!;
             expect(grid.style.gridTemplateColumns).toBe('1fr');
+        });
+    });
+
+    describe('Projector Mode dual photos (#1457)', () => {
+        const racersWithBothPhotos = {
+            race: {
+                id: 1,
+                resolvedNameDisplay: 'FULL',
+                racers: [
+                    {
+                        id: 1,
+                        firstName: 'Speedy',
+                        lastName: 'McQueen',
+                        carNumber: 95,
+                        racerImageUrl: '/static/speedy.jpg',
+                        carImageUrl: '/static/speedy-car.jpg',
+                    },
+                    {
+                        id: 2,
+                        firstName: 'Doc',
+                        lastName: 'Hudson',
+                        carNumber: 51,
+                        racerImageUrl: '/static/doc.jpg',
+                        carImageUrl: '/static/doc-car.jpg',
+                    },
+                    {
+                        id: 3,
+                        firstName: 'Mater',
+                        lastName: 'Tow',
+                        carNumber: 1,
+                        racerImageUrl: null,
+                        carImageUrl: '/static/mater-car.jpg',
+                    },
+                ],
+            },
+        };
+
+        it('shows both racer portrait and car photo on Now Racing, On Deck, and Current Standings', async () => {
+            setupMocks(
+                {
+                    currentlyRacing: {
+                        id: 2,
+                        roundNumber: 1,
+                        heatNumber: 2,
+                        lanes: [{ lane: 1, racerId: 1, placeholderSlot: null }],
+                    },
+                    onDeck: [
+                        {
+                            id: 3,
+                            roundNumber: 1,
+                            heatNumber: 3,
+                            lanes: [
+                                { lane: 1, racerId: 2, placeholderSlot: null },
+                                { lane: 2, racerId: 3, placeholderSlot: null },
+                            ],
+                        },
+                    ],
+                    leaderboard: [
+                        { racerId: 1, score: 3.123, heatsCompleted: 2, rank: 1 },
+                    ],
+                },
+                racersWithBothPhotos,
+            );
+
+            render(
+                <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                    <Routes>
+                        <Route path="/race/:raceId/observation" element={<Observation />} />
+                    </Routes>
+                </MemoryRouter>,
+            );
+
+            await waitFor(() => {
+                expect(screen.getByText('Now Racing')).toBeInTheDocument();
+            });
+
+            // Speedy appears in Now Racing AND Current Standings — both places show portrait + car
+            const speedyPortraits = screen.getAllByAltText('Speedy McQueen') as HTMLImageElement[];
+            const speedyCars = screen.getAllByAltText("Speedy McQueen's car") as HTMLImageElement[];
+            expect(speedyPortraits.length).toBe(2);
+            expect(speedyCars.length).toBe(2);
+            speedyPortraits.forEach((img) => expect(img.getAttribute('src')).toBe('/static/speedy.jpg'));
+            speedyCars.forEach((img) => expect(img.getAttribute('src')).toBe('/static/speedy-car.jpg'));
+
+            // Doc on On Deck shows both portrait and car
+            expect((screen.getByAltText('Doc Hudson') as HTMLImageElement).getAttribute('src')).toBe('/static/doc.jpg');
+            expect((screen.getByAltText("Doc Hudson's car") as HTMLImageElement).getAttribute('src')).toBe('/static/doc-car.jpg');
+
+            // Mater on On Deck has only a car photo — shows car photo without a portrait
+            expect(screen.queryByAltText('Mater Tow')).not.toBeInTheDocument();
+            expect((screen.getByAltText("Mater Tow's car") as HTMLImageElement).getAttribute('src')).toBe('/static/mater-car.jpg');
+        });
+
+        it('hides racer portraits under abbreviated nameDisplay while still showing car photos', async () => {
+            setupMocks(
+                {
+                    currentlyRacing: {
+                        id: 2,
+                        roundNumber: 1,
+                        heatNumber: 2,
+                        lanes: [{ lane: 1, racerId: 1, placeholderSlot: null }],
+                    },
+                },
+                {
+                    race: {
+                        ...racersWithBothPhotos.race,
+                        resolvedNameDisplay: 'LAST_INITIAL',
+                    },
+                },
+            );
+
+            render(
+                <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                    <Routes>
+                        <Route path="/race/:raceId/observation" element={<Observation />} />
+                    </Routes>
+                </MemoryRouter>,
+            );
+
+            await waitFor(() => {
+                expect(screen.getByText('Speedy M.')).toBeInTheDocument();
+            });
+
+            expect(screen.queryByAltText('Speedy McQueen')).not.toBeInTheDocument();
+            expect(screen.queryByAltText('Speedy M.')).not.toBeInTheDocument();
+            const carImg = screen.getByAltText("Speedy M.'s car") as HTMLImageElement;
+            expect(carImg.getAttribute('src')).toBe('/static/speedy-car.jpg');
+        });
+
+        it('shows both racer portrait and car photo on the Heat Results Overlay', async () => {
+            // Opening snapshot (marked seen, does not open overlay)
+            setupMocks(
+                {
+                    timingStats: {
+                        heatId: 1,
+                        recordedAt: '2026-01-01T00:00:00Z',
+                        roundName: 'Round 1',
+                        heatNumber: 1,
+                        lanes: [
+                            {
+                                laneNumber: 1,
+                                racerName: 'Speedy McQueen',
+                                carName: 'Lightning',
+                                time: 3.1,
+                                place: 1,
+                                racerImageUrl: '/static/speedy.jpg',
+                                carImageUrl: '/static/speedy-car.jpg',
+                                scaleMph: null,
+                            },
+                        ],
+                    },
+                },
+                racersWithBothPhotos,
+            );
+
+            const { rerender } = render(
+                <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                    <Routes>
+                        <Route path="/race/:raceId/observation" element={<Observation />} />
+                    </Routes>
+                </MemoryRouter>,
+            );
+
+            // New heat finishes — opens the results overlay
+            setupMocks(
+                {
+                    timingStats: {
+                        heatId: 2,
+                        recordedAt: '2026-01-01T00:05:00Z',
+                        roundName: 'Round 1',
+                        heatNumber: 2,
+                        lanes: [
+                            {
+                                laneNumber: 1,
+                                racerName: 'Speedy McQueen',
+                                carName: 'Lightning',
+                                time: 3.05,
+                                place: 1,
+                                racerImageUrl: '/static/speedy.jpg',
+                                carImageUrl: '/static/speedy-car.jpg',
+                                scaleMph: null,
+                            },
+                        ],
+                    },
+                },
+                racersWithBothPhotos,
+            );
+
+            rerender(
+                <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                    <Routes>
+                        <Route path="/race/:raceId/observation" element={<Observation />} />
+                    </Routes>
+                </MemoryRouter>,
+            );
+
+            await waitFor(() => {
+                expect(screen.getByText('Heat Results')).toBeInTheDocument();
+            });
+
+            const overlay = screen.getByText('Heat Results').closest('.results-overlay') as HTMLElement;
+            expect(within(overlay).getByAltText('Speedy McQueen').getAttribute('src')).toBe('/static/speedy.jpg');
+            expect(within(overlay).getByAltText("Speedy McQueen's car").getAttribute('src')).toBe('/static/speedy-car.jpg');
+        });
+
+        it('hides portraits on the Heat Results Overlay under FIRST_ONLY while showing car photos and privacy-safe initials', async () => {
+            const firstOnlyRace = {
+                race: {
+                    ...racersWithBothPhotos.race,
+                    resolvedNameDisplay: 'FIRST_ONLY',
+                },
+            };
+
+            setupMocks(
+                {
+                    timingStats: {
+                        heatId: 1,
+                        recordedAt: '2026-01-01T00:00:00Z',
+                        roundName: 'Round 1',
+                        heatNumber: 1,
+                        lanes: [
+                            {
+                                laneNumber: 1,
+                                racerName: 'Speedy',
+                                carName: 'Lightning',
+                                time: 3.1,
+                                place: 1,
+                                racerImageUrl: '/static/speedy.jpg',
+                                carImageUrl: '/static/speedy-car.jpg',
+                                scaleMph: null,
+                            },
+                        ],
+                    },
+                },
+                firstOnlyRace,
+            );
+
+            const { rerender } = render(
+                <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                    <Routes>
+                        <Route path="/race/:raceId/observation" element={<Observation />} />
+                    </Routes>
+                </MemoryRouter>,
+            );
+
+            setupMocks(
+                {
+                    timingStats: {
+                        heatId: 2,
+                        recordedAt: '2026-01-01T00:05:00Z',
+                        roundName: 'Round 1',
+                        heatNumber: 2,
+                        lanes: [
+                            {
+                                laneNumber: 1,
+                                racerName: 'Speedy',
+                                carName: 'Lightning',
+                                time: 3.05,
+                                place: 1,
+                                racerImageUrl: '/static/speedy.jpg',
+                                carImageUrl: '/static/speedy-car.jpg',
+                                scaleMph: null,
+                            },
+                            {
+                                laneNumber: 2,
+                                racerName: 'Doc',
+                                carName: 'Hornet',
+                                time: 3.25,
+                                place: 2,
+                                racerImageUrl: '/static/doc.jpg',
+                                carImageUrl: null,
+                                scaleMph: null,
+                            },
+                        ],
+                    },
+                },
+                firstOnlyRace,
+            );
+
+            rerender(
+                <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                    <Routes>
+                        <Route path="/race/:raceId/observation" element={<Observation />} />
+                    </Routes>
+                </MemoryRouter>,
+            );
+
+            await waitFor(() => {
+                expect(screen.getByText('Heat Results')).toBeInTheDocument();
+            });
+
+            const overlay = screen.getByText('Heat Results').closest('.results-overlay') as HTMLElement;
+            // Lane 1: portrait hidden, car photo shown
+            expect(within(overlay).queryByAltText('Speedy')).not.toBeInTheDocument();
+            expect(within(overlay).getByAltText("Speedy's car").getAttribute('src')).toBe('/static/speedy-car.jpg');
+            // Lane 2: portrait hidden, no car photo -> privacy-safe initials derived from "Doc"
+            expect(within(overlay).queryByAltText('Doc')).not.toBeInTheDocument();
+            const docInitials = within(overlay).getByText('D');
+            expect(docInitials.closest('.projector-initials-avatar')?.getAttribute('title')).toBe('Doc');
+            expect(overlay.innerHTML).not.toContain('McQueen');
+            expect(overlay.innerHTML).not.toContain('Hudson');
+        });
+
+        it('renders single-portrait and single-car lanes cleanly on the Heat Results Overlay', async () => {
+            setupMocks(
+                {
+                    timingStats: {
+                        heatId: 1,
+                        recordedAt: '2026-01-01T00:00:00Z',
+                        roundName: 'Round 1',
+                        heatNumber: 1,
+                        lanes: [],
+                    },
+                },
+                racersWithBothPhotos,
+            );
+
+            const { rerender } = render(
+                <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                    <Routes>
+                        <Route path="/race/:raceId/observation" element={<Observation />} />
+                    </Routes>
+                </MemoryRouter>,
+            );
+
+            setupMocks(
+                {
+                    timingStats: {
+                        heatId: 2,
+                        recordedAt: '2026-01-01T00:05:00Z',
+                        roundName: 'Round 1',
+                        heatNumber: 2,
+                        lanes: [
+                            {
+                                laneNumber: 1,
+                                racerName: 'Speedy McQueen',
+                                carName: 'Lightning',
+                                time: 3.05,
+                                place: 1,
+                                racerImageUrl: '/static/speedy.jpg',
+                                carImageUrl: null,
+                                scaleMph: null,
+                            },
+                            {
+                                laneNumber: 2,
+                                racerName: 'Mater Tow',
+                                carName: 'Rusty',
+                                time: 3.35,
+                                place: 2,
+                                racerImageUrl: null,
+                                carImageUrl: '/static/mater-car.jpg',
+                                scaleMph: null,
+                            },
+                        ],
+                    },
+                },
+                racersWithBothPhotos,
+            );
+
+            rerender(
+                <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                    <Routes>
+                        <Route path="/race/:raceId/observation" element={<Observation />} />
+                    </Routes>
+                </MemoryRouter>,
+            );
+
+            await waitFor(() => {
+                expect(screen.getByText('Heat Results')).toBeInTheDocument();
+            });
+
+            const overlay = screen.getByText('Heat Results').closest('.results-overlay') as HTMLElement;
+            const portrait = within(overlay).getByAltText('Speedy McQueen') as HTMLImageElement;
+            expect(portrait.getAttribute('src')).toBe('/static/speedy.jpg');
+            expect(portrait.getAttribute('alt')).toBe('Speedy McQueen');
+            expect(within(overlay).queryByAltText("Speedy McQueen's car")).not.toBeInTheDocument();
+
+            const car = within(overlay).getByAltText("Mater Tow's car") as HTMLImageElement;
+            expect(car.getAttribute('src')).toBe('/static/mater-car.jpg');
+            expect(within(overlay).queryByAltText('Mater Tow')).not.toBeInTheDocument();
+        });
+
+        it('uses configured vehicle terminology from useTerminology() in Projector photo alt text', async () => {
+            setupMocks(
+                {
+                    currentlyRacing: {
+                        id: 2,
+                        roundNumber: 1,
+                        heatNumber: 2,
+                        lanes: [{ lane: 1, racerId: 1, placeholderSlot: null }],
+                    },
+                },
+                racersWithBothPhotos,
+            );
+
+            render(
+                <TerminologyProvider
+                    value={{
+                        ...DEFAULT_TERMINOLOGY,
+                        vehicleSingular: 'Rocket',
+                        vehiclePlural: 'Rockets',
+                        vehicleArtworkKey: 'rocket',
+                    }}
+                >
+                    <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                        <Routes>
+                            <Route path="/race/:raceId/observation" element={<Observation />} />
+                        </Routes>
+                    </MemoryRouter>
+                </TerminologyProvider>,
+            );
+
+            await waitFor(() => {
+                expect(screen.getByText('Now Racing')).toBeInTheDocument();
+            });
+
+            expect(screen.getByAltText("Speedy McQueen's rocket").getAttribute('src')).toBe('/static/speedy-car.jpg');
+            expect(screen.queryByAltText("Speedy McQueen's car")).not.toBeInTheDocument();
+        });
+
+        it('maps carImageUrl into RaceFinishedOverlay when the race is complete', async () => {
+            setupMocks(
+                {
+                    currentlyRacing: null,
+                    onDeck: [],
+                    leaderboard: [
+                        { racerId: 1, score: 3.123, heatsCompleted: 2, rank: 1 },
+                    ],
+                },
+                {
+                    race: {
+                        ...racersWithBothPhotos.race,
+                        heats: [{ id: 1, recordedAt: '2026-03-14T09:30:00Z' }],
+                        rounds: [{ id: 10, name: null, roundNumber: 1, advancementSource: null }],
+                    },
+                },
+            );
+
+            render(
+                <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                    <Routes>
+                        <Route path="/race/:raceId/observation" element={<Observation />} />
+                    </Routes>
+                </MemoryRouter>,
+            );
+
+            await waitFor(() => {
+                expect(screen.getByTestId('race-finished-overlay')).toBeInTheDocument();
+            });
+
+            const overlay = screen.getByTestId('race-finished-overlay');
+            expect(within(overlay).getByAltText('Speedy McQueen').getAttribute('src')).toBe('/static/speedy.jpg');
+            expect(within(overlay).getByAltText("Speedy McQueen's car").getAttribute('src')).toBe('/static/speedy-car.jpg');
+        });
+
+        it.each([
+            { label: '4 lanes without record break -> default', laneCount: 4, recordBreak: null, expectedClass: null },
+            {
+                label: '4 lanes with record break -> compact',
+                laneCount: 4,
+                recordBreak: { newSeconds: 2.95, newHolder: 'Speedy McQueen', previousSeconds: 3.01, previousHolder: 'Doc Hudson', previousRaceName: 'Derby 2025' },
+                expectedClass: 'results-overlay-compact',
+            },
+            { label: '5 lanes -> compact', laneCount: 5, recordBreak: null, expectedClass: 'results-overlay-compact' },
+            { label: '7 lanes -> dense', laneCount: 7, recordBreak: null, expectedClass: 'results-overlay-dense' },
+        ])('selects the right Heat Results Overlay density class ($label)', async ({ laneCount, recordBreak, expectedClass }) => {
+            const makeLanes = (count: number) =>
+                Array.from({ length: count }, (_, idx) => ({
+                    laneNumber: idx + 1,
+                    racerName: `Racer ${idx + 1}`,
+                    carName: `Car ${idx + 1}`,
+                    time: 3.0 + idx * 0.1,
+                    place: idx + 1,
+                    racerImageUrl: '/static/speedy.jpg',
+                    carImageUrl: '/static/speedy-car.jpg',
+                    scaleMph: null,
+                }));
+
+            setupMocks(
+                {
+                    timingStats: {
+                        heatId: 1,
+                        recordedAt: '2026-01-01T00:00:00Z',
+                        roundName: 'Round 1',
+                        heatNumber: 1,
+                        lanes: [],
+                    },
+                },
+                racersWithBothPhotos,
+            );
+
+            const { rerender } = render(
+                <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                    <Routes>
+                        <Route path="/race/:raceId/observation" element={<Observation />} />
+                    </Routes>
+                </MemoryRouter>,
+            );
+
+            setupMocks(
+                {
+                    timingStats: {
+                        heatId: 2,
+                        recordedAt: '2026-01-01T00:05:00Z',
+                        roundName: 'Round 1',
+                        heatNumber: 2,
+                        lanes: makeLanes(laneCount),
+                        recordBreak,
+                    },
+                },
+                racersWithBothPhotos,
+            );
+
+            rerender(
+                <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                    <Routes>
+                        <Route path="/race/:raceId/observation" element={<Observation />} />
+                    </Routes>
+                </MemoryRouter>,
+            );
+
+            await waitFor(() => {
+                expect(screen.getByText('Heat Results')).toBeInTheDocument();
+            });
+
+            const overlay = screen.getByText('Heat Results').closest('.results-overlay') as HTMLElement;
+            if (expectedClass) {
+                expect(overlay.classList.contains(expectedClass)).toBe(true);
+            } else {
+                expect(overlay.classList.contains('results-overlay-compact')).toBe(false);
+                expect(overlay.classList.contains('results-overlay-dense')).toBe(false);
+            }
+        });
+
+        it('applies narrow-card and stacked LaneBadge thresholds for 3+ lane portrait tablets and 7+ lane landscape', async () => {
+            const origWidth = window.innerWidth;
+            const origHeight = window.innerHeight;
+            const setViewport = (w: number, h: number) => {
+                Object.defineProperty(window, 'innerWidth', { configurable: true, value: w });
+                Object.defineProperty(window, 'innerHeight', { configurable: true, value: h });
+            };
+            const makeRace = (laneCount: number) => ({
+                race: {
+                    id: 1,
+                    resolvedNameDisplay: 'FULL',
+                    track: { id: 1, laneCount, laneColors: ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1'] },
+                    racers: Array.from({ length: laneCount }, (_, i) => ({
+                        id: i + 1,
+                        firstName: `Racer${i + 1}`,
+                        lastName: 'Test',
+                        carNumber: i + 1,
+                        racerImageUrl: '/static/speedy.jpg',
+                        carImageUrl: '/static/speedy-car.jpg',
+                    })),
+                },
+            });
+            const makeHeat = (laneCount: number) => ({
+                id: 2,
+                roundNumber: 1,
+                heatNumber: 2,
+                lanes: Array.from({ length: laneCount }, (_, i) => ({ lane: i + 1, racerId: i + 1, placeholderSlot: null })),
+            });
+
+            try {
+                // Portrait tablet (768x1024), 2 lanes -> full "Lane 1" and compact "#1"
+                setViewport(768, 1024);
+                setupMocks({ currentlyRacing: makeHeat(2) }, makeRace(2));
+                const r2 = render(
+                    <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                        <Routes>
+                            <Route path="/race/:raceId/observation" element={<Observation />} />
+                        </Routes>
+                    </MemoryRouter>,
+                );
+                await waitFor(() => expect(screen.getByText('Lane 1')).toBeInTheDocument());
+                expect(screen.getByText('#1')).toBeInTheDocument();
+                r2.unmount();
+
+                // Portrait tablet (768x1024), 3 lanes -> compact "L1" + "#1" + stacked LaneBadge
+                setupMocks({ currentlyRacing: makeHeat(3) }, makeRace(3));
+                const r3 = render(
+                    <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                        <Routes>
+                            <Route path="/race/:raceId/observation" element={<Observation />} />
+                        </Routes>
+                    </MemoryRouter>,
+                );
+                await waitFor(() => expect(screen.getByText('L1')).toBeInTheDocument());
+                expect(screen.getByText('#1')).toBeInTheDocument();
+                expect((screen.getByText('L1') as HTMLElement).style.flexDirection).toBe('column');
+                r3.unmount();
+
+                // Narrow portrait preview (390x844), 4 lanes -> compact "L1" + horizontal LaneBadge (verticalStackedPortrait)
+                setViewport(390, 844);
+                setupMocks({ currentlyRacing: makeHeat(4) }, makeRace(4));
+                const r4 = render(
+                    <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                        <Routes>
+                            <Route path="/race/:raceId/observation" element={<Observation />} />
+                        </Routes>
+                    </MemoryRouter>,
+                );
+                await waitFor(() => expect(screen.getByText('L1')).toBeInTheDocument());
+                expect((screen.getByText('L1') as HTMLElement).style.flexDirection).not.toBe('column');
+                r4.unmount();
+
+                // Landscape (1280x720), 7 lanes -> compact "L1" + stacked photo pair + stacked LaneBadge
+                setViewport(1280, 720);
+                setupMocks({ currentlyRacing: makeHeat(7) }, makeRace(7));
+                render(
+                    <MemoryRouter initialEntries={['/race/1/observation?projector=true']}>
+                        <Routes>
+                            <Route path="/race/:raceId/observation" element={<Observation />} />
+                        </Routes>
+                    </MemoryRouter>,
+                );
+                await waitFor(() => expect(screen.getByText('L1')).toBeInTheDocument());
+                expect((screen.getByText('L1') as HTMLElement).style.flexDirection).toBe('column');
+                expect(screen.getAllByTestId('projector-photo-pair')[0].getAttribute('data-stacked')).toBe('true');
+            } finally {
+                setViewport(origWidth, origHeight);
+            }
         });
     });
 });

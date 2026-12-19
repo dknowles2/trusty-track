@@ -289,6 +289,9 @@ class TimingStatsLane:
     time: float | None
     place: int | None
     racer_image_url: str | None
+    #: The racer's vehicle photo URL (#1457), rendered beside the portrait on
+    #: the Heat Results Overlay when available.
+    car_image_url: str | None
     #: The scale speed this lane's time converts to (#610), or null when the
     #: track has scale speed turned off, has no configured length, or this
     #: lane has no time to convert. See `domain.scale_speed.scale_mph`.

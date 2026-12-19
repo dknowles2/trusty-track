@@ -19,7 +19,7 @@ as a line under the select, so the choices are not ten bare names:
 | **Standings** | The live leaderboard, plus the Now Racing / On Deck / After That panels |
 | **Last heat's times** | The most recently recorded heat: every car in finishing order, with place and time |
 | **Cycle between both** | Standings and last heat's times, alternating on a timer you set |
-| **Projector** | The full-screen, high-contrast layout: the live heat large on the left, top five standings on the right, and a brief results overlay after each heat |
+| **Projector** | The full-screen, high-contrast layout: the live heat large on the left, top five standings on the right, and a brief results overlay after each heat — showing both racer and car photos across all three when uploaded |
 | **Racer photos** | A slideshow of the check-in photos: headshot, car, name, number, den |
 | **Standings only** | The leaderboard alone, filling the whole screen — no Now Racing / On Deck panels. For a pack whose standings are too long to share the screen with anything else |
 | **Check-in progress** | Who has checked in and who has not, grouped by den, on a screen at the entrance or the gym wall — see [below](#check-in-progress) |
@@ -197,8 +197,9 @@ These screens are on a gym wall, in a room open to whoever walked in — worth
 knowing if a child's full name showing there is a concern. **Names on public
 screens**, in System Settings (with a per-race override on the race's edit
 form), can show "Jordan M." or just "Jordan" instead of the full name across
-every view above, and the same choice hides a racer's own photo when it is
-set to anything but the default — see
+every view above, and the same choice hides a racer's own portrait when it is
+set to anything but the default (car photos on Projector Mode and the heat
+results / race-finished overlays remain visible) — see
 [Race and track settings](race-settings.md#names-on-public-screens) for the
 three choices and exactly where each one reaches.
 

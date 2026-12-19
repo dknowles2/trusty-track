@@ -18,16 +18,10 @@
  * trivially.
  *
  * A second, 8-lane/32-racer race (`seedRace`, parametrized rather than a
- * second copy of the setup) exists for exactly one test — "Standings (8-lane
- * track)" below — because an 8-lane track is `Track.lane_count`'s own
- * ceiling and review found that `displayDensity.ts`'s viewport budget, tuned
- * and gated only against the 6-lane seed, broke the Standings tab's own
- * guaranteed row count at 1280×720 once a track actually used it (#1073's
- * own follow-up review, `displayDensity.ts`'s "Lane count is an input
- * alongside width and height" section). Every other view in this file stays
- * on the 6-lane seed — the density budget's lane-count tiering only touches
- * the heat cards and the Standings tab it sits above, so there is nothing
- * for a second seed to add anywhere else.
+ * second copy of the setup) exercises `Track.lane_count`'s own ceiling for
+ * "Standings (8-lane track)" (#1073's follow-up review) and "Projector
+ * (8-lane track — #1457)" below. Every other view in this file stays on the
+ * 6-lane seed.
  *
  * Four checks, run at every viewport (except the results overlay — see its
  * own test for why that one is scoped to 800×600):
@@ -427,7 +421,14 @@ async function seedRace(
     const track = await gql<{ createTrack: { id: number } }>(
         request,
         `mutation($track: TrackInput!) { createTrack(track: $track) { id } }`,
-        { track: { name: `Display Resolutions Track (${opts.label}) ${Date.now()}`, laneCount: opts.laneCount, timerType: 'FAKE' } },
+        {
+            track: {
+                name: `Display Resolutions Track (${opts.label}) ${Date.now()}`,
+                laneCount: opts.laneCount,
+                timerType: 'FAKE',
+                laneColors: ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#d81b60'].slice(0, opts.laneCount),
+            },
+        },
     );
 
     const race = await gql<{ createRace: { id: number } }>(
@@ -472,6 +473,18 @@ async function seedRace(
     );
     const PLACEHOLDER_PHOTO = uploaded.uploadImage;
 
+    // Non-square 4:3 PNG for vehicle photos so `fluid` + `aspect-ratio: 1 / 1`
+    // is exercised against a real non-square aspect ratio (#1457).
+    const uploadedCar = await gql<{ uploadImage: string }>(
+        request,
+        `mutation($dataUrl: String!) { uploadImage(dataUrl: $dataUrl) }`,
+        {
+            dataUrl:
+                'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGOQSzkBRww4OQAl4g95Nv+sBgAAAABJRU5ErkJggg==',
+        },
+    );
+    const PLACEHOLDER_CAR_PHOTO = uploadedCar.uploadImage;
+
     const racers: Racer[] = [];
     for (let i = 0; i < opts.racerCount; i++) {
         const created = await gql<{ createRacer: { id: number } }>(
@@ -484,12 +497,11 @@ async function seedRace(
                     lastName: LAST_NAMES[i],
                     carNumber: i + 1,
                     racingGroupId: groupIds[i % groupIds.length],
-                    // Half the roster has a photo — enough for the
-                    // slideshow (#175, "no photo, no slide") to have real
-                    // content without every avatar on every other view
-                    // being a photo (the initials-placeholder path through
-                    // `RacerAvatar` is worth exercising too).
-                    racerImageUrl: i % 2 === 0 ? PLACEHOLDER_PHOTO : null,
+                    // Cover all four photo combinations across the roster (#1457):
+                    // 0 = both portrait and car, 1 = portrait only, 2 = car only,
+                    // 3 = neither (initials fallback).
+                    racerImageUrl: i % 4 === 0 || i % 4 === 1 ? PLACEHOLDER_PHOTO : null,
+                    carImageUrl: i % 4 === 0 || i % 4 === 2 ? PLACEHOLDER_CAR_PHOTO : null,
                 },
             },
         );
@@ -538,10 +550,8 @@ test.describe('audience displays render cleanly at low resolutions (#1073, part 
     let pendingRacerNames: string[];
     let carNumberById: Map<number, number>;
 
-    // The 8-lane/32-racer case (#1073's own follow-up review) — used by
-    // exactly one test, "Standings (8-lane track)" below. See this file's
-    // own header comment for why it needs a second seed rather than a
-    // parametrized version of every test here.
+    // The 8-lane/32-racer case (#1073's follow-up review, also reused by
+    // "Projector (8-lane track — #1457)" below).
     let raceId8: number;
     let racers8: Racer[];
 
@@ -949,6 +959,68 @@ test.describe('audience displays render cleanly at low resolutions (#1073, part 
         });
     });
 
+    async function projectorPhotoFailures(page: Page): Promise<string[]> {
+        return page.evaluate(() => {
+            const bad: string[] = [];
+            document.querySelectorAll<HTMLElement>('.projector-racer-card').forEach((card, cardIdx) => {
+                const cardBox = card.getBoundingClientRect();
+                card.querySelectorAll<HTMLElement>(
+                    '.projector-photo-pair img, .projector-racer-photo, .projector-vehicle-photo, .projector-initials-avatar',
+                ).forEach((el) => {
+                    const box = el.getBoundingClientRect();
+                    if (box.width < 16 || box.height < 16) {
+                        bad.push(`card[${cardIdx}] ${el.className} collapsed to ${box.width.toFixed(1)}×${box.height.toFixed(1)}px`);
+                    }
+                    if (Math.abs(box.width - box.height) > 1.5) {
+                        bad.push(`card[${cardIdx}] ${el.className} not 1:1 (${box.width.toFixed(1)}×${box.height.toFixed(1)}px)`);
+                    }
+                    if (box.left < cardBox.left - 1 || box.right > cardBox.right + 1) {
+                        bad.push(`card[${cardIdx}] ${el.className} clipped horizontally (${box.left.toFixed(1)}..${box.right.toFixed(1)} vs card ${cardBox.left.toFixed(1)}..${cardBox.right.toFixed(1)})`);
+                    }
+                    if (box.top < cardBox.top - 1 || box.bottom > cardBox.bottom + 1) {
+                        bad.push(`card[${cardIdx}] ${el.className} clipped vertically (${box.top.toFixed(1)}..${box.bottom.toFixed(1)} vs card ${cardBox.top.toFixed(1)}..${cardBox.bottom.toFixed(1)})`);
+                    }
+                });
+                card.querySelectorAll<HTMLElement>('.lane-badge-dot, .projector-racer-lane-car > *').forEach((el) => {
+                    const box = el.getBoundingClientRect();
+                    if (box.width === 0 && box.height === 0) return;
+                    if (box.left < cardBox.left - 1 || box.right > cardBox.right + 1) {
+                        bad.push(`card[${cardIdx}] ${el.tagName}.${el.className} clipped horizontally (${box.left.toFixed(1)}..${box.right.toFixed(1)} vs card ${cardBox.left.toFixed(1)}..${cardBox.right.toFixed(1)})`);
+                    }
+                });
+                const nameEl = card.querySelector<HTMLElement>('.projector-racer-name');
+                if (nameEl) {
+                    const nameBox = nameEl.getBoundingClientRect();
+                    const fontSize = parseFloat(getComputedStyle(nameEl).fontSize);
+                    if (nameBox.height < fontSize * 1.05) {
+                        bad.push(`card[${cardIdx}] .projector-racer-name crushed to ${nameBox.height.toFixed(1)}px (fontSize=${fontSize.toFixed(1)}px)`);
+                    }
+                    if (nameBox.top < cardBox.top - 1 || nameBox.bottom > cardBox.bottom + 1) {
+                        bad.push(`card[${cardIdx}] .projector-racer-name clipped vertically (${nameBox.top.toFixed(1)}..${nameBox.bottom.toFixed(1)} vs card ${cardBox.top.toFixed(1)}..${cardBox.bottom.toFixed(1)})`);
+                    }
+                }
+            });
+            document.querySelectorAll<HTMLElement>('.projector-standing-row').forEach((row, rowIdx) => {
+                const rowBox = row.getBoundingClientRect();
+                row.querySelectorAll<HTMLElement>(
+                    '.projector-photo-pair img, .projector-racer-photo, .projector-vehicle-photo, .projector-initials-avatar',
+                ).forEach((el) => {
+                    const box = el.getBoundingClientRect();
+                    if (box.width < 16 || box.height < 16) {
+                        bad.push(`standing[${rowIdx}] ${el.className} collapsed to ${box.width.toFixed(1)}×${box.height.toFixed(1)}px`);
+                    }
+                    if (Math.abs(box.width - box.height) > 1.5) {
+                        bad.push(`standing[${rowIdx}] ${el.className} not 1:1 (${box.width.toFixed(1)}×${box.height.toFixed(1)}px)`);
+                    }
+                    if (box.left < rowBox.left - 1 || box.right > rowBox.right + 1) {
+                        bad.push(`standing[${rowIdx}] ${el.className} clipped horizontally (${box.left.toFixed(1)}..${box.right.toFixed(1)} vs row ${rowBox.left.toFixed(1)}..${rowBox.right.toFixed(1)})`);
+                    }
+                });
+            });
+            return bad;
+        });
+    }
+
     test('Projector', async ({ page }) => {
         await forEachViewport(page, async (vp) => {
             await page.goto(`/race/${raceId}/observation?projector=true`);
@@ -959,7 +1031,33 @@ test.describe('audience displays render cleanly at low resolutions (#1073, part 
                 viewport: vp.name,
                 overlapSelectors: ['.projector-racer-card'],
             });
+            const photoIssues = await projectorPhotoFailures(page);
+            expect(photoIssues, `at ${vp.name}:\n${photoIssues.join('\n')}`).toEqual([]);
         });
+    });
+
+    test('Projector (8-lane track — #1457)', async ({ page }) => {
+        const racerNames8 = racers8.map((r) => `${r.firstName} ${r.lastName}`);
+        const viewports = [
+            ...VIEWPORTS,
+            { name: '820x1180 (portrait tablet)', width: 820, height: 1180 },
+            { name: '768x1024 (portrait tablet)', width: 768, height: 1024 },
+            { name: '1180x820 (landscape tablet)', width: 1180, height: 820 },
+        ];
+        for (const vp of viewports) {
+            await page.setViewportSize({ width: vp.width, height: vp.height });
+            await page.goto(`/race/${raceId8}/observation?projector=true`);
+            await page.waitForLoadState('networkidle');
+            await expect(page.locator('.projector-mode')).toBeVisible();
+            await assertCleanRender(page, {
+                fullScreen: true,
+                viewport: vp.name,
+                overlapSelectors: ['.projector-racer-card'],
+                racerNames: racerNames8,
+            });
+            const photoIssues = await projectorPhotoFailures(page);
+            expect(photoIssues, `8-lane at ${vp.name}:\n${photoIssues.join('\n')}`).toEqual([]);
+        }
     });
 
     /**
@@ -996,6 +1094,8 @@ test.describe('audience displays render cleanly at low resolutions (#1073, part 
                 viewport: c.name,
                 overlapSelectors: ['.projector-racer-card', '.projector-standing-row'],
             });
+            const photoIssues = await projectorPhotoFailures(page);
+            expect(photoIssues, `at ${c.name}:\n${photoIssues.join('\n')}`).toEqual([]);
 
             const rightCol = page.locator('.projector-right-col');
             await expect(rightCol).toBeVisible();
@@ -1135,11 +1235,59 @@ test.describe('audience displays render cleanly at low resolutions (#1073, part 
         await recordHeat(request, unrecorded[0], carNumberById);
 
         await expect(page.locator('.results-overlay')).toBeVisible({ timeout: 10000 });
+        // Let the slide-up entrance animation settle before measuring bounds.
+        await page.waitForTimeout(700);
         await assertCleanRender(page, {
             fullScreen: true,
             viewport: VIEWPORTS[0].name,
             overlapSelectors: ['.overlay-result-item'],
         });
+
+        // Verify the fixed results overlay keeps its title, every lane row,
+        // every time readout, and every dual-photo pair within the 800×600
+        // viewport without CSS margin collisions (#1457).
+        const overlayIssues = await page.evaluate(() => {
+            const bad: string[] = [];
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const title = document.querySelector<HTMLElement>('.overlay-title');
+            if (title) {
+                const tb = title.getBoundingClientRect();
+                if (tb.top < -1 || tb.bottom > vh + 1) {
+                    bad.push(`.overlay-title out of viewport vertically: ${tb.top.toFixed(1)}..${tb.bottom.toFixed(1)}`);
+                }
+            }
+            document.querySelectorAll<HTMLElement>('.overlay-result-item').forEach((item, i) => {
+                const ib = item.getBoundingClientRect();
+                if (ib.top < -1 || ib.bottom > vh + 1 || ib.left < -1 || ib.right > vw + 1) {
+                    bad.push(`row[${i}] out of viewport: [${ib.left.toFixed(1)}, ${ib.top.toFixed(1)}, ${ib.right.toFixed(1)}, ${ib.bottom.toFixed(1)}] vs ${vw}×${vh}`);
+                }
+                const time = item.querySelector<HTMLElement>('.overlay-time');
+                if (time) {
+                    const tmb = time.getBoundingClientRect();
+                    if (tmb.right > ib.right + 1) {
+                        bad.push(`row[${i}] .overlay-time overflows item right edge (${tmb.right.toFixed(1)} > ${ib.right.toFixed(1)})`);
+                    }
+                }
+                const pair = item.querySelector<HTMLElement>('.projector-photo-pair');
+                if (pair) {
+                    const imgs = pair.querySelectorAll<HTMLImageElement>('img');
+                    if (imgs.length === 2) {
+                        const a = imgs[0].getBoundingClientRect();
+                        const b = imgs[1].getBoundingClientRect();
+                        const gapPx = b.left - a.right;
+                        if (gapPx > 16) {
+                            bad.push(`row[${i}] photo pair gap too wide (${gapPx.toFixed(1)}px) — CSS collision?`);
+                        }
+                        if (Math.abs(a.width - a.height) > 1.5 || Math.abs(b.width - b.height) > 1.5) {
+                            bad.push(`row[${i}] photo pair not 1:1 (${a.width.toFixed(1)}×${a.height.toFixed(1)}, ${b.width.toFixed(1)}×${b.height.toFixed(1)})`);
+                        }
+                    }
+                }
+            });
+            return bad;
+        });
+        expect(overlayIssues, overlayIssues.join('\n')).toEqual([]);
     });
 
     test('Race complete!', async ({ page, request }) => {

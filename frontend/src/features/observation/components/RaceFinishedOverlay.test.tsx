@@ -87,4 +87,58 @@ describe('RaceFinishedOverlay', () => {
 
         expect(screen.getByText('Dot P.')).toBeInTheDocument();
     });
+
+    it('renders both portrait and vehicle photo when both exist and respects vehicleLabel (#1457)', () => {
+        render(
+            <RaceFinishedOverlay
+                roundLabel={null}
+                standings={[
+                    {
+                        ...standings[0],
+                        racerImageUrl: '/static/dot.jpg',
+                        carImageUrl: '/static/dot-rocket.jpg',
+                    },
+                ]}
+                formatScore={(s) => s.toFixed(3)}
+                scoreLabel="Average Time"
+                nameDisplay="FULL"
+                vehicle="Rocket"
+                vehicleLabel="rocket"
+            />,
+        );
+
+        expect((screen.getByAltText('Dot Power') as HTMLImageElement).getAttribute('src')).toBe('/static/dot.jpg');
+        expect((screen.getByAltText("Dot Power's rocket") as HTMLImageElement).getAttribute('src')).toBe('/static/dot-rocket.jpg');
+    });
+
+    it('hides the portrait under abbreviated nameDisplay while keeping the vehicle photo (#1457)', () => {
+        const { container } = render(
+            <RaceFinishedOverlay
+                roundLabel={null}
+                standings={[
+                    {
+                        ...standings[0],
+                        racerImageUrl: '/static/dot.jpg',
+                        carImageUrl: '/static/dot-car.jpg',
+                    },
+                    {
+                        ...standings[1],
+                        racerImageUrl: '/static/uma.jpg',
+                        carImageUrl: null,
+                    },
+                ]}
+                formatScore={(s) => s.toFixed(3)}
+                scoreLabel="Average Time"
+                nameDisplay="FIRST_ONLY"
+                vehicle="Car"
+                vehicleLabel="car"
+            />,
+        );
+
+        expect(screen.queryByAltText('Dot')).not.toBeInTheDocument();
+        expect((screen.getByAltText("Dot's car") as HTMLImageElement).getAttribute('src')).toBe('/static/dot-car.jpg');
+        expect(screen.queryByAltText('Uma')).not.toBeInTheDocument();
+        expect(container.innerHTML).not.toContain('Power');
+        expect(container.innerHTML).not.toContain('Spark');
+    });
 });

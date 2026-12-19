@@ -47,6 +47,7 @@ import {
   scoreLabel as scoreLabelFor,
 } from '../../stats/scoringStrategyText';
 import IdentifyPresence from '../IdentifyPresence';
+import ProjectorPhotoPair from '../components/ProjectorPhotoPair';
 import { useIdentifyOverlay } from '../useIdentifyOverlay';
 import IntermissionOverlay from '../components/IntermissionOverlay';
 import RaceFinishedOverlay from '../components/RaceFinishedOverlay';
@@ -250,7 +251,7 @@ export default function Observation() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const id = parseInt(raceId || '0');
-  const { vehicle, group } = useTerminology();
+  const { vehicle, vehicleLower, group } = useTerminology();
 
   // This screen's identity, and what it has been told to show (#174). The
   // subscription is also how the display registers itself: it holds no PIN and
@@ -827,6 +828,7 @@ export default function Observation() {
       lastName: racer?.lastName ?? '',
       carNumber: racer?.carNumber,
       racerImageUrl: racer?.racerImageUrl,
+      carImageUrl: racer?.carImageUrl,
       score: s.score,
     };
   });
@@ -1360,12 +1362,21 @@ export default function Observation() {
 
     const sortedLanes = [...overlayData.lanes].sort((a, b) => (a.place || 99) - (b.place || 99));
 
+    const denseOverlay = sortedLanes.length > 6;
+    const compactOverlay =
+      !denseOverlay && (sortedLanes.length > 4 || Boolean(overlayData.recordBreak) || density.projectorStacked);
+    const overlayModifier = denseOverlay
+      ? ' results-overlay-dense'
+      : compactOverlay
+        ? ' results-overlay-compact'
+        : '';
+
     return (
-      <div className="results-overlay">
+      <div className={`results-overlay${overlayModifier}`}>
         {overlayData.recordBreak && (
           <div className="overlay-record-banner" data-testid="record-banner">
             <div className="overlay-record-headline">
-              <Icon path={mdiTrophy} size="4vmin" color="var(--display-bg-color, #0A0A0A)" /> New track record!
+              <Icon path={mdiTrophy} size={denseOverlay ? '2.8vmin' : compactOverlay ? '3.2vmin' : '4vmin'} color="var(--display-bg-color, #0A0A0A)" /> New track record!
             </div>
             <div className="overlay-record-detail">
               {recordBreakDetail(overlayData.recordBreak)}
@@ -1386,27 +1397,32 @@ export default function Observation() {
                   than merely look small; the numeral now inherits
                   `.overlay-rank`'s own `5.5vmin` (index.css) instead of
                   overriding it. */}
-              <div className="overlay-rank" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '2vmin', minWidth: '18vmin', width: 'auto' }}>
-                {lane.place === 1 && <Icon path={mdiTrophy} size="7vmin" color="#FFD700" />}
-                {lane.place === 2 && <Icon path={mdiTrophy} size="6vmin" color="#C0C0C0" />}
-                {lane.place === 3 && <Icon path={mdiTrophy} size="5vmin" color="#CD7F32" />}
+              <div className="overlay-rank" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: denseOverlay ? '0.9vmin' : compactOverlay ? '1.2vmin' : '2vmin', minWidth: denseOverlay ? '11.5vmin' : compactOverlay ? '14vmin' : '16vmin', width: 'auto', flexShrink: 0 }}>
+                {lane.place === 1 && <Icon path={mdiTrophy} size={denseOverlay ? '3.8vmin' : compactOverlay ? '4.8vmin' : '6.5vmin'} color="#FFD700" />}
+                {lane.place === 2 && <Icon path={mdiTrophy} size={denseOverlay ? '3.5vmin' : compactOverlay ? '4.4vmin' : '5.8vmin'} color="#C0C0C0" />}
+                {lane.place === 3 && <Icon path={mdiTrophy} size={denseOverlay ? '3.2vmin' : compactOverlay ? '4vmin' : '5vmin'} color="#CD7F32" />}
                 <span style={{ lineHeight: 1 }}>
                   {lane.place === 1 ? '1st' : lane.place === 2 ? '2nd' : lane.place === 3 ? '3rd' : (lane.place || '-')}
                 </span>
               </div>
-              <RacerAvatar
-                racer={{
-                  id: 0,
-                  first_name: lane.racerName,
-                  last_name: '',
-                  // `lane.racerName` is already resolved server-side
-                  // (#552's `Subscription.timing_stats` — there is no raw
-                  // first/last pair here for the frontend to reformat), so
-                  // only the photo needs gating here.
-                  racer_image_url: shouldShowRacerPhoto(nameDisplay) ? lane.racerImageUrl : undefined
-                }}
-                size="14vmin"
-                style={{ margin: '0 3vmin', border: '0.4vmin solid var(--display-text-color)', boxShadow: '0 4px 10px rgba(0,0,0,0.3)' }}
+              {/* `lane.racerName` is already resolved server-side (#552's
+                  `Subscription.timing_stats` — there is no raw first/last
+                  pair here for the frontend to reformat), so only the
+                  portrait needs gating here; the vehicle photo is untouched
+                  by `nameDisplay` (#1457). */}
+              <ProjectorPhotoPair
+                racerImageUrl={lane.racerImageUrl}
+                carImageUrl={lane.carImageUrl}
+                displayName={lane.racerName}
+                showRacerPhoto={shouldShowRacerPhoto(nameDisplay)}
+                vehicleLabel={vehicleLower}
+                singleSize={denseOverlay ? '5.6vmin' : compactOverlay ? '7.2vmin' : '10vmin'}
+                pairSize={denseOverlay ? '5.2vmin' : compactOverlay ? '6.6vmin' : '9vmin'}
+                vehicleRadius={denseOverlay ? '0.9vmin' : compactOverlay ? '1.1vmin' : '1.5vmin'}
+                gap={denseOverlay ? '0.6vmin' : compactOverlay ? '0.8vmin' : '1vmin'}
+                border={denseOverlay ? '0.25vmin solid var(--display-text-color)' : '0.35vmin solid var(--display-text-color)'}
+                boxShadow="0 4px 10px rgba(0,0,0,0.3)"
+                style={{ margin: denseOverlay ? '0 1vmin' : compactOverlay ? '0 1.5vmin' : '0 2vmin' }}
               />
               <div className="overlay-racer-info">
                 <div className="overlay-racer-name">{lane.racerName}</div>
@@ -1694,6 +1710,7 @@ export default function Observation() {
           scoreLabel={finishedScoreLabel}
           nameDisplay={nameDisplay}
           vehicle={vehicle}
+          vehicleLabel={vehicleLower}
         />
       </div>
     );
@@ -2339,34 +2356,71 @@ export default function Observation() {
       );
     }
 
+    const sideBySideStacked = density.projectorStacked && density.projectorHeatCardsSideBySide;
+    const verticalStackedPortrait = density.projectorStacked && !density.projectorHeatCardsSideBySide;
+    // Portrait side-by-side splits tablet width 50/50 between Now Racing and On
+    // Deck, so 3+ lanes are already narrow columns; portrait vertical-stacked
+    // layouts (6+ lanes on tablets or <700px narrow previews) halve vertical
+    // card height even for partial/bye heats (<4 entries), so always use
+    // compact sizing there (#1457).
+    const tightLanes =
+      entries.length >= 5 ||
+      (sideBySideStacked && entries.length >= 3) ||
+      verticalStackedPortrait;
+    const veryNarrowCard =
+      entries.length >= 7 ||
+      (sideBySideStacked && entries.length >= 3) ||
+      verticalStackedPortrait;
+    // Stack the LaneBadge color dot above the lane label on narrow columns so
+    // colored dots and lane digits never clip horizontally inside
+    // `.projector-racer-card`. Skip vertical stacking in `verticalStackedPortrait`,
+    // where cards have generous width (84–114px) and need vertical headroom (#1457).
+    const stackLaneBadge = !verticalStackedPortrait && (entries.length >= 5 || veryNarrowCard);
+    // Stack the portrait and vehicle photos vertically inside tall, narrow
+    // columns (5–8 lanes in landscape Now Racing, or portrait tablet side-by-side
+    // mode) so dual photos keep a generous visible size instead of shrinking to
+    // tiny horizontal slivers (#1457). When portrait stacks Now Racing above On
+    // Deck, cards are wide and shorter, so side-by-side fits better vertically.
+    const stackPhotos = isNowRacing
+      ? (density.projectorStacked ? sideBySideStacked : entries.length >= 5)
+      : sideBySideStacked;
+
     return (
-      <div style={{ display: 'flex', height: '100%', minHeight: 0, gap: '2vmin' }}>
+      <div style={{ display: 'flex', height: '100%', minHeight: 0, gap: veryNarrowCard ? '0.6vmin' : tightLanes ? '1vmin' : '2vmin' }}>
         {entries.map(({ lane, racer }: LaneEntry) => (
-          <div key={lane} className="projector-racer-card" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'var(--display-card-bg-color)', borderRadius: '1.5vmin', padding: isNowRacing ? '1.6vmin' : '0.8vmin', textAlign: 'center', overflow: 'hidden' }}>
+          <div key={lane} className="projector-racer-card" style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'var(--display-card-bg-color)', borderRadius: '1.5vmin', padding: verticalStackedPortrait ? '0.45vmin 0.35vmin' : veryNarrowCard ? (isNowRacing ? '0.7vmin 0.35vmin' : '0.45vmin 0.3vmin') : tightLanes ? (isNowRacing ? '1vmin' : '0.6vmin') : (isNowRacing ? '1.6vmin' : '0.8vmin'), textAlign: 'center', overflow: 'hidden' }}>
             {/* Priority 1: Racer Name.
                 On Deck's own coefficients are deliberately smaller than Now
                 Racing's, not just for visual hierarchy — six lanes'
                 worth of these cards, side by side, is the busiest case
                 `.projector-heat-panel`'s own `flex: 2` share of an 800×600
-                screen has to hold without growing past it (#1073). */}
-            <div className="projector-racer-name" style={{ fontWeight: 'bold', fontSize: isNowRacing ? '4.5vh' : '2.8vh', color: 'var(--display-text-color)', marginBottom: isNowRacing ? (density.projectorStacked ? '1vmin' : '1.5vmin') : '0.5vmin', lineHeight: 1.1 }}>
+                screen has to hold without growing past it (#1073).
+                `flexShrink: 0` ensures Flexbox can never collapse a racer's
+                name to 0px inside a tight vertical card (#1457). */}
+            <div className="projector-racer-name" style={{ width: '100%', flexShrink: 0, fontWeight: 'bold', fontSize: isNowRacing ? (veryNarrowCard ? '2.1vh' : entries.length >= 5 ? '3.5vh' : '4.5vh') : (veryNarrowCard ? '2vh' : '2.8vh'), color: 'var(--display-text-color)', marginBottom: verticalStackedPortrait ? '0.35vmin' : isNowRacing ? (tightLanes ? '0.6vmin' : '1.5vmin') : '0.4vmin', lineHeight: 1.1, overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
               {formatDisplayName(nameDisplay, racer.firstName, racer.lastName)}
             </div>
 
-            {/* Priority 2: Picture */}
-            <RacerAvatar
-              racer={{
-                id: racer.id,
-                first_name: racer.firstName,
-                last_name: racer.lastName,
-                racer_image_url: shouldShowRacerPhoto(nameDisplay) ? racer.racerImageUrl : null
-              }}
-              size={isNowRacing ? "14.5vmin" : "8vmin"}
-              style={{ margin: '0 auto', border: '0.4vmin solid var(--display-text-color)', boxShadow: '0 0.5vmin 1vmin rgba(0,0,0,0.3)', flexShrink: 0 }}
+            {/* Priority 2: Pictures — both scout portrait and vehicle photo when available (#1457) */}
+            <ProjectorPhotoPair
+              racerImageUrl={racer.racerImageUrl}
+              carImageUrl={racer.carImageUrl}
+              displayName={formatDisplayName(nameDisplay, racer.firstName, racer.lastName)}
+              showRacerPhoto={shouldShowRacerPhoto(nameDisplay)}
+              vehicleLabel={vehicleLower}
+              singleSize={isNowRacing ? (verticalStackedPortrait ? '4.8vmin' : '13.5vmin') : (verticalStackedPortrait ? '3.8vmin' : tightLanes ? '7vmin' : '8vmin')}
+              pairSize={isNowRacing ? (verticalStackedPortrait ? '4.4vmin' : stackPhotos ? '6.5vmin' : '12vmin') : (verticalStackedPortrait ? '3.5vmin' : stackPhotos ? '5.5vmin' : '7.5vmin')}
+              vehicleRadius={isNowRacing ? '1.2vmin' : '0.8vmin'}
+              gap={tightLanes ? '0.5vmin' : (isNowRacing ? '1vmin' : '0.6vmin')}
+              border={tightLanes ? '0.25vmin solid var(--display-text-color)' : '0.4vmin solid var(--display-text-color)'}
+              boxShadow="0 0.5vmin 1vmin rgba(0,0,0,0.3)"
+              fluid
+              stack={stackPhotos}
+              style={{ margin: '0 auto' }}
             />
 
             {/* Priority 3: Lane Number (Only prominent for Now Racing, very small or omitted for On Deck) */}
-            <div className="projector-racer-lane-car" style={{ marginTop: isNowRacing ? '1.5vmin' : '0.8vmin', display: 'flex', flexDirection: 'column', gap: '0.5vmin' }}>
+            <div className="projector-racer-lane-car" style={{ width: '100%', marginTop: verticalStackedPortrait ? '0.35vmin' : tightLanes ? (isNowRacing ? '0.8vmin' : '0.5vmin') : (isNowRacing ? '1.5vmin' : '0.8vmin'), display: 'flex', flexDirection: 'column', alignItems: 'center', gap: verticalStackedPortrait ? '0.15vmin' : tightLanes ? '0.3vmin' : '0.5vmin' }}>
               <LaneBadge
                 color={colorForLane(laneColors, lane)}
                 // `lineHeight` pinned rather than left to the browser
@@ -2375,9 +2429,9 @@ export default function Observation() {
                 // reserves for it, which read as this badge silently
                 // clipping its own text at 800×600 with a busy (six-lane)
                 // heat, even though nothing was visibly cut off.
-                style={{ justifyContent: 'center', lineHeight: 1.3, color: isNowRacing ? 'var(--display-text-dim-color)' : 'var(--display-placeholder-color)', fontSize: isNowRacing ? '2.5vh' : '1.6vh', fontWeight: isNowRacing ? 'bold' : 'normal' }}
+                style={{ justifyContent: 'center', lineHeight: 1.3, color: isNowRacing ? 'var(--display-text-dim-color)' : 'var(--display-placeholder-color)', fontSize: isNowRacing ? (veryNarrowCard ? '2vh' : '2.5vh') : '1.6vh', fontWeight: isNowRacing ? 'bold' : 'normal', whiteSpace: 'nowrap', ...(stackLaneBadge ? { flexDirection: 'column', gap: '0.15em' } : {}) }}
               >
-                Lane {lane}
+                {veryNarrowCard ? `L${lane}` : `Lane ${lane}`}
               </LaneBadge>
               {racer.carNumber && (
                 // Never below 2% of viewport height (#1073's own legibility
@@ -2393,12 +2447,12 @@ export default function Observation() {
                 // them) — a car number is one of the things this floor
                 // exists to protect, even in On Deck's smaller secondary
                 // card.
-                <div style={{ color: 'var(--display-text-quiet-color)', fontSize: isNowRacing ? '2.2vh' : '2vh' }}>
-                  {vehicle} #{racer.carNumber}
+                <div style={{ maxWidth: '100%', lineHeight: verticalStackedPortrait ? 1.15 : undefined, color: 'var(--display-text-quiet-color)', fontSize: isNowRacing ? (veryNarrowCard ? '2vh' : '2.2vh') : '2vh' }}>
+                  {veryNarrowCard || entries.length >= 5 || density.projectorStacked ? `#${racer.carNumber}` : `${vehicle} #${racer.carNumber}`}
                 </div>
               )}
               {racingGroupDivisionFor(racer) && (
-                <div style={{ color: 'var(--display-text-quiet-color)', fontSize: isNowRacing ? '2vh' : '1.4vh' }}>
+                <div style={{ maxWidth: '100%', lineHeight: verticalStackedPortrait ? 1.15 : undefined, color: 'var(--display-text-quiet-color)', fontSize: isNowRacing ? '2vh' : '1.4vh', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {racingGroupDivisionFor(racer)}
                 </div>
               )}
@@ -2431,15 +2485,17 @@ export default function Observation() {
         </td>
         <td className="projector-standings-racer-col" style={{ padding: '1.5vmin', width: '55%' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.5vmin', minWidth: 0 }}>
-            <RacerAvatar
-              racer={{
-                id: s.racerId,
-                first_name: racer?.firstName || '',
-                last_name: racer?.lastName || '',
-                racer_image_url: shouldShowRacerPhoto(nameDisplay) ? racer?.racerImageUrl : null
-              }}
-              size="6vmin"
-              style={{ border: '0.2vmin solid var(--display-border-subtle-color)', flexShrink: 0 }}
+            <ProjectorPhotoPair
+              racerImageUrl={racer?.racerImageUrl}
+              carImageUrl={racer?.carImageUrl}
+              displayName={racer ? formatDisplayName(nameDisplay, racer.firstName, racer.lastName) : `Racer #${s.racerId}`}
+              showRacerPhoto={shouldShowRacerPhoto(nameDisplay)}
+              vehicleLabel={vehicleLower}
+              singleSize="5.5vmin"
+              pairSize="4.2vmin"
+              vehicleRadius="0.8vmin"
+              gap="0.5vmin"
+              border="0.2vmin solid var(--display-border-subtle-color)"
             />
             <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
               {nameDisplay === 'FULL' ? (
@@ -2523,15 +2579,15 @@ export default function Observation() {
             style={{
               display: 'flex',
               flexDirection: density.projectorHeatCardsSideBySide ? 'row' : 'column',
-              gap: '2vmin',
+              gap: density.projectorHeatCardsSideBySide ? '2vmin' : '1.2vmin',
               maxHeight: `${density.projectorHeatCardsMaxHeightVh}vh`,
               flexShrink: 0,
               minHeight: 0,
             }}
           >
-            <div className="projector-heat-panel" style={{ flex: '1', display: 'flex', flexDirection: 'column', background: 'var(--display-surface-alt-color)', borderRadius: '1.5vmin', padding: '2vmin', borderTop: '1vmin solid var(--error)', boxSizing: 'border-box', minHeight: 0, minWidth: 0 }}>
-              <h2 style={{ fontSize: '3vmin', margin: 0, paddingBottom: '1.2vmin', display: 'flex', alignItems: 'center', gap: '1.2vmin', borderBottom: '2px solid var(--display-border-color)', marginBottom: '1.5vmin', flexWrap: 'wrap' }}>
-                <Icon path={mdiFire} size="3vmin" color="var(--error)" />
+            <div className="projector-heat-panel" style={{ flex: density.projectorHeatCardsSideBySide ? '1' : '1.07', display: 'flex', flexDirection: 'column', background: 'var(--display-surface-alt-color)', borderRadius: '1.5vmin', padding: density.projectorHeatCardsSideBySide ? '2vmin' : '1.1vmin 1.5vmin', borderTop: `${density.projectorHeatCardsSideBySide ? '1vmin' : '0.6vmin'} solid var(--error)`, boxSizing: 'border-box', minHeight: 0, minWidth: 0 }}>
+              <h2 style={{ fontSize: density.projectorHeatCardsSideBySide ? '3vmin' : '2.3vmin', margin: 0, paddingBottom: density.projectorHeatCardsSideBySide ? '1.2vmin' : '0.5vmin', display: 'flex', alignItems: 'center', gap: '1.2vmin', borderBottom: '2px solid var(--display-border-color)', marginBottom: density.projectorHeatCardsSideBySide ? '1.5vmin' : '0.7vmin', flexWrap: 'wrap' }}>
+                <Icon path={mdiFire} size={density.projectorHeatCardsSideBySide ? '3vmin' : '2.3vmin'} color="var(--error)" />
                 Now Racing
                 {nowRacingHeatInfo && <span style={{ color: 'var(--display-text-faintest-color)', fontSize: '2vmin', marginLeft: 'auto', fontWeight: 'normal' }}>({nowRacingHeatInfo})</span>}
                 {isExhibition && <span style={{ background: 'var(--display-accent-color)', color: 'var(--display-on-accent-color)', fontSize: '1.6vmin', padding: '0.4vmin 1.2vmin', borderRadius: '2vmin', marginLeft: 'auto' }}>EXHIBITION</span>}
@@ -2544,9 +2600,9 @@ export default function Observation() {
               </div>
             </div>
 
-            <div className="projector-heat-panel" style={{ flex: '1', display: 'flex', flexDirection: 'column', background: 'var(--display-surface-alt-color)', borderRadius: '1.5vmin', padding: '2vmin', borderTop: '1vmin solid var(--display-accent-muted-color)', opacity: nextHeatRacers.length === 0 ? 0.7 : 1, boxSizing: 'border-box', minHeight: 0, minWidth: 0 }}>
-              <h2 style={{ fontSize: '2.6vmin', margin: 0, paddingBottom: '1.2vmin', display: 'flex', alignItems: 'center', gap: '1.2vmin', borderBottom: '2px solid var(--display-border-color)', marginBottom: '1.5vmin', color: 'var(--display-text-muted-color)' }}>
-                <Icon path={mdiChevronDoubleRight} size="2.6vmin" color="var(--display-text-muted-color)" />
+            <div className="projector-heat-panel" style={{ flex: density.projectorHeatCardsSideBySide ? '1' : '0.93', display: 'flex', flexDirection: 'column', background: 'var(--display-surface-alt-color)', borderRadius: '1.5vmin', padding: density.projectorHeatCardsSideBySide ? '2vmin' : '1.1vmin 1.5vmin', borderTop: `${density.projectorHeatCardsSideBySide ? '1vmin' : '0.6vmin'} solid var(--display-accent-muted-color)`, opacity: nextHeatRacers.length === 0 ? 0.7 : 1, boxSizing: 'border-box', minHeight: 0, minWidth: 0 }}>
+              <h2 style={{ fontSize: density.projectorHeatCardsSideBySide ? '2.6vmin' : '2.1vmin', margin: 0, paddingBottom: density.projectorHeatCardsSideBySide ? '1.2vmin' : '0.5vmin', display: 'flex', alignItems: 'center', gap: '1.2vmin', borderBottom: '2px solid var(--display-border-color)', marginBottom: density.projectorHeatCardsSideBySide ? '1.5vmin' : '0.7vmin', color: 'var(--display-text-muted-color)' }}>
+                <Icon path={mdiChevronDoubleRight} size={density.projectorHeatCardsSideBySide ? '2.6vmin' : '2.1vmin'} color="var(--display-text-muted-color)" />
                 On Deck
               </h2>
               <div style={{ flex: 1, minHeight: 0 }}>
