@@ -3255,9 +3255,7 @@ class TimerManager:
             if callable(cancel_read):
                 with contextlib.suppress(Exception):
                     cancel_read()
-            try:
-                await self._cancel_and_await(read_task)
-            except asyncio.CancelledError:
+            if await self._shield_cancel_and_await(read_task):
                 cancelled_during_teardown = True
         try:
             await self._close_serial(ser)
@@ -3324,6 +3322,37 @@ class TimerManager:
                 raise
         except Exception:
             pass
+
+    async def _shield_cancel_and_await(
+        self, task: asyncio.Task[Any] | None, *, cancel: bool = True
+    ) -> bool:
+        """Cancel (optional) and shield-await *task* to completion.
+
+        Returns True if the caller itself was cancelled while waiting; never
+        abandons a still-running child task on caller cancellation.
+        """
+        if task is None or task is asyncio.current_task():
+            return False
+        if cancel:
+            task.cancel()
+        current = asyncio.current_task()
+        cancelling_fn = getattr(current, "cancelling", None)
+        cancelling_before = cancelling_fn() if callable(cancelling_fn) else 0
+        caller_cancelled = False
+        while not task.done():
+            try:
+                await asyncio.shield(task)
+            except asyncio.CancelledError:
+                if not task.done() or (
+                    callable(cancelling_fn) and cancelling_fn() > cancelling_before
+                ):
+                    caller_cancelled = True
+            except Exception:
+                break
+        if task.done() and not task.cancelled():
+            with contextlib.suppress(Exception):
+                task.exception()
+        return caller_cancelled
 
     async def _close_serial(self, ser: Any) -> None:
         if ser is None:
@@ -3494,10 +3523,10 @@ class TimerManager:
         finally:
             self._direct_opening = False
 
-        installed = False
-        owns_claim = False
+        entered_lock = False
         try:
             async with self._event_lock:
+                entered_lock = True
                 # If stop()/set_device()/another connect_direct superseded us
                 # while opening, close this handle immediately.
                 if (
@@ -3506,40 +3535,47 @@ class TimerManager:
                     or not self._device.requires_serial
                 ):
                     await self._close_serial(ser)
-                    installed = True
                     return
 
-                self._serial = ser
-                self._claimed_port = port
-                _CLAIMED_PORTS[self] = port
-                owns_claim = True
-                self.set_write_fn(self._make_serial_writer())
-                gen, is_reboot = await self._begin_connect_locked()
-
-                # Start background read task bound to this specific Serial handle
-                self._read_task = asyncio.create_task(self._read_loop(ser))
-
-                # Start watchdog if not already running
-                if not self._watchdog_task:
-                    self._watchdog_task = asyncio.create_task(self._watchdog_loop())
-
-                installed = True
-                logger.info(
-                    "Timer %d: Started direct serial mode on %s", self._track_id, port
-                )
-        except BaseException:
-            if not installed:
-                was_active = self._serial is ser
-                if was_active:
-                    self._serial = None
-                    self._write_fn = self._noop_write
-                    if self._state is TimerState.CONNECTED:
-                        self._state = TimerState.DISCONNECTED
+                owns_claim = False
                 try:
-                    await self._close_serial(ser)
-                finally:
-                    if owns_claim and self._claimed_port == port:
-                        self._release_claimed_port()
+                    self._serial = ser
+                    self._claimed_port = port
+                    _CLAIMED_PORTS[self] = port
+                    owns_claim = True
+                    self.set_write_fn(self._make_serial_writer())
+                    gen, is_reboot = await self._begin_connect_locked()
+
+                    # Start background read task bound to this specific Serial handle
+                    self._read_task = asyncio.create_task(self._read_loop(ser))
+
+                    # Start watchdog if not already running
+                    if not self._watchdog_task:
+                        self._watchdog_task = asyncio.create_task(self._watchdog_loop())
+
+                    logger.info(
+                        "Timer %d: Started direct serial mode on %s",
+                        self._track_id,
+                        port,
+                    )
+                except BaseException:
+                    if self._serial is ser:
+                        self._serial = None
+                        self._write_fn = self._noop_write
+                    try:
+                        await self._close_serial(ser)
+                    finally:
+                        if owns_claim and self._claimed_port == port:
+                            self._release_claimed_port()
+                    if self._state is TimerState.CONNECTED:
+                        with contextlib.suppress(asyncio.CancelledError):
+                            await self._transition(
+                                TimerState.DISCONNECTED, force_publish=True
+                            )
+                    raise
+        except BaseException:
+            if not entered_lock:
+                await self._close_serial(ser)
             raise
 
         if is_reboot:
@@ -3960,11 +3996,7 @@ class TimerManager:
             task: asyncio.Task[Any] | None, *, cancel: bool = True
         ) -> None:
             nonlocal cancelled_during_stop
-            if task is None or task is asyncio.current_task():
-                return
-            try:
-                await self._cancel_and_await(task, cancel=cancel)
-            except asyncio.CancelledError:
+            if await self._shield_cancel_and_await(task, cancel=cancel):
                 cancelled_during_stop = True
 
         # Signal all child tasks and any blocked serial I/O to stop up front

@@ -3828,3 +3828,40 @@ async def test_cancelled_connect_direct_does_not_wipe_another_ports_claim():
     assert mgr._claimed_port == "/dev/ttyUSB_LIVE"
     assert manager_module._CLAIMED_PORTS.get(mgr) == "/dev/ttyUSB_LIVE"
     await mgr.stop()
+
+
+# ===========================================================================
+# Round 20 regression test (#171)
+# ===========================================================================
+
+
+@pytest.mark.anyio
+async def test_stop_cancelled_waits_for_child_task_completion_before_returning():
+    """#171 #1: Cancelling stop() while a child task is still unwinding must
+    shield-await the child task to completion before returning CancelledError."""
+    child_started_cleanup = asyncio.Event()
+    child_finished_cleanup = False
+
+    async def slow_cleanup_child() -> None:
+        nonlocal child_finished_cleanup
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            child_started_cleanup.set()
+            await asyncio.sleep(0.05)
+            child_finished_cleanup = True
+            raise
+
+    mgr = TimerManager(track_id=993, device=MICROWIZARD)
+    child = asyncio.create_task(slow_cleanup_child())
+    mgr._watchdog_task = child
+    await asyncio.sleep(0)
+
+    stop_task = asyncio.create_task(mgr.stop())
+    await child_started_cleanup.wait()
+    stop_task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await stop_task
+
+    assert child_finished_cleanup is True
+    assert child.done() is True
