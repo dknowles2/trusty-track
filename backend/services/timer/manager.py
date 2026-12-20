@@ -311,7 +311,11 @@ class TimerManager:
         self._last_published_fault_error: str | None = None
         self._write_fn: Callable[[bytes], Awaitable[None]] = self._noop_write
         self._serial: serial.Serial | None = None
-        self._serial_io_lock = threading.Lock()
+        # Separate read/write locks allow full-duplex concurrent read() and
+        # write() (no 100ms read-timeout stalls on writes), while `_close_serial`
+        # acquires both after `cancel_read()`/`cancel_write()` before `close()`.
+        self._serial_read_lock = threading.Lock()
+        self._serial_write_lock = threading.Lock()
         self._claimed_port: str | None = None
         self._read_task: asyncio.Task[Any] | None = None
         self._connect_task: asyncio.Task[Any] | None = None
@@ -1748,8 +1752,9 @@ class TimerManager:
             return
 
         async with self._event_lock:
-            if self._idle_flush_task is asyncio.current_task():
-                self._idle_flush_task = None
+            if self._idle_flush_task is not asyncio.current_task():
+                return
+            self._idle_flush_task = None
             line, self._buf = self._buf, b""
             if not line.strip():
                 return
@@ -1781,15 +1786,24 @@ class TimerManager:
         # at all: they are short enough (`0`, `U`, `.`) to claim traffic that
         # has nothing to do with the gate.
         now = asyncio.get_running_loop().time()
+        watcher_cmd = (
+            self._device.gate_watcher.command.strip()
+            if self._device.gate_watcher is not None
+            else b""
+        )
         if now < self._gate_window_until:
+            if watcher_cmd and line == watcher_cmd:
+                return True
             reading = self._device.read_gate(line)
             if reading is not None:
                 self._gate_window_until = 0.0
                 if await self._handle_gate_reading(reading):
                     return True
         elif now < self._stale_gate_window_until:
-            # Silently drain an in-flight gate-poll reply after re-arming or
-            # switching heats so it never pops newly queued `_pending_acks`.
+            # Silently drain an in-flight gate-poll echo or reply after
+            # re-arming/switching heats so it never pops `_pending_acks`.
+            if watcher_cmd and line == watcher_cmd:
+                return True
             if self._device.read_gate(line) is not None:
                 self._stale_gate_window_until = 0.0
                 return True
@@ -1810,17 +1824,10 @@ class TimerManager:
                 await self._handle_event(lane_count_reading)
                 return False
 
-        # Check whether this line is a wire echo of a recently sent command
-        # (even when `_pending_acks` is empty, so echoes never mark
-        # `_saw_rx_for_gen` or cascade-pop `_pending_acks`).
+        # Expire stale pending acks and recent TX entries before matching.
         self._prune_expired_acks(now)
         while self._recent_tx_commands and self._recent_tx_commands[0][1] <= now:
             self._recent_tx_commands.popleft()
-        if any(
-            line == recent_cmd for recent_cmd, _ in self._recent_tx_commands
-        ) and not self._device.is_identified_by(line):
-            logger.debug("Timer %d: ignoring echo of %r", self._track_id, line)
-            return False
 
         parsed_cached = False
         cached_parse: TimerEvent | list[TimerEvent] | None = None
@@ -1837,11 +1844,19 @@ class TimerManager:
                     line,
                 )
                 return False
-            # Ignore serial echoes of *any* currently queued command.
-            if any(line == cmd.strip() for _, cmd, _, _ in self._pending_acks):
-                logger.debug("Timer %d: ignoring echo of %r", self._track_id, line)
-                return False
 
+        # Ignore wire echoes of recently sent commands (1-to-1 consumption,
+        # after checking head-of-queue expected ack pattern so an echo-ack
+        # device still matches its ack first).
+        if not self._device.is_identified_by(line):
+            for idx, (recent_cmd, _) in enumerate(self._recent_tx_commands):
+                if line == recent_cmd:
+                    del self._recent_tx_commands[idx]
+                    logger.debug("Timer %d: ignoring echo of %r", self._track_id, line)
+                    return False
+
+        if self._pending_acks:
+            pending_ack_id, pending_cmd, expected_pattern, _ = self._pending_acks[0]
             # Look ahead in `_pending_acks` in case an earlier command omitted
             # its ack (e.g. MicroWizard `MG` omitting `AC` before `LR`'s `*`).
             matched_idx: int | None = None
@@ -2832,12 +2847,16 @@ class TimerManager:
                 )
             except BaseException:
                 if not ownership_transferred[0]:
-                    _CLAIMED_PORTS.pop(self, None)
-                    await self._close_serial(detection.connection)
+                    try:
+                        await self._close_serial(detection.connection)
+                    finally:
+                        _CLAIMED_PORTS.pop(self, None)
                 raise
             if not ownership_transferred[0]:
-                _CLAIMED_PORTS.pop(self, None)
-                await self._close_serial(detection.connection)
+                try:
+                    await self._close_serial(detection.connection)
+                finally:
+                    _CLAIMED_PORTS.pop(self, None)
                 return None
             return detection.port
         except asyncio.CancelledError:
@@ -3048,10 +3067,10 @@ class TimerManager:
             return
         self._last_error = error_msg
         self._serial = None
-        self._release_claimed_port()
         self._connect_generation += 1
         self._cancel_reboot_task()
         self._cancel_arm_ack_watch()
+        self._cancel_lane_count_task()
         self._stop_gate_polling()
         self._stale_gate_window_until = 0.0
         self._lane_count_window_until = 0.0
@@ -3060,6 +3079,7 @@ class TimerManager:
         self._buf = b""
         self._schedule_idle_flush()
         self._pending_acks.clear()
+        self._recent_tx_commands.clear()
         self._running_since = None
         self._write_fn = self._noop_write
         # Cancel and await `_read_task` (when not called from `_read_loop`
@@ -3076,7 +3096,10 @@ class TimerManager:
                 with contextlib.suppress(Exception):
                     cancel_read()
             await self._cancel_and_await(read_task)
-        await self._close_serial(ser)
+        try:
+            await self._close_serial(ser)
+        finally:
+            self._release_claimed_port()
         await self._fault_locked()
 
     def _make_serial_writer(self) -> Callable[[bytes], Awaitable[None]]:
@@ -3090,7 +3113,7 @@ class TimerManager:
                 raise serial.SerialException("Serial port is not open")
 
             def _write_locked() -> None:
-                with self._serial_io_lock:
+                with self._serial_write_lock:
                     if not ser.is_open:
                         raise serial.SerialException("Serial port is not open")
                     ser.write(data)
@@ -3143,7 +3166,7 @@ class TimerManager:
                     cancel_fn()
 
         def _close_locked() -> None:
-            with self._serial_io_lock:
+            with self._serial_read_lock, self._serial_write_lock:
                 ser.close()
 
         # Shield `ser.close` from cancellation so the worker thread waits for
@@ -3216,8 +3239,10 @@ class TimerManager:
             old_serial = self._serial
             self._serial = None
             self._write_fn = self._noop_write
-            self._release_claimed_port()
-            await self._close_serial(old_serial)
+            try:
+                await self._close_serial(old_serial)
+            finally:
+                self._release_claimed_port()
 
             self._connect_generation += 1
             open_gen = self._connect_generation
@@ -3378,10 +3403,15 @@ class TimerManager:
                             self._last_error = f"Write failed: {e}"
                             await self._handle_transport_write_fault_locked()
                         return
-                    # Open window only after the write actually succeeded.
-                    self._gate_window_until = (
-                        asyncio.get_running_loop().time() + QUERY_WINDOW_SECONDS
-                    )
+                    # Open window only after the write actually succeeded, and
+                    # record the poll command for echo filtering.
+                    now_after = asyncio.get_running_loop().time()
+                    poll_cmd = watcher.command.strip()
+                    if poll_cmd:
+                        self._recent_tx_commands.append(
+                            (poll_cmd, now_after + QUERY_WINDOW_SECONDS)
+                        )
+                    self._gate_window_until = now_after + QUERY_WINDOW_SECONDS
         except asyncio.CancelledError:
             pass
         finally:
@@ -3581,7 +3611,12 @@ class TimerManager:
                                 sorted(await asyncio.to_thread(probe.usb_ports))
                             )
                             now = asyncio.get_running_loop().time()
-                            if current_ports and (
+                            if not current_ports:
+                                # Record empty set so replugging the same port
+                                # path triggers an immediate probe without
+                                # waiting out `AUTODETECT_RETRY_BACKOFF_SECONDS`.
+                                self._last_failed_usb_ports = ()
+                            elif (
                                 self._last_failed_usb_ports is None
                                 or current_ports != self._last_failed_usb_ports
                                 or now >= self._autodetect_retry_after
@@ -3663,7 +3698,7 @@ class TimerManager:
             while self._serial is ser and ser is not None and ser.is_open:
                 # Use to_thread for blocking read
                 data = await asyncio.to_thread(
-                    self._read_available, ser, self._serial_io_lock
+                    self._read_available, ser, self._serial_read_lock
                 )
                 if data:
                     await self.receive_bytes(data)
@@ -3773,8 +3808,10 @@ class TimerManager:
 
         ser = self._serial
         self._serial = None
-        self._release_claimed_port()
-        await self._close_serial(ser)
+        try:
+            await self._close_serial(ser)
+        finally:
+            self._release_claimed_port()
 
         await self._handle_disconnect_locked()
 

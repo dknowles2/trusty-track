@@ -278,71 +278,132 @@ async def detect(
     deadline_seconds = (
         response_seconds if response_seconds is not None else RESPONSE_SECONDS
     )
-    candidates = [p for p in profiles if p.probe and p.identification]
-    if not candidates:
+    raw_candidates = [p for p in profiles if p.probe and p.identification]
+    if not raw_candidates:
         logger.warning("No profile can be probed for; nothing to detect")
         return None
 
-    for port in ports:
-        for profile in candidates:
-            logger.info("Probing %s for %s", port, profile.name)
-            open_lock = threading.Lock()
-            opened: list[ProbePort] = []
-            cancelled_flag = [False]
+    # Group candidates by serial framing (preserving first-seen order) so we
+    # keep the OS port open across same-framing profiles instead of toggling
+    # DTR/bootloaders 10 times per USB port.
+    framing_buckets: dict[tuple[int, int, float, str], list[TimerProfile]] = {}
+    for p in raw_candidates:
+        key = (p.baud_rate, p.data_bits, p.stop_bits, p.parity)
+        framing_buckets.setdefault(key, []).append(p)
+    candidates = [p for group in framing_buckets.values() for p in group]
 
-            def _open_with_cancel(
-                p: str = port,
-                prof: TimerProfile = profile,
-                lock: threading.Lock = open_lock,
-                box: list[ProbePort] = opened,
-                flag: list[bool] = cancelled_flag,
-            ) -> ProbePort:
-                conn = opener(p, prof)
-                with lock:
-                    if flag[0]:
-                        should_close = True
-                    else:
-                        box.append(conn)
-                        should_close = False
-                if should_close:
-                    with contextlib.suppress(Exception):
-                        conn.close()
-                    raise RuntimeError("Port open cancelled")
-                return conn
+    async def _shielded_close(
+        conn: ProbePort, lock: threading.Lock, port_name: str
+    ) -> None:
+        for cancel_attr in ("cancel_read", "cancel_write"):
+            cancel_fn = getattr(conn, cancel_attr, None)
+            if callable(cancel_fn):
+                with contextlib.suppress(Exception):
+                    cancel_fn()
 
+        def _close_locked() -> None:
+            with lock:
+                conn.close()
+
+        close_task: asyncio.Task[Any] = asyncio.create_task(
+            asyncio.to_thread(_close_locked)
+        )
+        was_cancelled = False
+        while not close_task.done():
             try:
-                connection = await asyncio.to_thread(_open_with_cancel)
+                await asyncio.shield(close_task)
             except asyncio.CancelledError:
-                to_close: ProbePort | None = None
-                with open_lock:
-                    cancelled_flag[0] = True
-                    if opened:
-                        to_close = opened.pop()
-                if to_close is not None:
-                    cancel_close_task: asyncio.Task[Any] = asyncio.create_task(
-                        asyncio.to_thread(to_close.close)
-                    )
-                    while not cancel_close_task.done():
-                        try:
-                            await asyncio.shield(cancel_close_task)
-                        except asyncio.CancelledError:
-                            pass
-                        except Exception:
-                            break
-                    if cancel_close_task.done() and not cancel_close_task.cancelled():
-                        with contextlib.suppress(Exception):
-                            cancel_close_task.exception()
-                raise
-            except Exception as error:
-                # The port is unusable — busy, gone, or not ours to open. Every
-                # other profile would fail the same way, so move to the next
-                # port rather than trying them all against a door that is shut.
-                logger.info("Cannot open %s: %s", port, error)
+                was_cancelled = True
+            except Exception as close_err:
+                logger.debug("Error closing %s after probe: %s", port_name, close_err)
                 break
+        if close_task.done() and not close_task.cancelled():
+            with contextlib.suppress(Exception):
+                close_task.exception()
+        if was_cancelled:
+            raise asyncio.CancelledError
 
-            matched = False
-            io_lock = threading.Lock()
-            try:
+    for port in ports:
+        connection: ProbePort | None = None
+        current_framing: tuple[int, int, float, str] | None = None
+        io_lock = threading.Lock()
+        matched = False
+        try:
+            for profile in candidates:
+                framing = (
+                    profile.baud_rate,
+                    profile.data_bits,
+                    profile.stop_bits,
+                    profile.parity,
+                )
+                if connection is not None and framing != current_framing:
+                    await _shielded_close(connection, io_lock, port)
+                    connection = None
+                    current_framing = None
+                    io_lock = threading.Lock()
+
+                if connection is None:
+                    open_lock = threading.Lock()
+                    opened: list[ProbePort] = []
+                    cancelled_flag = [False]
+
+                    def _open_with_cancel(
+                        p: str = port,
+                        prof: TimerProfile = profile,
+                        lock: threading.Lock = open_lock,
+                        box: list[ProbePort] = opened,
+                        flag: list[bool] = cancelled_flag,
+                    ) -> ProbePort:
+                        conn = opener(p, prof)
+                        with lock:
+                            if flag[0]:
+                                should_close = True
+                            else:
+                                box.append(conn)
+                                should_close = False
+                        if should_close:
+                            with contextlib.suppress(Exception):
+                                conn.close()
+                            raise RuntimeError("Port open cancelled")
+                        return conn
+
+                    try:
+                        connection = await asyncio.to_thread(_open_with_cancel)
+                        current_framing = framing
+                    except asyncio.CancelledError:
+                        to_close: ProbePort | None = None
+                        with open_lock:
+                            cancelled_flag[0] = True
+                            if opened:
+                                to_close = opened.pop()
+                        if to_close is not None:
+                            await _shielded_close(to_close, threading.Lock(), port)
+                        raise
+                    except Exception as error:
+                        # The port is unusable — busy, gone, or not ours to open.
+                        logger.info("Cannot open %s: %s", port, error)
+                        break
+                else:
+                    # Drain any unread RX bytes left by the previous candidate
+                    # before transmitting the next probe on the reused handle.
+                    def _drain_rx(
+                        _conn: ProbePort = connection,
+                        _lock: threading.Lock = io_lock,
+                    ) -> None:
+                        with _lock:
+                            reset_in = getattr(_conn, "reset_input_buffer", None)
+                            if callable(reset_in):
+                                with contextlib.suppress(Exception):
+                                    reset_in()
+                            else:
+                                waiting = getattr(_conn, "in_waiting", 0)
+                                if isinstance(waiting, int) and waiting > 0:
+                                    with contextlib.suppress(Exception):
+                                        _conn.read(min(waiting, CHUNK))
+
+                    await asyncio.to_thread(_drain_rx)
+
+                logger.info("Probing %s for %s", port, profile.name)
                 try:
                     banner, lines = await _banner_from(
                         connection, profile, deadline_seconds, io_lock
@@ -364,42 +425,8 @@ async def detect(
                         connection=connection,
                         lines=lines,
                     )
-            finally:
-                if not matched:
-                    for cancel_attr in ("cancel_read", "cancel_write"):
-                        cancel_fn = getattr(connection, cancel_attr, None)
-                        if callable(cancel_fn):
-                            with contextlib.suppress(Exception):
-                                cancel_fn()
-
-                    def _close_locked(
-                        _conn: ProbePort = connection,
-                        _lock: threading.Lock = io_lock,
-                    ) -> None:
-                        with _lock:
-                            _conn.close()
-
-                    # Shield close against cancellation so the worker thread
-                    # waits for aborted read/write threads to exit and finishes
-                    # releasing the POSIX exclusive FD before detect() unwinds.
-                    close_task: asyncio.Task[Any] = asyncio.create_task(
-                        asyncio.to_thread(_close_locked)
-                    )
-                    was_cancelled = False
-                    while not close_task.done():
-                        try:
-                            await asyncio.shield(close_task)
-                        except asyncio.CancelledError:
-                            was_cancelled = True
-                        except Exception as close_err:
-                            logger.debug(
-                                "Error closing %s after probe: %s", port, close_err
-                            )
-                            break
-                    if close_task.done() and not close_task.cancelled():
-                        with contextlib.suppress(Exception):
-                            close_task.exception()
-                    if was_cancelled:
-                        raise asyncio.CancelledError
+        finally:
+            if not matched and connection is not None:
+                await _shielded_close(connection, io_lock, port)
 
     return None

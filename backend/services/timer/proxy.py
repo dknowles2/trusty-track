@@ -194,8 +194,10 @@ class ProxySession:
             await self._identify_then_hand_over()
         except asyncio.CancelledError:
             raise
-        except Exception:
+        except Exception as exc:
             logger.exception("Timer %d: proxy session failed", self._manager.track_id)
+            if not self._closed:
+                await self._fail_handover(f"Proxy session failed: {exc}")
 
     async def _fail_handover(self, reason: str) -> None:
         """Report a handover error and close the proxy transport so the browser
@@ -297,7 +299,14 @@ class ProxySession:
             )
 
     async def _identify(self) -> tuple[TimerProfile | None, tuple[bytes, ...]]:
-        for profile in self._candidates:
+        # Group candidates by framing (preserving first-seen order) so 9600
+        # 8-N-1 timers like BILL_V are probed without an extra 19200 -> 9600
+        # Web Serial close/reopen cycle.
+        buckets: dict[Framing, list[TimerProfile]] = {}
+        for p in self._candidates:
+            buckets.setdefault(framing_of(p), []).append(p)
+        ordered_candidates = [p for group in buckets.values() for p in group]
+        for profile in ordered_candidates:
             if not await self._reopen(profile):
                 # The browser never came back. Every remaining candidate would
                 # wait the same way, so stop rather than spend the operator's

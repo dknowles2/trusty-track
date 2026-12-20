@@ -2995,3 +2995,183 @@ def test_seconds_and_milliseconds_reject_negative_values():
         seconds(b"-1.234")
     with pytest.raises(ValueError):
         milliseconds(b"-500")
+
+
+# ===========================================================================
+# Round 11 regression tests (#96, #97, #98)
+# ===========================================================================
+
+
+@pytest.mark.anyio
+async def test_update_track_blank_serial_port_preserves_autodetected_device(
+    db, timer_session_factory
+):
+    """#96 #1 / #97 #1 / #98 #1: Saving unrelated track settings with
+    serial_port='' when DB has serial_port=None must not tear down an
+    autodetected non-default device (e.g. CHAMP) or wipe its active heat."""
+    from backend.api.schema import Mutation, TrackInput
+
+    track = crud.create_track(
+        db,
+        schemas.TrackCreate(
+            name="Main Track",
+            lane_count=4,
+            timer_type=models.TimerType.AUTO_DETECT_BACKEND,
+            serial_port=None,
+        ),
+    )
+    mgr = TimerManager(
+        track_id=track.id, device=CHAMP, session_factory=timer_session_factory
+    )
+    mgr._state = TimerState.ARMED
+    mgr._active_heat_id = 42
+    mgr._lane_mask = 0b1111
+
+    info = MagicMock()
+    info.context = {"db": db, "timer_managers": {track.id: mgr}}
+
+    with patch("backend.api.schema._start_backend_direct") as mock_start:
+        await Mutation().update_track(
+            info,
+            id=track.id,
+            track=TrackInput(
+                name="Renamed Track",
+                lane_count=4,
+                timer_type=models.TimerType.AUTO_DETECT_BACKEND,
+                serial_port="",
+                timer_profile="",
+            ),
+        )
+
+    assert not mock_start.called
+    assert mgr.device is CHAMP
+    assert mgr._state is TimerState.ARMED
+    assert mgr._active_heat_id == 42
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_serial_write_does_not_block_behind_blocked_read():
+    """#97 #2 / #98 #2: Splitting _serial_read_lock and _serial_write_lock
+    allows serial writes to proceed immediately while read(1) is blocked."""
+    import threading
+
+    read_entered = threading.Event()
+    release_read = threading.Event()
+    written: list[bytes] = []
+
+    mock_ser = MagicMock(spec=serial.Serial)
+    mock_ser.is_open = True
+
+    def blocking_read(_size: int) -> bytes:
+        read_entered.set()
+        release_read.wait(timeout=2.0)
+        return b""
+
+    mock_ser.read.side_effect = blocking_read
+    mock_ser.write.side_effect = lambda data: written.append(data)
+
+    mgr = TimerManager(track_id=951, device=MICROWIZARD)
+    mgr._serial = mock_ser
+    writer = mgr._make_serial_writer()
+
+    read_fut = asyncio.create_task(
+        asyncio.to_thread(mgr._read_available, mock_ser, mgr._serial_read_lock)
+    )
+    await asyncio.to_thread(read_entered.wait, 1.0)
+    assert read_entered.is_set()
+
+    # Write must complete immediately without waiting for blocking_read!
+    await asyncio.wait_for(writer(b"LR\r"), timeout=0.5)
+    assert written == [b"LR\r"]
+
+    release_read.set()
+    await read_fut
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_echoed_gate_poll_command_is_omitted_and_does_not_pop_pending_acks(
+    monkeypatch,
+):
+    """#98 #3: Echoed gate-poll commands (e.g. PDT 'G') inside gate/stale gate
+    windows must be omitted from _serial_log and must not pop R -> K acks."""
+    from backend.services.timer.devices.derbynet import PDT
+
+    monkeypatch.setattr(manager_module, "ARM_ACK_WAIT_SECONDS", 0.15)
+    monkeypatch.setattr(manager_module, "ARM_ACK_POLL_SECONDS", 0.01)
+
+    async def fake_write(_data: bytes) -> None:
+        pass
+
+    mgr = TimerManager(track_id=952, device=PDT)
+    mgr.set_write_fn(fake_write)
+    mgr._state = TimerState.ARMED
+    mgr._active_heat_id = 1
+    mgr._lane_mask = 0b11
+    mgr._serial_log.clear()
+    mgr._gate_window_until = asyncio.get_running_loop().time() + 0.5
+
+    # Echoed 'G' followed by 'O' inside active gate window: both omitted
+    await mgr.receive_bytes(b"G\nO\n")
+    assert [e for e in mgr._serial_log if e.direction == "RX"] == []
+
+    # Re-arm while another gate poll is in flight -> echoed 'G' + 'O' must not pop R
+    mgr._gate_window_until = asyncio.get_running_loop().time() + 0.5
+    await mgr.prepare_heat(heat_id=2, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    await mgr.receive_bytes(b"G\nO\nK\n")
+    await asyncio.sleep(0.20)
+    assert mgr._state is TimerState.ARMED
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_probe_detect_reuses_open_port_for_same_framing_candidates():
+    """#98 #4: probe.detect must reuse the open serial port across consecutive
+    same-framing candidates (e.g. 9600 8-N-1) rather than closing/reopening."""
+    from backend.services.timer import probe
+    from backend.services.timer.devices.derbynet import DERBY_MAGIC
+
+    open_count = 0
+
+    class _ReusablePort:
+        is_open = True
+        in_waiting = 0
+
+        def __init__(self) -> None:
+            self._rx = bytearray()
+
+        def write(self, data: bytes) -> int:
+            if data.startswith(b"v"):
+                self._rx.extend(b"eTekGadget SmartLine Timer\r\n")
+            return len(data)
+
+        def read(self, size: int = 1) -> bytes:
+            if not self._rx:
+                return b""
+            out = bytes(self._rx[:size])
+            del self._rx[:size]
+            return out
+
+        def reset_input_buffer(self) -> None:
+            self._rx.clear()
+
+        def close(self) -> None:
+            self.is_open = False
+
+    def opener(_port: str, _profile: TimerProfile) -> _ReusablePort:
+        nonlocal open_count
+        open_count += 1
+        return _ReusablePort()
+
+    # Even with 19200-baud DERBY_MAGIC placed between 9600-baud MICROWIZARD and
+    # CHAMP, framing grouping tries MICROWIZARD + CHAMP on ONE port open!
+    found = await probe.detect(
+        ["/dev/ttyUSB0"],
+        [MICROWIZARD, DERBY_MAGIC, CHAMP],
+        open_port=opener,
+        response_seconds=0.05,
+    )
+    assert found is not None
+    assert found.profile is CHAMP
+    assert open_count == 1

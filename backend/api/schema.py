@@ -6019,8 +6019,16 @@ class Mutation:
             return None
 
         old_timer_type = db_track.timer_type
-        old_serial_port = db_track.serial_port
-        old_profile = db_track.timer_profile
+        old_serial_port = (
+            (db_track.serial_port.strip() or None)
+            if isinstance(db_track.serial_port, str)
+            else None
+        )
+        old_profile = (
+            (db_track.timer_profile.strip() or None)
+            if isinstance(db_track.timer_profile, str)
+            else None
+        )
         old_lane_count = db_track.lane_count
 
         if track.lane_count < old_lane_count:
@@ -6062,12 +6070,14 @@ class Mutation:
             # on a backend-direct track whose autodetected device differs from
             # the configured device.
             device = _device_for(updated_track)
+            new_serial_port = updated_track.serial_port
+            new_profile = updated_track.timer_profile
             device_changed = (
                 track.timer_type != old_timer_type
-                or track.timer_profile != old_profile
+                or new_profile != old_profile
                 or (
                     track.timer_type == models.TimerType.AUTO_DETECT_BACKEND
-                    and track.serial_port != old_serial_port
+                    and new_serial_port != old_serial_port
                     and mgr.device is not device
                 )
             )
@@ -6091,13 +6101,13 @@ class Mutation:
 
             # If backend-direct mode, handle connection
             if track.timer_type == models.TimerType.AUTO_DETECT_BACKEND and (
-                track.serial_port != old_serial_port
+                new_serial_port != old_serial_port
                 or track.timer_type != old_timer_type
-                or track.timer_profile != old_profile
+                or new_profile != old_profile
             ):
                 _start_backend_direct(
                     mgr,
-                    track.serial_port,
+                    new_serial_port,
                     _chosen_profile_for(updated_track),
                 )
 
@@ -7074,8 +7084,16 @@ class Mutation:
 
             # Update existing track inline
             old_timer_type = db_track.timer_type
-            old_serial_port = db_track.serial_port
-            old_profile = db_track.timer_profile
+            old_serial_port = (
+                (db_track.serial_port.strip() or None)
+                if isinstance(db_track.serial_port, str)
+                else None
+            )
+            old_profile = (
+                (db_track.timer_profile.strip() or None)
+                if isinstance(db_track.timer_profile, str)
+                else None
+            )
             old_lane_count = db_track.lane_count
             track_update = typing.cast(schemas.TrackBase, track_schema)
             crud.update_track(db, db_track, track_update)
@@ -7095,12 +7113,14 @@ class Mutation:
                     reverse_lanes=input_track.reverse_lanes,
                 )
                 device = _device_for(db_track)
+                new_serial_port = db_track.serial_port
+                new_profile = db_track.timer_profile
                 device_changed = (
                     input_track.timer_type != old_timer_type
-                    or input_track.timer_profile != old_profile
+                    or new_profile != old_profile
                     or (
                         input_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND
-                        and input_track.serial_port != old_serial_port
+                        and new_serial_port != old_serial_port
                         and mgr.device is not device
                     )
                 )
@@ -7122,13 +7142,13 @@ class Mutation:
                     else:
                         await mgr.set_device(device)
                 if input_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND and (
-                    input_track.serial_port != old_serial_port
+                    new_serial_port != old_serial_port
                     or input_track.timer_type != old_timer_type
-                    or input_track.timer_profile != old_profile
+                    or new_profile != old_profile
                 ):
                     _start_backend_direct(
                         mgr,
-                        input_track.serial_port,
+                        new_serial_port,
                         _chosen_profile_for(db_track),
                     )
 
