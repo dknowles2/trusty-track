@@ -228,12 +228,16 @@ class ProxySession:
             self._drain()
 
             if profile.pre_probe:
-                for command in profile.pre_probe:
+                for i, command in enumerate(profile.pre_probe):
+                    if i > 0 and probe.COMMAND_DELAY_SECONDS > 0:
+                        await asyncio.sleep(probe.COMMAND_DELAY_SECONDS)
                     await self._transport.send(profile.wire(command))
                 await asyncio.sleep(self._settle_seconds)
                 self._drain()
 
-            for command in profile.probe:
+            for i, command in enumerate(profile.probe):
+                if i > 0 and probe.COMMAND_DELAY_SECONDS > 0:
+                    await asyncio.sleep(probe.COMMAND_DELAY_SECONDS)
                 await self._transport.send(profile.wire(command))
 
             banner = await self._collect(matcher)

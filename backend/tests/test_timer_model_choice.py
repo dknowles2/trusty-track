@@ -115,6 +115,9 @@ async def test_a_chosen_model_narrows_the_port_search():
         async def autodetect(self, profiles=None):
             asked.append(profiles)
 
+        def start_autodetect(self, profiles=None):
+            return asyncio.create_task(self.autodetect(profiles))
+
         async def connect_direct(self, _port):  # pragma: no cover - not this path
             raise AssertionError("no port was configured")
 
@@ -133,6 +136,9 @@ async def test_no_chosen_model_walks_everything():
     class _Manager:
         async def autodetect(self, profiles=None):
             asked.append(profiles)
+
+        def start_autodetect(self, profiles=None):
+            return asyncio.create_task(self.autodetect(profiles))
 
         async def connect_direct(self, _port):  # pragma: no cover - not this path
             raise AssertionError("no port was configured")

@@ -134,6 +134,76 @@ class TestReconnectTimer:
         assert called["manager"] is mgr
         assert called["serial_port"] is None
 
+    def test_reconnect_ignored_while_detection_already_running(
+        self, db, timer_session_factory, monkeypatch
+    ):
+        _, track = _race(db, timer_type="AUTO_DETECT_BACKEND")
+        mgr = TimerManager(
+            track_id=track.id, device=MICROWIZARD, session_factory=timer_session_factory
+        )
+        mgr._detecting = True
+        TIMER_MANAGERS[track.id] = mgr
+
+        called = False
+
+        def fake_start_backend_direct(_manager, _serial_port):
+            nonlocal called
+            called = True
+
+        monkeypatch.setattr(
+            "backend.api.schema._start_backend_direct", fake_start_backend_direct
+        )
+
+        result = _mutate(self.MUTATION, {"trackId": track.id})
+
+        assert result["reconnectTimer"] is False
+        assert called is False
+
+    async def test_rapid_double_reconnect_has_no_toctou_gap(
+        self, db, timer_session_factory, monkeypatch
+    ):
+        """Two reconnectTimer calls on the same event-loop turn before the
+        scheduled autodetect task starts must not launch two detections (#1455)."""
+        import asyncio
+        from types import SimpleNamespace
+
+        from backend.api.schema.mutations.timer import TimerMutations
+        from backend.services.timer import probe
+
+        _, track = _race(db, timer_type="AUTO_DETECT_BACKEND")
+        mgr = TimerManager(
+            track_id=track.id, device=MICROWIZARD, session_factory=timer_session_factory
+        )
+        TIMER_MANAGERS[track.id] = mgr
+
+        probe_calls = 0
+        release = asyncio.Event()
+
+        async def slow_detect(_ports, _profiles):
+            nonlocal probe_calls
+            probe_calls += 1
+            await release.wait()
+            return None
+
+        monkeypatch.setattr(probe, "usb_ports", lambda: ["/dev/ttyUSB0"])
+        monkeypatch.setattr(probe, "detect", slow_detect)
+
+        info = SimpleNamespace(context={"db": db, "timer_managers": TIMER_MANAGERS})
+        mutations = TimerMutations()
+
+        first = await mutations.reconnect_timer(info, track.id)  # type: ignore[arg-type]
+        second = await mutations.reconnect_timer(info, track.id)  # type: ignore[arg-type]
+
+        assert first is True
+        assert second is False
+        assert mgr.is_detecting is True
+
+        release.set()
+        if mgr._detect_task is not None:
+            await mgr._detect_task
+        assert probe_calls == 1
+        await mgr.stop()
+
 
 class TestAbortHeat:
     MUTATION = "mutation($trackId: Int!) { abortHeat(trackId: $trackId) }"

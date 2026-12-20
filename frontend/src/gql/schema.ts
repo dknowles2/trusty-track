@@ -1758,6 +1758,7 @@ export type TimingStats = {
 };
 
 export type TimingStatsLane = {
+  carImageUrl?: Maybe<Scalars['String']['output']>;
   carName?: Maybe<Scalars['String']['output']>;
   laneNumber: Scalars['Int']['output'];
   place?: Maybe<Scalars['Int']['output']>;
