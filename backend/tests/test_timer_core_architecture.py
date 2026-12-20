@@ -827,6 +827,8 @@ async def test_proxy_handover_does_not_drain_post_handover_responses():
     session.start()
     assert session._task is not None
     await session._task
+    if mgr._lane_count_task is not None:
+        await mgr._lane_count_task
     if transport.rx_tasks:
         await asyncio.gather(*transport.rx_tasks)
 
@@ -1692,7 +1694,7 @@ async def test_cancel_and_await_completes_cleanup_inside_cancelled_outer_task():
     with patch("serial.Serial", return_value=mock_ser):
         await mgr.connect_direct("/dev/ttyUSB_R6_CANCEL")
 
-    assert "/dev/ttyUSB_R6_CANCEL" in manager_module._CLAIMED_PORTS
+    assert "/dev/ttyUSB_R6_CANCEL" in manager_module._CLAIMED_PORTS.values()
     # Give the manager an active arm-ack task that re-raises CancelledError
     await mgr.prepare_heat(heat_id=10, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
     assert mgr._arm_ack_task is not None
@@ -1714,7 +1716,7 @@ async def test_cancel_and_await_completes_cleanup_inside_cancelled_outer_task():
 
     assert mgr._serial is None
     assert mock_ser.close.called
-    assert "/dev/ttyUSB_R6_CANCEL" not in manager_module._CLAIMED_PORTS
+    assert "/dev/ttyUSB_R6_CANCEL" not in manager_module._CLAIMED_PORTS.values()
     assert mgr._state is TimerState.DISCONNECTED
 
 
@@ -2499,12 +2501,12 @@ async def test_pinned_ports_updated_synchronously_and_adopt_does_not_pin():
     with patch.object(mgr, "connect_direct", new_callable=AsyncMock):
         task = mgr.start_backend_direct("/dev/ttyUSB_R8_PIN")
         # Pinned synchronously before _runner even executes
-        assert manager_module._PINNED_PORTS.get(705) == "/dev/ttyUSB_R8_PIN"
+        assert manager_module._PINNED_PORTS.get(mgr) == "/dev/ttyUSB_R8_PIN"
         await task
 
     with patch.object(mgr, "autodetect", new_callable=AsyncMock):
         task2 = mgr.start_backend_direct(None)
-        assert 705 not in manager_module._PINNED_PORTS
+        assert mgr not in manager_module._PINNED_PORTS
         await task2
     await mgr.stop()
 
@@ -2609,3 +2611,203 @@ async def test_armed_heat_is_stale_detects_track_move_and_anonymous_free_race_re
     )
     assert mgr2._armed_heat_is_stale(db, heat) is not None
     await mgr2.stop()
+
+
+# ===========================================================================
+# Round 9 regression tests (#80, #81, #82)
+# ===========================================================================
+
+
+@pytest.mark.anyio
+async def test_autodetect_watchdog_survives_failed_retry_and_preserves_profile(
+    monkeypatch,
+):
+    """#80 #1 / #81 #1 / #82 #1: Failed autodetect keeps _autodetect_enabled
+    and restarts _watchdog_task, and mid-heat narrowing never clobbers
+    _configured_profile."""
+    monkeypatch.setattr(manager_module.probe, "usb_ports", lambda: [])
+
+    mgr = TimerManager(track_id=801, device=MICROWIZARD)
+    task = mgr.start_backend_direct(None, None)
+    await task
+
+    assert mgr._autodetect_enabled is True
+    assert mgr._configured_profile is None
+    assert mgr._watchdog_task is not None
+    assert not mgr._watchdog_task.done()
+
+    # Mid-heat narrowing via _transient_profile leaves _configured_profile None
+    mgr._active_heat_id = 42
+    mgr._lane_mask = 0b11
+    task2 = mgr.start_backend_direct(None, None, _transient_profile=MICROWIZARD)
+    await task2
+    assert mgr._configured_profile is None
+    assert mgr._autodetect_enabled is True
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_start_backend_direct_cannot_fault_fake_manager_during_set_device():
+    """#81 #2: Calling start_backend_direct() on a FAKE manager (or racing with
+    set_device(FAKE)) must not open a serial port or transition to FAULT."""
+    mgr = TimerManager(track_id=802, device=FAKE)
+    with patch("serial.Serial", side_effect=AssertionError("must not open serial")):
+        task = mgr.start_backend_direct("/dev/ttyUSB_R9_FAKE")
+        await task
+    assert mgr._state is TimerState.IDLE
+    assert mgr._watchdog_task is None
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_non_ack_command_echo_rv_does_not_pop_pending_acks(monkeypatch):
+    """#82 #2: Real K3 echoes RV before its banner; RV is not in _pending_acks
+    but must be recognized as an echo via _recent_tx_commands so it does not
+    pop MG/LR and falsely fault arming."""
+    monkeypatch.setattr(manager_module, "ARM_ACK_WAIT_SECONDS", 0.15)
+    monkeypatch.setattr(manager_module, "ARM_ACK_POLL_SECONDS", 0.01)
+
+    async def fake_write(_data: bytes) -> None:
+        pass
+
+    mgr = TimerManager(track_id=803, device=MICROWIZARD)
+    mgr.set_write_fn(fake_write)
+    mgr._state = TimerState.CONNECTED
+
+    assert await mgr.nudge_if_unidentified() is True
+    await mgr.prepare_heat(
+        heat_id=10, kind=models.HeatKind.OFFICIAL, lane_mask=0b111111
+    )
+    # K3 echoes RV, sends banner, echoes MG (no AC), echoes LR, sends *
+    await mgr.receive_bytes(b"RV\rCopyright (c) Micro Wizard\rMG\rLR\r*\r")
+    await asyncio.sleep(0.20)
+
+    assert mgr._state is TimerState.ARMED
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_late_power_on_banner_after_nudge_sends_initialization_commands():
+    """#82 #3: If t=0 setup went into dead air (timer powered on late / DTR
+    bootloader) and the banner arrives after a nudge, initialization_commands()
+    must be re-sent before leaving CONNECTED."""
+    sent: list[bytes] = []
+
+    async def fake_write(data: bytes) -> None:
+        sent.append(data)
+
+    mgr = TimerManager(track_id=804, device=MICROWIZARD)
+    mgr.set_write_fn(fake_write)
+    await mgr.handle_connect()
+    sent.clear()
+
+    # Nudge fires because timer was powered off at t=0
+    assert await mgr.nudge_if_unidentified() is True
+    sent.clear()
+
+    # Timer now boots and responds with identification banner
+    await mgr.receive_bytes(b"Copyright (c) Micro Wizard\r")
+    assert mgr._state is TimerState.IDLE
+    # Must have re-sent MicroWizard setup commands (N1, N2)
+    assert any(b"N1" in chunk for chunk in sent)
+    assert any(b"N2" in chunk for chunk in sent)
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_adopt_champ_delays_lane_count_query_past_setup_replies(monkeypatch):
+    """#82 #4: adopt(CHAMP) must delay _query_lane_count() briefly so setup
+    interrogation replies (od='3', op='3') do not corrupt _reported_lane_count."""
+    monkeypatch.setattr(manager_module, "LANE_COUNT_SETUP_SETTLE_SECONDS", 0.05)
+
+    mock_ser = MagicMock(spec=serial.Serial)
+    mock_ser.is_open = True
+    mock_ser.read.side_effect = itertools.repeat(b"")
+
+    from backend.services.timer.probe import Detection
+
+    mgr = TimerManager(track_id=805, device=CHAMP)
+    det = Detection(
+        port="/dev/ttyUSB_R9_CHAMP",
+        profile=CHAMP,
+        banner=b"eTekGadget SmartLine Timer",
+        connection=mock_ser,
+        lines=(b"eTekGadget SmartLine Timer",),
+    )
+    await mgr.adopt(det)
+    # Setup replies (3, 3) arrive immediately — window is not open yet!
+    await mgr.receive_bytes(b"3\r\n3\r\n")
+    assert mgr._reported_lane_count is None
+
+    # After settle, `on` is sent and window opens for the real lane count (6)
+    await asyncio.sleep(0.08)
+    await mgr.receive_bytes(b"6\r\n")
+    assert mgr._reported_lane_count == 6
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_force_results_write_failure_does_not_flicker_through_idle(
+    db, timer_session_factory
+):
+    """#82 #5: force_results() on direct-serial write failure must persist
+    partial results without flickering FAULT -> IDLE -> FAULT."""
+    _race, track, racers, make_heat = _setup_race_and_heats(db, lane_count=2)
+    heat = make_heat(1, racers)
+
+    mock_ser = MagicMock(spec=serial.Serial)
+    mock_ser.is_open = True
+    mock_ser.write.side_effect = serial.SerialTimeoutException("Write timeout")
+
+    mgr = TimerManager(
+        track_id=track.id, device=MICROWIZARD, session_factory=timer_session_factory
+    )
+    mgr._serial = mock_ser
+    mgr.set_write_fn(mgr._make_serial_writer())
+    mgr._state = TimerState.RUNNING
+    mgr._active_heat_id = heat.id
+    mgr._active_heat_kind = models.HeatKind.OFFICIAL
+    mgr._results_heat_id = heat.id
+    mgr._lane_mask = 0b11
+    mgr._racer_by_lane = {1: racers[0].id, 2: racers[1].id}
+    mgr._racer_mapping_known = True
+    mgr._pending_results = {1: LaneResult(lane=1, time_seconds=3.15, place=1)}
+    mgr._transitions.clear()
+
+    await mgr.force_results()
+
+    assert mgr._state is TimerState.FAULT
+    assert mgr._active_heat_id is None
+    # No spurious transition to IDLE during write-fault salvage
+    assert all(t.to_state != "IDLE" for t in mgr._transitions)
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_abandoned_results_heat_id_rowid_reuse_blocked(db, timer_session_factory):
+    """#82 #6: If an abandoned heat's rowid is reused by a regenerated heat with
+    different racers, _build_heat_session must not overlay the old times/racers
+    and revalidate_armed_heat must clear the stale _results_heat_id."""
+    _race, track, racers, make_heat = _setup_race_and_heats(db, lane_count=2)
+    heat = make_heat(1, racers)
+
+    mgr = TimerManager(
+        track_id=track.id, device=FAKE, session_factory=timer_session_factory
+    )
+    # Simulate an abandoned heat whose old racers differ from the current DB heat
+    mgr._results_heat_id = heat.id
+    mgr._racer_by_lane = {1: 99991, 2: 99992}
+    mgr._racer_mapping_known = True
+    mgr._pending_results = {
+        1: LaneResult(lane=1, time_seconds=3.01, place=1),
+        2: LaneResult(lane=2, time_seconds=3.02, place=2),
+    }
+
+    session = _build_heat_session(db, {track.id: mgr}, track.id, heat.id)
+    assert all(lane.time is None for lane in session.lanes)
+    assert {lane.racer_id for lane in session.lanes} == {racers[0].id, racers[1].id}
+
+    await mgr.revalidate_armed_heat(db)
+    assert mgr._results_heat_id is None
+    assert mgr._pending_results == {}
+    await mgr.stop()

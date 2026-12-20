@@ -3787,6 +3787,10 @@ def _build_heat_session(
     # delete a round while its heat is still armed.
     stored = _stored_lanes(db, heat) if heat is not None else None
 
+    active_matches = (
+        status is not None and heat is not None and status.active_heat_id == heat.id
+    )
+
     pending_matches = (
         status is not None
         and heat is not None
@@ -3796,10 +3800,30 @@ def _build_heat_session(
             else status.active_heat_id == heat.id
         )
     )
-
-    active_matches = (
-        status is not None and heat is not None and status.active_heat_id == heat.id
-    )
+    if (
+        pending_matches
+        and not active_matches
+        and stored is not None
+        and status is not None
+    ):
+        # Guard against SQLite rowid reuse or race track reassignment resurrecting
+        # an abandoned/DB-faulted heat's pending overlay onto a different heat.
+        heat_race = (
+            db.query(models.Race).filter(models.Race.id == heat.race_id).first()
+            if heat is not None
+            else None
+        )
+        if heat_race is not None and heat_race.track_id != track_id:
+            pending_matches = False
+        elif status.racer_by_lane:
+            stored_racers = {
+                lane.lane: lane.racer_id for lane in stored if lane.racer_id is not None
+            }
+            armed_racers = {
+                k: v for k, v in status.racer_by_lane.items() if v is not None
+            }
+            if stored_racers != armed_racers:
+                pending_matches = False
 
     return HeatSession(
         track_id=track_id,

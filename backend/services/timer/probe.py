@@ -309,6 +309,9 @@ async def detect(
                             pass
                         except Exception:
                             break
+                    if cancel_close_task.done() and not cancel_close_task.cancelled():
+                        with contextlib.suppress(Exception):
+                            cancel_close_task.exception()
                 raise
             except Exception as error:
                 # The port is unusable — busy, gone, or not ours to open. Every
@@ -363,6 +366,9 @@ async def detect(
                                 "Error closing %s after probe: %s", port, close_err
                             )
                             break
+                    if close_task.done() and not close_task.cancelled():
+                        with contextlib.suppress(Exception):
+                            close_task.exception()
                     if was_cancelled:
                         raise asyncio.CancelledError
 
