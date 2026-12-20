@@ -1394,25 +1394,6 @@ async def timer_websocket(websocket: WebSocket, track_id: int):
         return
 
     manager = TIMER_MANAGERS[track_id]
-
-    # Check database to ensure proxy mode is intended for this track
-    db = SessionLocal()
-    try:
-        track = db.query(models.Track).filter(models.Track.id == track_id).first()
-        chosen_profile = None
-        if not track or track.timer_type != models.TimerType.AUTO_DETECT_PROXY:
-            await websocket.accept()
-            await websocket.close(
-                code=4000, reason="Proxy mode not enabled for this track"
-            )
-            return
-        if track.timer_profile:
-            candidate = devices.by_key(track.timer_profile)
-            if candidate in devices.ALL_PROFILES:
-                chosen_profile = candidate
-    finally:
-        db.close()
-
     await websocket.accept()
 
     # Serialize takeover + registration per track so two concurrent connections

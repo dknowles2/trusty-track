@@ -86,6 +86,10 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const readerRef = useRef<SerialReader | null>(null);
     const readLoopRef = useRef<Promise<void> | null>(null);
     const readingRef = useRef(false);
+    // Serialized ws.onmessage queue + per-connection closed flag so teardown
+    // awaits in-flight port.open() / writer.write() before calling port.close().
+    const messageQueueRef = useRef<Promise<void>>(Promise.resolve());
+    const connClosedRef = useRef<{ closed: boolean }>({ closed: true });
 
     const isSupported = typeof navigator !== 'undefined' && 'serial' in navigator;
 
@@ -139,20 +143,18 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }, []);
 
     const disconnect = useCallback(async () => {
-        // Same trap as reopening for the next probe candidate below: close()
-        // rejects while a reader holds the lock, and the loop only lets go once
-        // its stream ends. Without this the port stayed open and locked, and the
-        // next connect() got the same SerialPort object back with no way to open
-        // it (#331) — the operator's only way out was to unplug the timer.
-        await stopReading();
+        // Mark the active connection closed first so any queued ws.onmessage
+        // callback aborts before opening/writing, then await the in-flight
+        // messageQueue (so no writer holds port.writable) and stopReading()
+        // before closing the port.
+        connClosedRef.current.closed = true;
         if (wsRef.current) {
-            // We are already doing this teardown ourselves; detach onclose so it
-            // does not repeat it — the two are otherwise reading and clearing the
-            // same refs at once with no ordering between them.
             wsRef.current.onclose = null;
             wsRef.current.close();
         }
         wsRef.current = null;
+        await messageQueueRef.current.catch(() => {});
+        await stopReading();
         try {
             await portRef.current?.close();
         } catch {
@@ -200,72 +202,108 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                 console.log('Handshake: Proxy WebSocket opened');
             };
 
-            // Serialize ws.onmessage handling through a promise chain so
-            // back-to-back `serial_tx` bursts (e.g. [N1, N2], [MG, LR]) or a
-            // `configure` reopen never race on `port.writable.getWriter()`.
-            let messageQueue: Promise<void> = Promise.resolve();
+            // Serialize ws.onmessage handling through a promise chain stored in
+            // `messageQueueRef` so back-to-back `serial_tx` bursts never race
+            // on `port.writable.getWriter()` and teardown awaits in-flight ops.
+            const connState = { closed: false };
+            connClosedRef.current = connState;
+            messageQueueRef.current = Promise.resolve();
+
+            const isLive = () =>
+                !connState.closed
+                && wsRef.current === ws
+                && ws.readyState === WebSocket.OPEN;
 
             ws.onmessage = (event) => {
-                messageQueue = messageQueue.then(async () => {
-                    console.log('Handshake: Received message:', event.data);
-                    const msg = JSON.parse(event.data);
-                    if (msg.type === 'configure') {
-                        try {
-                            const options = portOptions(msg);
-                            console.log('Handshake: Configuring port:', options);
-                            if (portRef.current) {
-                                // Not the first configure. The backend is probing
-                                // (issue #89) and the next candidate device wants
-                                // different bytes on the wire, so the port has to be
-                                // reopened — which means ending the read loop first,
-                                // because close() rejects while a reader holds the
-                                // lock.
-                                console.log('Handshake: Reopening port with new framing');
-                                await stopReading();
-                                await portRef.current.close();
-                                portRef.current = null;
-                            }
-                            await port.open(options);
-                            portRef.current = port;
-                            console.log('Handshake: Port opened successfully, sending ready');
-                            ws.send(JSON.stringify({ type: 'ready' }));
-                            setStatus('connected');
-                            readLoopRef.current = startReading(port, ws);
-                        } catch (err: unknown) {
-                            setErrorMsg(
-                                errorText(err, 'The serial port could not be opened. Unplug the timer, plug it back in, and try again.'),
-                            );
-                            setStatus('error');
-                            ws.close();
-                        }
-                    } else if (msg.type === 'serial_tx') {
-                        if (port.writable) {
-                            const writer = port.writable.getWriter();
+                messageQueueRef.current = messageQueueRef.current
+                    .then(async () => {
+                        if (!isLive()) return;
+                        console.log('Handshake: Received message:', event.data);
+                        const msg = JSON.parse(event.data);
+                        if (msg.type === 'configure') {
                             try {
+                                const options = portOptions(msg);
+                                console.log('Handshake: Configuring port:', options);
+                                if (portRef.current) {
+                                    console.log('Handshake: Reopening port with new framing');
+                                    await stopReading();
+                                    await portRef.current.close();
+                                    portRef.current = null;
+                                }
+                                if (!isLive()) return;
+                                await port.open(options);
+                                if (!isLive()) {
+                                    try {
+                                        await port.close();
+                                    } catch {
+                                        // Best-effort close on teardown during open.
+                                    }
+                                    return;
+                                }
+                                portRef.current = port;
+                                console.log('Handshake: Port opened successfully, sending ready');
+                                ws.send(JSON.stringify({ type: 'ready' }));
+                                setStatus('connected');
+                                readLoopRef.current = startReading(port, ws);
+                            } catch (err: unknown) {
+                                if (!isLive()) return;
+                                setErrorMsg(
+                                    errorText(err, 'The serial port could not be opened. Unplug the timer, plug it back in, and try again.'),
+                                );
+                                setStatus('error');
+                                ws.close();
+                            }
+                        } else if (msg.type === 'serial_tx') {
+                            if (!port.writable) {
+                                setErrorMsg('The serial port is no longer writable. Check the USB connection.');
+                                setStatus('error');
+                                ws.close();
+                                return;
+                            }
+                            let writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
+                            try {
+                                writer = port.writable.getWriter();
                                 const data = Uint8Array.from(atob(msg.data), (c) => c.charCodeAt(0));
                                 const decodedTx = new TextDecoder().decode(data);
                                 console.log('Serial PROXY TX:', decodedTx.replace(/\r/g, '\\r').replace(/\n/g, '\\n'));
                                 await writer.write(data);
                             } catch (err: unknown) {
-                                setErrorMsg(
-                                    errorText(err, 'Failed to write to the serial port. Check the USB connection.'),
-                                );
-                                setStatus('error');
-                                ws.close();
+                                if (isLive()) {
+                                    setErrorMsg(
+                                        errorText(err, 'Failed to write to the serial port. Check the USB connection.'),
+                                    );
+                                    setStatus('error');
+                                    ws.close();
+                                }
                             } finally {
-                                writer.releaseLock();
+                                if (writer) {
+                                    try {
+                                        writer.releaseLock();
+                                    } catch {
+                                        // Already released or stream errored.
+                                    }
+                                }
                             }
                         }
-                    }
-                });
+                    })
+                    .catch((err: unknown) => {
+                        console.error('Handshake: Unexpected message handler error:', err);
+                        if (isLive()) {
+                            setErrorMsg(errorText(err, 'Unexpected serial proxy error.'));
+                            setStatus('error');
+                            ws.close();
+                        }
+                    });
             };
 
             ws.onclose = async (event: CloseEvent) => {
-                // Same ordering as disconnect() and the reopen path: the reader
-                // has to let go of the port before close() can succeed. This
-                // path is a device unplugged mid-read or the server closing the
-                // socket (a role refusal, a track problem, or #301's takeover),
-                // none of which routes through disconnect()'s own teardown.
+                connState.closed = true;
+                if (wsRef.current === ws) {
+                    wsRef.current = null;
+                }
+                // Wait for any in-flight configure / serial_tx to release locks
+                // before stopping the reader and closing the port.
+                await messageQueueRef.current.catch(() => {});
                 await stopReading();
                 try {
                     await portRef.current?.close();

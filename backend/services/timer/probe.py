@@ -92,6 +92,10 @@ class Detection:
     #: volunteered metadata like `Event.LANE_COUNT` from `DERBY_TIMER`/`PDT`/
     #: `THE_JUDGE` banners).
     lines: tuple[bytes, ...] = ()
+    #: Unterminated trailing bytes left in `BannerMatcher._buffer` after the
+    #: banner matched, handed off into `TimerManager._buf` so line 2 of a
+    #: multi-line greeting (e.g. `LANE_COUNT`) is never truncated.
+    tail: bytes = b""
 
 
 def open_serial(port: str, profile: TimerProfile) -> ProbePort:
@@ -152,6 +156,11 @@ class BannerMatcher:
     def lines(self) -> tuple[bytes, ...]:
         """All non-empty lines observed while matching the banner."""
         return tuple(self._seen_lines)
+
+    @property
+    def remainder(self) -> bytes:
+        """Any unterminated bytes remaining in the buffer after matching."""
+        return self._buffer
 
     def feed(self, chunk: bytes) -> bytes | None:
         """Take more bytes. Returns the whole banner once it is complete."""
@@ -221,8 +230,8 @@ async def _banner_from(
     profile: TimerProfile,
     response_seconds: float,
     io_lock: threading.Lock | None = None,
-) -> tuple[bytes | None, tuple[bytes, ...]]:
-    """Send the probe and watch for the banner. Returns `(banner, lines)`."""
+) -> tuple[bytes | None, tuple[bytes, ...], bytes]:
+    """Send the probe and watch for the banner. Returns `(banner, lines, tail)`."""
 
     def _write_locked(payload: bytes) -> None:
         if io_lock is not None:
@@ -255,9 +264,9 @@ async def _banner_from(
             continue
         banner = matcher.feed(chunk)
         if banner is not None:
-            return banner, matcher.lines
+            return banner, matcher.lines, matcher.remainder
 
-    return matcher.flush(), matcher.lines
+    return matcher.flush(), matcher.lines, matcher.remainder
 
 
 async def detect(
@@ -405,15 +414,17 @@ async def detect(
 
                 logger.info("Probing %s for %s", port, profile.name)
                 try:
-                    banner, lines = await _banner_from(
+                    banner, lines, tail = await _banner_from(
                         connection, profile, deadline_seconds, io_lock
                     )
                 except Exception as error:
                     logger.info(
                         "Probe of %s for %s failed: %s", port, profile.name, error
                     )
-                    banner = None
-                    lines = ()
+                    # Abandon broken/disconnected port immediately instead of
+                    # retrying remaining candidates (and pre_probe sleeps) on a
+                    # dead handle; `finally:` closes it cleanly.
+                    break
 
                 if banner is not None:
                     matched = True
@@ -424,7 +435,11 @@ async def detect(
                         banner=banner,
                         connection=connection,
                         lines=lines,
+                        tail=tail,
                     )
+
+                if not connection.is_open:
+                    break
         finally:
             if not matched and connection is not None:
                 await _shielded_close(connection, io_lock, port)

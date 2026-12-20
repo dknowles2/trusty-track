@@ -232,7 +232,7 @@ class ProxySession:
             return
 
         try:
-            profile, banner_lines = await self._identify()
+            profile, banner_lines, tail = await self._identify()
         except asyncio.CancelledError:
             raise
         except Exception:
@@ -240,13 +240,29 @@ class ProxySession:
             self._transport_failed = True
             profile = None
             banner_lines = ()
+            tail = b""
 
         if profile is not None:
+            # Collect any extra chunks from the winning device already queued
+            # in `_rx` before switching to live delivery so multi-line greeting
+            # metadata (`LANE_COUNT`) is never lost at handover.
+            extra_chunks: list[bytes] = []
+
+            def _handover_winning() -> None:
+                while not self._rx.empty():
+                    try:
+                        extra_chunks.append(self._rx.get_nowait())
+                    except asyncio.QueueEmpty:
+                        break
+                self._probing = False
+
             await self._manager.adopt_profile(
                 profile,
                 write_fn=self._transport.send,
-                on_ready=self._finish_handover,
+                on_ready=_handover_winning,
                 banner_lines=banner_lines,
+                tail=tail,
+                extra_chunks=extra_chunks,
             )
             return
 
@@ -298,7 +314,7 @@ class ProxySession:
                 pending,
             )
 
-    async def _identify(self) -> tuple[TimerProfile | None, tuple[bytes, ...]]:
+    async def _identify(self) -> tuple[TimerProfile | None, tuple[bytes, ...], bytes]:
         # Group candidates by framing (preserving first-seen order) so 9600
         # 8-N-1 timers like BILL_V are probed without an extra 19200 -> 9600
         # Web Serial close/reopen cycle.
@@ -312,7 +328,7 @@ class ProxySession:
                 # wait the same way, so stop rather than spend the operator's
                 # time proving it (and do not retry fallback for another 5s).
                 self._transport_failed = True
-                return None, ()
+                return None, (), b""
 
             matcher = probe.BannerMatcher(profile)
             self._drain()
@@ -334,9 +350,9 @@ class ProxySession:
                     profile.name,
                     banner,
                 )
-                return profile, matcher.lines
+                return profile, matcher.lines, matcher.remainder
 
-        return None, ()
+        return None, (), b""
 
     async def _reopen(self, profile: TimerProfile) -> bool:
         """Get the port open with ``profile``'s framing. False if it never is.
@@ -464,4 +480,5 @@ class WebSocketTransport:
             logger.error(
                 "Failed to send serial_tx to track %d: %s", self._track_id, error
             )
+            await self.close(4000, f"Write failed: {error}"[:120])
             raise

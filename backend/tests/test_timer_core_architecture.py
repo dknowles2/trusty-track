@@ -3175,3 +3175,173 @@ async def test_probe_detect_reuses_open_port_for_same_framing_candidates():
     assert found is not None
     assert found.profile is CHAMP
     assert open_count == 1
+
+
+# ===========================================================================
+# Round 12 regression tests (#104, #105, #106)
+# ===========================================================================
+
+
+@pytest.mark.anyio
+async def test_probe_detect_breaks_on_io_error_without_probing_remaining_candidates():
+    """#105 #2 / #106 #4: If _banner_from() raises SerialException on a reused
+    port, probe.detect must close the port and break immediately instead of
+    probing remaining same-framing candidates (and sleeping in PDT pre_probe)."""
+    from backend.services.timer import probe
+    from backend.services.timer.devices.derbynet import PDT
+
+    writes = 0
+
+    class _ExplodingPort:
+        is_open = True
+        in_waiting = 0
+        closed = False
+
+        def write(self, _data: bytes) -> int:
+            nonlocal writes
+            writes += 1
+            raise serial.SerialException("USB unplugged")
+
+        def read(self, _size: int = 1) -> bytes:
+            return b""
+
+        def close(self) -> None:
+            self.closed = True
+            self.is_open = False
+
+    port = _ExplodingPort()
+    found = await probe.detect(
+        ["/dev/ttyUSB0"],
+        [MICROWIZARD, CHAMP, PDT],
+        open_port=lambda _p, _prof: port,
+        response_seconds=0.05,
+    )
+    assert found is None
+    assert writes == 1
+    assert port.closed is True
+
+
+@pytest.mark.anyio
+async def test_probe_detect_preserves_trailing_bytes_across_adopt_handoff():
+    """#106 #2: Partial line 2 bytes read in the same chunk as line 1's banner
+    must be carried in Detection.tail into adopt() so _read_loop completes
+    volunteered LANE_COUNT metadata."""
+    from backend.services.timer import probe
+    from backend.services.timer.devices.derbynet import THE_JUDGE
+
+    class _ChunkedJudgePort:
+        is_open = True
+        in_waiting = 0
+
+        def __init__(self) -> None:
+            self._chunks = [b"Checking Valid Lanes\r\nNumber of La"]
+
+        def write(self, data: bytes) -> int:
+            return len(data)
+
+        def read(self, _size: int = 1) -> bytes:
+            return self._chunks.pop(0) if self._chunks else b""
+
+        def close(self) -> None:
+            self.is_open = False
+
+    port = _ChunkedJudgePort()
+    det = await probe.detect(
+        ["/dev/ttyUSB0"],
+        [THE_JUDGE],
+        open_port=lambda _p, _prof: port,
+        response_seconds=0.05,
+    )
+    assert det is not None
+    assert det.tail == b"Number of La"
+
+    mgr = TimerManager(track_id=960, device=THE_JUDGE)
+    await mgr.adopt(det)
+    # Remainder of line 2 arrives over live RX and completes LANE_COUNT
+    await mgr.receive_bytes(b"nes: 6\r\n")
+    assert mgr._reported_lane_count == 6
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_cancelled_prepare_heat_and_abort_heat_leave_consistent_state():
+    """#105 #3: Cancelling prepare_heat or abort_heat mid-write must not leave
+    split-brain active_heat_id or wedged RUNNING state."""
+    write_started = asyncio.Event()
+
+    async def slow_write(_data: bytes) -> None:
+        write_started.set()
+        await asyncio.sleep(10)
+
+    mgr = TimerManager(track_id=961, device=MICROWIZARD)
+    mgr.set_write_fn(slow_write)
+    mgr._state = TimerState.IDLE
+
+    t1 = asyncio.create_task(
+        mgr.prepare_heat(heat_id=10, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    )
+    await write_started.wait()
+    t1.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await t1
+
+    assert mgr._active_heat_id is None
+    assert mgr._lane_mask == 0
+    assert mgr.has_active_heat() is False
+
+    # Now simulate RUNNING heat cancelled mid-abort_heat write
+    write_started.clear()
+    mgr._state = TimerState.RUNNING
+    mgr._active_heat_id = 10
+    mgr._lane_mask = 0b11
+    t2 = asyncio.create_task(mgr.abort_heat())
+    await write_started.wait()
+    t2.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await t2
+
+    assert mgr._state is TimerState.IDLE
+    assert mgr._active_heat_id is None
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_leaving_connected_via_gate_closed_after_setup_ack_rearms_hardware():
+    """#106 #3: Leaving CONNECTED via pushed GateClosed after a setup ack must
+    still re-arm the active heat on hardware."""
+    sent: list[bytes] = []
+
+    async def fake_write(data: bytes) -> None:
+        sent.append(data)
+
+    mgr = TimerManager(track_id=962, device=MICROWIZARD)
+    mgr.set_write_fn(fake_write)
+    mgr._state = TimerState.CONNECTED
+    mgr._active_heat_id = 5
+    mgr._lane_mask = 0b0011
+    mgr._init_sent_for_gen = mgr._connect_generation
+    mgr._saw_rx_for_gen = mgr._connect_generation
+
+    # Pushed '>' (GateClosed) arrives while still in CONNECTED
+    await mgr.receive_bytes(b">\r")
+    assert mgr._state is TimerState.READY
+    assert any(b"LR" in chunk for chunk in sent)
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_watchdog_excludes_other_tracks_claimed_ports_from_autodetect():
+    """#106 #5: _watchdog_loop must exclude ports claimed by other managers so
+    Track 1's FAULT state is not clobbered by Track 2's claimed USB port."""
+    mgr1 = TimerManager(track_id=963, device=MICROWIZARD)
+    mgr2 = TimerManager(track_id=964, device=MICROWIZARD)
+    manager_module._CLAIMED_PORTS[mgr2] = "/dev/ttyUSB1"
+    try:
+        assert mgr1._available_usb_ports(["/dev/ttyUSB1"]) == []
+        assert mgr1._available_usb_ports(["/dev/ttyUSB0", "/dev/ttyUSB1"]) == [
+            "/dev/ttyUSB0"
+        ]
+    finally:
+        manager_module._CLAIMED_PORTS.pop(mgr2, None)
+        await mgr1.stop()
+        await mgr2.stop()
