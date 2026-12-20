@@ -2972,13 +2972,21 @@ class TimerManager:
                     try:
                         await self._close_serial(detection.connection)
                     finally:
-                        _CLAIMED_PORTS.pop(self, None)
+                        if (
+                            _CLAIMED_PORTS.get(self) == detection.port
+                            and self._claimed_port != detection.port
+                        ):
+                            _CLAIMED_PORTS.pop(self, None)
                 raise
             if not ownership_transferred[0]:
                 try:
                     await self._close_serial(detection.connection)
                 finally:
-                    _CLAIMED_PORTS.pop(self, None)
+                    if (
+                        _CLAIMED_PORTS.get(self) == detection.port
+                        and self._claimed_port != detection.port
+                    ):
+                        _CLAIMED_PORTS.pop(self, None)
                 return None
             return detection.port
         except asyncio.CancelledError:
@@ -3487,6 +3495,7 @@ class TimerManager:
             self._direct_opening = False
 
         installed = False
+        owns_claim = False
         try:
             async with self._event_lock:
                 # If stop()/set_device()/another connect_direct superseded us
@@ -3503,6 +3512,7 @@ class TimerManager:
                 self._serial = ser
                 self._claimed_port = port
                 _CLAIMED_PORTS[self] = port
+                owns_claim = True
                 self.set_write_fn(self._make_serial_writer())
                 gen, is_reboot = await self._begin_connect_locked()
 
@@ -3519,13 +3529,17 @@ class TimerManager:
                 )
         except BaseException:
             if not installed:
-                if self._serial is ser:
+                was_active = self._serial is ser
+                if was_active:
                     self._serial = None
                     self._write_fn = self._noop_write
+                    if self._state is TimerState.CONNECTED:
+                        self._state = TimerState.DISCONNECTED
                 try:
                     await self._close_serial(ser)
                 finally:
-                    self._release_claimed_port()
+                    if owns_claim and self._claimed_port == port:
+                        self._release_claimed_port()
             raise
 
         if is_reboot:

@@ -3783,3 +3783,48 @@ async def test_ws_lock_prune_keeps_waiters_and_reconfigure_checks_manager():
         await old_mgr.stop()
         await new_mgr.stop()
         await main_module.close_timer_ws(track_id, prune=True)
+
+
+# ===========================================================================
+# Round 19 regression test (#163)
+# ===========================================================================
+
+
+@pytest.mark.anyio
+async def test_cancelled_connect_direct_does_not_wipe_another_ports_claim():
+    """#163 #1: A superseded/cancelled connect_direct() waiting on _event_lock
+    must not clear _CLAIMED_PORTS owned by a newer live connection."""
+    import threading
+
+    open_entered = threading.Event()
+    release_open = threading.Event()
+
+    mock_ser = MagicMock(spec=serial.Serial)
+    mock_ser.is_open = True
+
+    def slow_open(*_args: object, **_kwargs: object) -> object:
+        open_entered.set()
+        release_open.wait(timeout=2.0)
+        return mock_ser
+
+    mgr = TimerManager(track_id=992, device=MICROWIZARD)
+    with patch.object(manager_module.serial, "Serial", side_effect=slow_open):
+        connect_task = asyncio.create_task(mgr.connect_direct("/dev/ttyUSB_OLD"))
+        await asyncio.to_thread(open_entered.wait, 1.0)
+        assert open_entered.is_set()
+
+        # Acquire _event_lock and install a newer live connection's claim
+        await mgr._event_lock.acquire()
+        mgr._claimed_port = "/dev/ttyUSB_LIVE"
+        manager_module._CLAIMED_PORTS[mgr] = "/dev/ttyUSB_LIVE"
+        release_open.set()
+        await asyncio.sleep(0.02)
+        # Cancel connect_task while it is blocked waiting on _event_lock
+        connect_task.cancel()
+        mgr._event_lock.release()
+        with pytest.raises(asyncio.CancelledError):
+            await connect_task
+
+    assert mgr._claimed_port == "/dev/ttyUSB_LIVE"
+    assert manager_module._CLAIMED_PORTS.get(mgr) == "/dev/ttyUSB_LIVE"
+    await mgr.stop()
