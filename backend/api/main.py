@@ -164,7 +164,12 @@ async def close_timer_ws(
             await _teardown_proxy_connection(ws, session, code=4000, reason=reason)
     if prune:
         locks = _TIMER_WS_LOCKS_BY_LOOP.get(asyncio.get_running_loop())
-        if locks is not None and not lock.locked():
+        if (
+            locks is not None
+            and locks.get(track_id) is lock
+            and not lock.locked()
+            and not getattr(lock, "_waiters", None)
+        ):
             locks.pop(track_id, None)
 
 
@@ -184,8 +189,12 @@ async def reconfigure_timer_device(
     lock = _timer_ws_lock(track_id)
     async with lock:
         if close_existing_ws:
-            existing = TIMER_WS_CONNECTIONS.pop(track_id, None)
-            if existing is not None:
+            existing = TIMER_WS_CONNECTIONS.get(track_id)
+            if (
+                existing is not None
+                and getattr(existing[1], "_manager", manager) is manager
+            ):
+                TIMER_WS_CONNECTIONS.pop(track_id, None)
                 ws, session = existing
                 await _teardown_proxy_connection(ws, session, code=4000, reason=reason)
         await manager.set_device(device)

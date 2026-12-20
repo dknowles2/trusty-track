@@ -3714,3 +3714,72 @@ async def test_cancelled_proxy_teardown_still_disconnects_manager_and_closes_ws(
     assert ws_closed == [(4000, "Takeover")]
     assert 990 not in main_module.TIMER_WS_CONNECTIONS
     await mgr.stop()
+
+
+# ===========================================================================
+# Round 18 regression test (#156)
+# ===========================================================================
+
+
+@pytest.mark.anyio
+async def test_ws_lock_prune_keeps_waiters_and_reconfigure_checks_manager():
+    """#156 #1: close_timer_ws(..., prune=True) must not prune a lock that has
+    queued waiters, and reconfigure_timer_device() must not close a proxy WS
+    belonging to a different TimerManager."""
+    from backend.api import main as main_module
+    from backend.services.timer.devices import FAKE
+    from backend.services.timer.proxy import ProxySession
+
+    track_id = 991
+
+    class _DummyTransport:
+        async def configure(self, _profile: object) -> None:
+            pass
+
+        async def send(self, _data: bytes) -> None:
+            pass
+
+        async def close(self, code: int = 4000, reason: str = "") -> None:
+            pass
+
+    ws_closed: list[tuple[int, str]] = []
+
+    class _DummyWS:
+        async def close(self, code: int = 1000, reason: str = "") -> None:
+            ws_closed.append((code, reason))
+
+    # 1. Verify prune=True keeps the lock while another waiter is queued on it.
+    lock = main_module._timer_ws_lock(track_id)
+    await lock.acquire()
+    close_task = asyncio.create_task(main_module.close_timer_ws(track_id, prune=True))
+    await asyncio.sleep(0.01)
+    waiter_acquired = asyncio.Event()
+
+    async def second_waiter() -> None:
+        async with lock:
+            waiter_acquired.set()
+
+    waiter_task = asyncio.create_task(second_waiter())
+    await asyncio.sleep(0.01)
+    lock.release()
+    await close_task
+    # Because second_waiter was queued, the lock must NOT have been pruned.
+    assert main_module._timer_ws_lock(track_id) is lock
+    await waiter_task
+
+    # 2. Verify reconfigure_timer_device() does not tear down another manager's WS.
+    old_mgr = TimerManager(track_id=track_id, device=MICROWIZARD)
+    new_mgr = TimerManager(track_id=track_id, device=MICROWIZARD)
+    new_session = ProxySession(new_mgr, _DummyTransport(), chosen=MICROWIZARD)
+    new_ws = _DummyWS()
+    main_module.TIMER_WS_CONNECTIONS[track_id] = (new_ws, new_session)  # type: ignore[assignment]
+    try:
+        await main_module.reconfigure_timer_device(track_id, old_mgr, FAKE)
+        assert track_id in main_module.TIMER_WS_CONNECTIONS
+        assert main_module.TIMER_WS_CONNECTIONS[track_id][0] is new_ws
+        assert ws_closed == []
+    finally:
+        main_module.TIMER_WS_CONNECTIONS.pop(track_id, None)
+        await old_mgr.stop()
+        await new_mgr.stop()
+        await main_module.close_timer_ws(track_id, prune=True)
