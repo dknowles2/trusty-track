@@ -3585,3 +3585,78 @@ def test_timer_test_report_is_async_coroutine():
     from backend.api.main import timer_test_report
 
     assert inspect.iscoroutinefunction(timer_test_report)
+
+
+# ===========================================================================
+# Round 16 regression tests (#139)
+# ===========================================================================
+
+
+@pytest.mark.anyio
+async def test_stop_drains_start_backend_direct_called_during_close_serial():
+    """#139 #1: A concurrent start_backend_direct() called while _stop_locked()
+    is awaiting _close_serial(ser) must be drained and must not leak
+    _PINNED_PORTS or resurrect a stopped manager."""
+    import threading
+
+    close_entered = threading.Event()
+    release_close = threading.Event()
+
+    mock_ser = MagicMock(spec=serial.Serial)
+    mock_ser.is_open = True
+
+    def slow_close() -> None:
+        close_entered.set()
+        release_close.wait(timeout=2.0)
+        mock_ser.is_open = False
+
+    mock_ser.close.side_effect = slow_close
+
+    mgr = TimerManager(track_id=985, device=MICROWIZARD)
+    mgr._serial = mock_ser
+    mgr._state = TimerState.IDLE
+
+    stop_task = asyncio.create_task(mgr.stop())
+    await asyncio.to_thread(close_entered.wait, 1.0)
+    assert close_entered.is_set()
+
+    # Concurrent start_backend_direct while _close_serial is yielding
+    mgr.start_backend_direct("/dev/ttyUSB99")
+    release_close.set()
+    await stop_task
+
+    assert mgr._connect_task is None
+    assert mgr._configured_port is None
+    assert mgr._autodetect_enabled is False
+    assert mgr not in manager_module._PINNED_PORTS
+    assert mgr._state is TimerState.DISCONNECTED
+
+
+@pytest.mark.anyio
+async def test_cancelled_prepare_heat_in_connected_does_not_suppress_nudge():
+    """#139 #2: Cancelling prepare_heat during initialization_commands() from
+    CONNECTED must mark _init_sent_for_gen = _connect_generation so
+    nudge_if_unidentified() is never permanently suppressed."""
+    write_started = asyncio.Event()
+
+    async def slow_write(_data: bytes) -> None:
+        write_started.set()
+        await asyncio.sleep(10)
+
+    mgr = TimerManager(track_id=986, device=MICROWIZARD)
+    mgr.set_write_fn(slow_write)
+    mgr._state = TimerState.CONNECTED
+    mgr._connect_generation = 5
+    mgr._init_sent_for_gen = 4
+
+    task = asyncio.create_task(
+        mgr.prepare_heat(heat_id=20, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    )
+    await write_started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert mgr._state is TimerState.CONNECTED
+    assert mgr._init_sent_for_gen == mgr._connect_generation
+    await mgr.stop()

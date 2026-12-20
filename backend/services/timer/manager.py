@@ -919,7 +919,9 @@ class TimerManager:
                 self._running_since = None
                 self._pending_acks.clear()
                 self._stop_gate_polling()
-                if self._state in (
+                if self._state is TimerState.CONNECTED:
+                    self._init_sent_for_gen = self._connect_generation
+                elif self._state in (
                     TimerState.ARMED,
                     TimerState.READY,
                     TimerState.RUNNING,
@@ -1019,7 +1021,9 @@ class TimerManager:
                 self._running_since = None
                 self._pending_acks.clear()
                 self._stop_gate_polling()
-                if self._state in (
+                if self._state is TimerState.CONNECTED:
+                    self._init_sent_for_gen = self._connect_generation
+                elif self._state in (
                     TimerState.ARMED,
                     TimerState.READY,
                     TimerState.RUNNING,
@@ -1679,7 +1683,15 @@ class TimerManager:
                 on_ready()
 
         if is_reboot:
-            await asyncio.sleep(1.0)
+            try:
+                await asyncio.sleep(1.0)
+            except asyncio.CancelledError:
+                if (
+                    self._connect_generation == gen
+                    and self._state is TimerState.CONNECTED
+                ):
+                    self._init_sent_for_gen = gen
+                raise
 
         async with self._event_lock:
             await self._send_connect_commands_locked(gen, rearm_if_active=True)
@@ -4010,22 +4022,6 @@ class TimerManager:
             await _safe_cancel_and_await(child, cancel=False)
 
         self._direct_port = None
-        if cancel_connect_task:
-            # Re-drain any connect task spawned synchronously while awaiting above.
-            while True:
-                connect_task = self._connect_task
-                self._connect_task = None
-                closing = list(self._closing_connect_tasks)
-                self._closing_connect_tasks.clear()
-                if connect_task is None and not closing:
-                    break
-                await _safe_cancel_and_await(connect_task)
-                for closing_task in closing:
-                    await _safe_cancel_and_await(closing_task, cancel=False)
-            self._configured_port = None
-            self._configured_profile = None
-            self._autodetect_enabled = False
-            _PINNED_PORTS.pop(self, None)
 
         ser = self._serial
         self._serial = None
@@ -4040,6 +4036,28 @@ class TimerManager:
             await self._handle_disconnect_locked()
         except asyncio.CancelledError:
             cancelled_during_stop = True
+
+        if cancel_connect_task:
+            # Final drain AFTER `_close_serial` and `_handle_disconnect_locked`
+            # so a concurrent `start_backend_direct()` called while `ser.close()`
+            # yielded cannot resurrect a stopped manager or leak `_PINNED_PORTS`.
+            while True:
+                connect_task = self._connect_task
+                self._connect_task = None
+                closing = list(self._closing_connect_tasks)
+                self._closing_connect_tasks.clear()
+                if connect_task is None and not closing:
+                    break
+                await _safe_cancel_and_await(connect_task)
+                for closing_task in closing:
+                    await _safe_cancel_and_await(closing_task, cancel=False)
+            self._backend_direct_generation += 1
+            self._configured_port = None
+            self._configured_profile = None
+            self._autodetect_enabled = False
+            self._last_failed_usb_ports = None
+            self._autodetect_retry_after = 0.0
+            _PINNED_PORTS.pop(self, None)
 
         if cancelled_during_stop:
             raise asyncio.CancelledError
