@@ -334,6 +334,7 @@ class TimerManager:
         self._configured_port: str | None = None
         self._configured_profile: TimerProfile | None = None
         self._direct_port: str | None = None
+        self._direct_opening: bool = False
         self._watchdog_task: asyncio.Task[Any] | None = None
         self._idle_flush_task: asyncio.Task[Any] | None = None
         self._lane_count_task: asyncio.Task[Any] | None = None
@@ -1260,6 +1261,9 @@ class TimerManager:
         self._last_error = f"Timer did not confirm arming: {reason}"
         self._active_heat_id = None
         self._active_heat_kind = None
+        self._results_heat_id = None
+        self._racer_by_lane = {}
+        self._racer_mapping_known = False
         self._lane_mask = 0
         self._running_since = None
         self._test_run = False
@@ -1631,8 +1635,18 @@ class TimerManager:
 
         if is_reboot:
             # Give hardware a moment to settle after a reboot signal without
-            # holding `_event_lock`.
-            await asyncio.sleep(1.0)
+            # holding `_event_lock`. If cancelled during settle while still on
+            # this generation in CONNECTED, mark init sent so
+            # `nudge_if_unidentified` is never permanently suppressed.
+            try:
+                await asyncio.sleep(1.0)
+            except asyncio.CancelledError:
+                if (
+                    self._connect_generation == gen
+                    and self._state is TimerState.CONNECTED
+                ):
+                    self._init_sent_for_gen = gen
+                raise
 
         async with self._event_lock:
             await self._send_connect_commands_locked(gen)
@@ -3380,6 +3394,9 @@ class TimerManager:
             self._stop_gate_polling()
             self._cancel_arm_ack_watch()
             self._cancel_reboot_task()
+            self._cancel_lane_count_task()
+            self._pending_acks.clear()
+            self._recent_tx_commands.clear()
             self._buf = b""
 
             old_serial = self._serial
@@ -3390,9 +3407,17 @@ class TimerManager:
             finally:
                 self._release_claimed_port()
 
+            # Move out of any live state before releasing `_event_lock` for the
+            # blocking port open so commands cannot silently hit `_noop_write`
+            # and `_begin_connect_locked` does not mistake a normal reconnect
+            # for an in-place reboot. Preserve FAULT across watchdog retries.
+            if self._state not in (TimerState.DISCONNECTED, TimerState.FAULT):
+                await self._transition(TimerState.DISCONNECTED)
+
             self._connect_generation += 1
             open_gen = self._connect_generation
             device = self._device
+            self._direct_opening = True
 
         # Open outside `_event_lock` with a lock-guarded handle box so a
         # cancellation at any point — mid-open or while acquiring `_event_lock`
@@ -3446,6 +3471,8 @@ class TimerManager:
                 if not self._watchdog_task:
                     self._watchdog_task = asyncio.create_task(self._watchdog_loop())
             return
+        finally:
+            self._direct_opening = False
 
         installed = False
         try:
@@ -3462,7 +3489,6 @@ class TimerManager:
                     return
 
                 self._serial = ser
-                installed = True
                 self._claimed_port = port
                 _CLAIMED_PORTS[self] = port
                 self.set_write_fn(self._make_serial_writer())
@@ -3475,16 +3501,31 @@ class TimerManager:
                 if not self._watchdog_task:
                     self._watchdog_task = asyncio.create_task(self._watchdog_loop())
 
+                installed = True
                 logger.info(
                     "Timer %d: Started direct serial mode on %s", self._track_id, port
                 )
         except BaseException:
             if not installed:
-                await self._close_serial(ser)
+                if self._serial is ser:
+                    self._serial = None
+                    self._write_fn = self._noop_write
+                try:
+                    await self._close_serial(ser)
+                finally:
+                    self._release_claimed_port()
             raise
 
         if is_reboot:
-            await asyncio.sleep(1.0)
+            try:
+                await asyncio.sleep(1.0)
+            except asyncio.CancelledError:
+                if (
+                    self._connect_generation == gen
+                    and self._state is TimerState.CONNECTED
+                ):
+                    self._init_sent_for_gen = gen
+                raise
 
         async with self._event_lock:
             await self._send_connect_commands_locked(gen, rearm_if_active=True)
@@ -3740,6 +3781,7 @@ class TimerManager:
                     if (
                         (self._configured_port or self._autodetect_enabled)
                         and self._device.requires_serial
+                        and not self._direct_opening
                         and (not self._serial or not self._serial.is_open)
                         and (self._connect_task is None or self._connect_task.done())
                     ):
@@ -3767,6 +3809,7 @@ class TimerManager:
                         async with self._event_lock:
                             if (
                                 self._device.requires_serial
+                                and not self._direct_opening
                                 and (not self._serial or not self._serial.is_open)
                                 and (
                                     self._connect_task is None

@@ -3498,3 +3498,90 @@ async def test_connect_direct_drains_closing_connect_tasks():
 
     assert observed_done_at_open == [True]
     await mgr.stop()
+
+
+# ===========================================================================
+# Round 14 regression tests (#120, #121, #122)
+# ===========================================================================
+
+
+@pytest.mark.anyio
+async def test_connect_direct_transitions_to_disconnected_and_guards_watchdog():
+    """#122 #1: connect_direct() must transition live states to DISCONNECTED
+    before releasing _event_lock for _open_port (preventing silent _noop_write
+    drops and spurious 1.0s is_reboot stalls) and set _direct_opening=True
+    while opening so _watchdog_loop cannot launch a competing open."""
+    import threading
+
+    open_entered = threading.Event()
+    release_open = threading.Event()
+
+    mock_ser = MagicMock(spec=serial.Serial)
+    mock_ser.is_open = True
+    mock_ser.read.return_value = b""
+    mock_ser.in_waiting = 0
+
+    def slow_open(*_args: object, **_kwargs: object) -> object:
+        open_entered.set()
+        release_open.wait(timeout=2.0)
+        return mock_ser
+
+    mgr = TimerManager(track_id=980, device=MICROWIZARD)
+    mgr._state = TimerState.IDLE
+    mgr._pending_acks.append((1, b"LR", re.compile(b"OK"), 999999.0))
+
+    with patch.object(manager_module.serial, "Serial", side_effect=slow_open):
+        task = asyncio.create_task(mgr.connect_direct("/dev/ttyUSB10"))
+        await asyncio.to_thread(open_entered.wait, 1.0)
+        assert open_entered.is_set()
+        # While _open_port is in flight: DISCONNECTED, _direct_opening=True,
+        # stale acks cleared, and prepare_heat(guard_running=True) refuses.
+        assert mgr._state is TimerState.DISCONNECTED
+        assert mgr._direct_opening is True
+        assert not mgr._pending_acks
+        armed = await mgr.prepare_heat(
+            heat_id=5,
+            kind=models.HeatKind.OFFICIAL,
+            lane_mask=0b11,
+            guard_running=True,
+        )
+        assert armed is False
+        release_open.set()
+        # Must finish promptly without a spurious 1.0s is_reboot sleep.
+        await asyncio.wait_for(task, timeout=0.6)
+
+    assert mgr._direct_opening is False
+    assert mgr._state is TimerState.CONNECTED
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_arm_confirmation_failed_clears_results_overlay_metadata():
+    """#120 NB1: _arm_confirmation_failed must clear _results_heat_id,
+    _racer_by_lane, and _racer_mapping_known."""
+    mgr = TimerManager(track_id=981, device=MICROWIZARD)
+    mgr._state = TimerState.ARMED
+    mgr._active_heat_id = 12
+    mgr._results_heat_id = 12
+    mgr._racer_by_lane = {1: 101}
+    mgr._racer_mapping_known = True
+
+    async with mgr._event_lock:
+        await mgr._arm_confirmation_failed("timeout")
+
+    assert mgr._state is TimerState.FAULT
+    assert mgr._active_heat_id is None
+    assert mgr._results_heat_id is None
+    assert mgr._racer_by_lane == {}
+    assert mgr._racer_mapping_known is False
+    await mgr.stop()
+
+
+def test_timer_test_report_is_async_coroutine():
+    """#122 NB1: timer_test_report must be async def so it reads TimerManager
+    state on the event loop instead of concurrently from a worker threadpool."""
+    import inspect
+
+    from backend.api.main import timer_test_report
+
+    assert inspect.iscoroutinefunction(timer_test_report)

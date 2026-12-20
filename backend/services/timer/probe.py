@@ -209,6 +209,8 @@ def _read_probe_chunk(
     """Read 1 byte immediately, then drain any buffered `in_waiting` bytes."""
     if io_lock is not None:
         with io_lock:
+            if not connection.is_open:
+                return b""
             data = connection.read(1)
             if not data:
                 return b""
@@ -216,6 +218,8 @@ def _read_probe_chunk(
             if isinstance(waiting, int) and waiting > 0:
                 data += connection.read(min(waiting, CHUNK))
             return data
+    if not connection.is_open:
+        return b""
     data = connection.read(1)
     if not data:
         return b""

@@ -76,6 +76,13 @@ const portOptions = (msg: ConfigureMessage) => ({
     parity: PARITY[msg.parity ?? 'N'] ?? 'none',
 });
 
+const RECOVERABLE_SERIAL_ERRORS = new Set([
+    'BreakError',
+    'FramingError',
+    'ParityError',
+    'BufferOverrunError',
+]);
+
 export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [status, setStatus] = useState<ConnectionStatus>('disconnected');
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -91,11 +98,14 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const readerRef = useRef<SerialReader | null>(null);
     const readLoopRef = useRef<Promise<void> | null>(null);
     const readingRef = useRef(false);
-    // Serialized ws.onmessage queue + per-connection state so teardown awaits
-    // in-flight port.open() / writer.write() before calling port.close(), and
-    // stale onclose/onerror handlers cannot clobber a newer connection or local error.
+    // Serialized ws.onmessage queue, in-flight teardown promise, and per-connection
+    // state so teardown awaits in-flight port.open() / writer.write() / port.close()
+    // before a new connect() reopens the port, and stale handlers cannot clobber
+    // a newer connection or local error.
     const messageQueueRef = useRef<Promise<void>>(Promise.resolve());
+    const teardownPromiseRef = useRef<Promise<void>>(Promise.resolve());
     const connClosedRef = useRef<{ closed: boolean; hasError: boolean }>({ closed: true, hasError: false });
+    const unmountedRef = useRef(false);
 
     const isSupported = typeof navigator !== 'undefined' && 'serial' in navigator;
 
@@ -120,6 +130,17 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     }));
                 }
             } catch (err: unknown) {
+                const name = err instanceof Error ? err.name : (err as { name?: string })?.name;
+                if (
+                    name
+                    && RECOVERABLE_SERIAL_ERRORS.has(name)
+                    && readingRef.current
+                    && port.readable
+                    && ws.readyState === WebSocket.OPEN
+                ) {
+                    console.warn(`Recoverable serial read error (${name}), resuming read loop`);
+                    continue;
+                }
                 console.error('Serial read error:', err);
                 break;
             } finally {
@@ -153,39 +174,58 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }, []);
 
     const disconnect = useCallback(async () => {
-        // Mark the active connection closed first so any queued ws.onmessage
-        // callback aborts before opening/writing, then await the in-flight
-        // messageQueue (so no writer holds port.writable) and stopReading()
-        // before closing the port.
+        // Mark and rotate the active connection token first so any pending
+        // connect() (awaiting getPorts/requestPort), queued ws.onmessage, or
+        // in-flight ws.onclose immediately yields; then await any prior teardown,
+        // messageQueue, and stopReading() before closing the port.
         connClosedRef.current.closed = true;
+        connClosedRef.current = { closed: true, hasError: false };
         if (wsRef.current) {
             wsRef.current.onclose = null;
             wsRef.current.onerror = null;
             wsRef.current.close();
         }
         wsRef.current = null;
-        await messageQueueRef.current.catch(() => {});
-        await stopReading();
-        try {
-            await portRef.current?.close();
-        } catch {
-            // Already gone, or never got past requestPort().
+        const prevTeardown = teardownPromiseRef.current;
+        const teardown = (async () => {
+            await prevTeardown.catch(() => {});
+            await messageQueueRef.current.catch(() => {});
+            await stopReading();
+            try {
+                await portRef.current?.close();
+            } catch {
+                // Already gone, or never got past requestPort().
+            }
+            portRef.current = null;
+        })();
+        teardownPromiseRef.current = teardown;
+        await teardown;
+        if (!unmountedRef.current) {
+            setStatus('disconnected');
+            setActiveTrackId(null);
         }
-        portRef.current = null;
-        setStatus('disconnected');
-        setActiveTrackId(null);
     }, [stopReading]);
 
     const connect = useCallback(async (trackId: number) => {
         if (!isSupported) return;
 
         // If already connected to the same track, do nothing
-        if (status === 'connected' && activeTrackId === trackId) return;
+        if (status === 'connected' && activeTrackId === trackId && !connClosedRef.current.closed) return;
 
-        // If connected to a different track, disconnect first
-        if (status !== 'disconnected') {
+        // Tear down any existing/pending connection or in-flight ws.onclose
+        // port close before opening a new session.
+        if (wsRef.current || portRef.current || !connClosedRef.current.closed || status !== 'disconnected') {
             await disconnect();
+        } else {
+            await teardownPromiseRef.current.catch(() => {});
         }
+        if (unmountedRef.current) return;
+
+        // Install a fresh per-connection token BEFORE awaiting getPorts() /
+        // requestPort() so a concurrent disconnect(), unmount, or second
+        // connect() supersedes this attempt cleanly.
+        const connState = { closed: false, hasError: false };
+        connClosedRef.current = connState;
 
         try {
             setStatus('connecting');
@@ -197,9 +237,11 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
             // otherwise prompt the user to select one.
             const serial = (navigator as unknown as { serial: SerialApi }).serial;
             const existingPorts = typeof serial.getPorts === 'function' ? await serial.getPorts() : [];
+            if (connClosedRef.current !== connState || unmountedRef.current) return;
             const port = existingPorts.length === 1
                 ? existingPorts[0]
                 : await serial.requestPort();
+            if (connClosedRef.current !== connState || unmountedRef.current) return;
 
             // 2. Open WebSocket
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -216,8 +258,6 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
             // Serialize ws.onmessage handling through a promise chain stored in
             // `messageQueueRef` so back-to-back `serial_tx` bursts never race
             // on `port.writable.getWriter()` and teardown awaits in-flight ops.
-            const connState = { closed: false, hasError: false };
-            connClosedRef.current = connState;
             messageQueueRef.current = Promise.resolve();
 
             const isLive = () =>
@@ -319,19 +359,21 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     wsRef.current = null;
                 }
                 // Wait for any in-flight configure / serial_tx to release locks
-                // before stopping the reader and closing the port.
-                await messageQueueRef.current.catch(() => {});
-                if (connClosedRef.current !== connState) return;
-                await stopReading();
-                if (connClosedRef.current !== connState) return;
-                try {
-                    await portRef.current?.close();
-                } catch {
-                    // The device is already gone; nothing left to release.
-                }
-                if (connClosedRef.current !== connState) return;
-                portRef.current = null;
-                setActiveTrackId(null);
+                // before stopping the reader and closing the port. Record the
+                // teardown promise so a quick reconnect awaits port.close().
+                const teardown = (async () => {
+                    await messageQueueRef.current.catch(() => {});
+                    await stopReading();
+                    try {
+                        await portRef.current?.close();
+                    } catch {
+                        // The device is already gone; nothing left to release.
+                    }
+                    portRef.current = null;
+                })();
+                teardownPromiseRef.current = teardown;
+                await teardown;
+                if (connClosedRef.current !== connState || unmountedRef.current) return;
                 // The server closes this socket with a reason for the role
                 // check, a track problem, or a second connection taking the
                 // timer over (#301) — surfaced here rather than discarded, so
@@ -339,27 +381,34 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                 // "disconnected". A reason-less close is the device going away,
                 // or this tab's own WebSocket.close() outside disconnect()
                 // (which detaches this handler before it closes the socket).
+                // Keep `activeTrackId` on error so the error stays scoped to
+                // the track that failed rather than bleeding onto other tracks.
                 if (event.reason) {
                     setErrorMsg(event.reason);
                     setStatus('error');
                 } else if (!connState.hasError) {
+                    setActiveTrackId(null);
                     setStatus('disconnected');
                 }
             };
 
             ws.onerror = () => {
-                if (connClosedRef.current !== connState) return;
+                if (connClosedRef.current !== connState || unmountedRef.current) return;
                 connState.hasError = true;
                 setErrorMsg('WebSocket connection failed');
                 setStatus('error');
             };
 
         } catch (err: unknown) {
+            if (connClosedRef.current !== connState || unmountedRef.current) return;
             const e = err as { name?: string };
             if (e.name === 'NotFoundError') {
+                connState.closed = true;
                 setStatus('disconnected');
                 setActiveTrackId(null);
             } else {
+                connState.closed = true;
+                connState.hasError = true;
                 setErrorMsg(errorText(err, 'The timer connection failed.'));
                 setStatus('error');
             }
@@ -372,8 +421,11 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
     // wait on it; the provider is unmounting for good, so nothing here reads
     // the result.
     useEffect(() => {
+        unmountedRef.current = false;
         return () => {
+            unmountedRef.current = true;
             connClosedRef.current.closed = true;
+            connClosedRef.current = { closed: true, hasError: false };
             readingRef.current = false;
             if (wsRef.current) {
                 wsRef.current.onclose = null;
@@ -381,7 +433,9 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                 wsRef.current.close();
             }
             wsRef.current = null;
+            const prevTeardown = teardownPromiseRef.current;
             void (async () => {
+                await prevTeardown.catch(() => {});
                 await messageQueueRef.current.catch(() => {});
                 await stopReading();
                 try {

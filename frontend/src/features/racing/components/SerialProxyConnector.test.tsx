@@ -45,7 +45,7 @@ describe('SerialProxyConnector, standalone (default, no `inline`)', () => {
     });
 
     it('nests the error notice inside the column container, above the button', () => {
-        mockProxy({ status: 'error', errorMsg: 'The timer connection failed.' });
+        mockProxy({ status: 'error', activeTrackId: 1, errorMsg: 'The timer connection failed.' });
         const { container } = render(<SerialProxyConnector trackId={1} />);
 
         const wrapper = container.querySelector('.proxy-connector-container');
@@ -59,7 +59,7 @@ describe('SerialProxyConnector, standalone (default, no `inline`)', () => {
     });
 
     it('renders the connected badge and the unsupported notice with unmodified classes', () => {
-        mockProxy({ status: 'connected' });
+        mockProxy({ status: 'connected', activeTrackId: 1 });
         const { container: connectedContainer } = render(<SerialProxyConnector trackId={1} />);
         const badge = connectedContainer.querySelector('.proxy-connector-status.connected');
         expect(badge).not.toBeNull();
@@ -86,7 +86,7 @@ describe('SerialProxyConnector, `inline` (Timer check\'s action row, #1299)', ()
     });
 
     it('renders the error notice as a sibling of the button, not nested inside a column', () => {
-        mockProxy({ status: 'error', errorMsg: 'The timer connection failed.' });
+        mockProxy({ status: 'error', activeTrackId: 1, errorMsg: 'The timer connection failed.' });
         const { container } = render(<SerialProxyConnector trackId={1} inline />);
 
         expect(container.querySelector('.proxy-connector-container')).toBeNull();
@@ -97,7 +97,7 @@ describe('SerialProxyConnector, `inline` (Timer check\'s action row, #1299)', ()
     });
 
     it('carries the inline modifier on the connected badge too — a real event spends most of its time here', () => {
-        mockProxy({ status: 'connected' });
+        mockProxy({ status: 'connected', activeTrackId: 1 });
         const { container } = render(<SerialProxyConnector trackId={1} inline />);
 
         const badge = container.querySelector('.proxy-connector-status.connected');
@@ -113,5 +113,13 @@ describe('SerialProxyConnector, `inline` (Timer check\'s action row, #1299)', ()
         const notice = container.querySelector('.proxy-connector-unsupported');
         expect(notice).not.toBeNull();
         expect(notice?.className).toBe('proxy-connector-unsupported proxy-connector-unsupported--inline');
+    });
+
+    it('scopes connected/error state to activeTrackId so other tracks can still connect', () => {
+        mockProxy({ status: 'connected', activeTrackId: 2 });
+        const { container } = render(<SerialProxyConnector trackId={1} />);
+
+        expect(container.querySelector('.proxy-connector-status.connected')).toBeNull();
+        expect(screen.getByRole('button', { name: /Connect Hardware Timer/ })).toBeInTheDocument();
     });
 });

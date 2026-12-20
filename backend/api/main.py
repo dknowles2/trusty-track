@@ -1114,7 +1114,7 @@ async def restore_backup(
 # `/api/...` and the Vite dev proxy strips the prefix before forwarding.
 @app.get("/timer-test/{track_id}/report")
 @app.get("/api/timer-test/{track_id}/report")
-def timer_test_report(
+async def timer_test_report(
     track_id: int, request: Request, db: Session = Depends(get_db)
 ) -> JSONResponse:
     """The timer test report, as a file the operator can attach to an issue (#235).
