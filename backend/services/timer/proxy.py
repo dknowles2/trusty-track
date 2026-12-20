@@ -197,6 +197,15 @@ class ProxySession:
         except Exception:
             logger.exception("Timer %d: proxy session failed", self._manager.track_id)
 
+    async def _fail_handover(self, reason: str) -> None:
+        """Report a handover error and close the proxy transport so the browser
+        cannot remain half-connected with `_probing = True`."""
+        await self._manager.report_error(reason)
+        close_fn = getattr(self._transport, "close", None)
+        if callable(close_fn):
+            with contextlib.suppress(Exception):
+                await close_fn(4000, reason[:120])
+
     async def _identify_then_hand_over(self) -> None:
         # Never probe other profiles while a heat is armed or running: other
         # profiles' probe/pre-probe commands (e.g. resets) would disrupt the
@@ -215,7 +224,7 @@ class ProxySession:
                     on_ready=self._finish_handover,
                 )
             else:
-                await self._manager.report_error(
+                await self._fail_handover(
                     f"Browser did not open the serial port for {current_device.name}"
                 )
             return
@@ -240,7 +249,7 @@ class ProxySession:
             return
 
         if self._transport_failed:
-            await self._manager.report_error(
+            await self._fail_handover(
                 f"Browser did not open or respond on the serial port for "
                 f"{self._fallback.name}"
             )
@@ -265,7 +274,7 @@ class ProxySession:
                 on_ready=self._finish_handover,
             )
         else:
-            await self._manager.report_error(
+            await self._fail_handover(
                 f"Browser did not open the serial port for {self._fallback.name}"
             )
 
@@ -390,9 +399,23 @@ class WebSocketTransport:
     timers.
     """
 
-    def __init__(self, send_json: JsonSender, track_id: int) -> None:
+    def __init__(
+        self,
+        send_json: JsonSender,
+        track_id: int,
+        *,
+        close_ws: Callable[[int, str], Awaitable[None]] | None = None,
+    ) -> None:
         self._send_json = send_json
         self._track_id = track_id
+        self._close_ws = close_ws
+
+    async def close(self, code: int = 4000, reason: str = "") -> None:
+        if self._close_ws is not None:
+            with contextlib.suppress(Exception):
+                await asyncio.wait_for(
+                    self._close_ws(code, reason), timeout=WS_SEND_TIMEOUT_SECONDS
+                )
 
     async def configure(self, profile: TimerProfile) -> None:
         # All four framing parameters, not just the baud rate: the Web Serial

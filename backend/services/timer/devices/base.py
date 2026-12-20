@@ -165,14 +165,17 @@ def seconds(raw: bytes) -> float:
     separated from the digits.
     """
     value = float(raw.strip(b"!").strip())
-    if not math.isfinite(value):
-        raise ValueError(f"Non-finite time value: {raw!r}")
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"Invalid time value: {raw!r}")
     return value
 
 
 def milliseconds(raw: bytes) -> float:
     """A time reported as a whole number of milliseconds."""
-    return int(raw) / 1000.0
+    value = int(raw) / 1000.0
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"Invalid millisecond time value: {raw!r}")
+    return value
 
 
 def place_symbol(raw: bytes) -> int:

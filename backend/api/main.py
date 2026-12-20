@@ -1474,7 +1474,9 @@ async def timer_websocket(websocket: WebSocket, track_id: int):
         # — is the session's. Do not install `transport.send` on the manager
         # before probing finishes, so background tasks cannot transmit bytes
         # onto the port while probing is switching framing.
-        transport = WebSocketTransport(websocket.send_json, track_id)
+        transport = WebSocketTransport(
+            websocket.send_json, track_id, close_ws=websocket.close
+        )
         # A track whose model the operator named skips the walk entirely (#143).
         session = ProxySession(manager, transport, chosen=chosen_profile)
         TIMER_WS_CONNECTIONS[track_id] = (websocket, session)

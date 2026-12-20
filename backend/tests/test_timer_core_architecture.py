@@ -2811,3 +2811,187 @@ async def test_abandoned_results_heat_id_rowid_reuse_blocked(db, timer_session_f
     assert mgr._results_heat_id is None
     assert mgr._pending_results == {}
     await mgr.stop()
+
+
+# ===========================================================================
+# Round 10 regression tests (#88, #89, #90)
+# ===========================================================================
+
+
+@pytest.mark.anyio
+async def test_blank_serial_port_normalized_to_none_keeps_autodetect_watchdog(
+    monkeypatch,
+):
+    """#89 #1: Passing serial_port='' (as SystemSettings.tsx submits) must
+    normalize to None so _autodetect_enabled stays True and _watchdog_task runs."""
+    monkeypatch.setattr(manager_module.probe, "usb_ports", lambda: [])
+
+    track_schema = schemas.TrackCreate(
+        name="Blank Port Track",
+        lane_count=4,
+        timer_type=models.TimerType.AUTO_DETECT_BACKEND,
+        serial_port="   ",
+    )
+    assert track_schema.serial_port is None
+
+    mgr = TimerManager(track_id=901, device=MICROWIZARD)
+    task = mgr.start_backend_direct("   ", None)
+    await task
+
+    assert mgr._configured_port is None
+    assert mgr._autodetect_enabled is True
+    assert mgr._watchdog_task is not None
+    assert not mgr._watchdog_task.done()
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_autodetect_exception_revives_watchdog_task(monkeypatch):
+    """#89 #2 / #90 #6: An unexpected OSError from probe.usb_ports() during
+    autodetect() must still revive _watchdog_task via _detection_failed."""
+
+    def exploding_ports():
+        raise OSError("udev sysfs transient error")
+
+    monkeypatch.setattr(manager_module.probe, "usb_ports", exploding_ports)
+
+    mgr = TimerManager(track_id=902, device=MICROWIZARD)
+    task = mgr.start_backend_direct(None, None)
+    await task
+
+    assert mgr._state is TimerState.DISCONNECTED
+    assert mgr._last_error is not None
+    assert "Auto-detection failed" in mgr._last_error
+    assert mgr._watchdog_task is not None
+    assert not mgr._watchdog_task.done()
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_stale_gate_poll_reply_after_rearm_does_not_fault_pdt(monkeypatch):
+    """#90 #1: An in-flight PDT gate-poll reply ('O') arriving right after
+    switching heats must be drained via _stale_gate_window_until rather than
+    popping the new heat's R -> K ack."""
+    from backend.services.timer.devices.derbynet import PDT
+
+    monkeypatch.setattr(manager_module, "ARM_ACK_WAIT_SECONDS", 0.15)
+    monkeypatch.setattr(manager_module, "ARM_ACK_POLL_SECONDS", 0.01)
+
+    async def fake_write(_data: bytes) -> None:
+        pass
+
+    mgr = TimerManager(track_id=903, device=PDT)
+    mgr.set_write_fn(fake_write)
+    mgr._state = TimerState.ARMED
+    mgr._active_heat_id = 1
+    mgr._lane_mask = 0b11
+    # Simulate an in-flight gate poll window right when operator switches heats
+    mgr._gate_window_until = asyncio.get_running_loop().time() + 0.5
+
+    await mgr.prepare_heat(heat_id=2, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    # Trailing 'O' reply from old gate poll arrives ahead of 'K' for new 'R'
+    await mgr.receive_bytes(b"O\nK\n")
+    await asyncio.sleep(0.20)
+
+    assert mgr._state is TimerState.ARMED
+    assert mgr._active_heat_id == 2
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_fast_connected_banner_respects_last_setup_sent_at_settle(monkeypatch):
+    """#88 #1 / #89 #3 / #90 #2: When CHAMP setup was just burst-written at t=0
+    and the banner arrives immediately (< LANE_COUNT_SETUP_SETTLE_SECONDS),
+    lane_count_query ('on') must wait out the settle window."""
+    monkeypatch.setattr(manager_module, "LANE_COUNT_SETUP_SETTLE_SECONDS", 0.06)
+
+    sent: list[bytes] = []
+
+    async def fake_write(data: bytes) -> None:
+        sent.append(data)
+
+    mgr = TimerManager(track_id=904, device=CHAMP)
+    mgr.set_write_fn(fake_write)
+    await mgr.handle_connect()
+    sent.clear()
+
+    # Fast banner arrives immediately after t=0 setup burst
+    await mgr.receive_bytes(b"eTekGadget SmartLine Timer\r\n")
+    assert mgr._state is TimerState.IDLE
+    # `on` has NOT been sent yet; setup replies ('3') are ignored
+    assert b"on\r" not in sent
+    await mgr.receive_bytes(b"3\r\n")
+    assert mgr._reported_lane_count is None
+
+    # After settle, `on` is sent and real lane count '4' is captured
+    await asyncio.sleep(0.09)
+    assert b"on\r" in sent
+    await mgr.receive_bytes(b"4\r\n")
+    assert mgr._reported_lane_count == 4
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_unsolicited_dtr_boot_banner_within_ttl_resends_setup():
+    """#90 #3: On a profile with on_connect=() (e.g. CHAMP), an unsolicited
+    boot banner arriving within 1.5s of connect with zero prior RX proves a
+    DTR bootloader reset swallowed t=0 setup, so setup must be re-sent."""
+    sent: list[bytes] = []
+
+    async def fake_write(data: bytes) -> None:
+        sent.append(data)
+
+    mgr = TimerManager(track_id=905, device=CHAMP)
+    mgr.set_write_fn(fake_write)
+    await mgr.handle_connect()
+    sent.clear()
+
+    # Unsolicited boot banner arrives immediately after open (within ACK_TTL_SECONDS)
+    await mgr.receive_bytes(b"eTekGadget SmartLine Timer\r\n")
+    assert mgr._state is TimerState.IDLE
+    assert len(sent) >= len(CHAMP.initialization_commands())
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_proxy_session_closes_transport_on_handover_failure():
+    """#90 #5: When ProxySession handover fails (e.g. browser never sends ready),
+    it must close the underlying WebSocket transport so no zombie WS stays open."""
+    from backend.services.timer.proxy import ProxySession
+
+    closed: list[tuple[int, str]] = []
+
+    class _FailingTransport:
+        async def configure(self, _profile):
+            pass
+
+        async def send(self, _data: bytes) -> None:
+            pass
+
+        async def close(self, code: int = 4000, reason: str = "") -> None:
+            closed.append((code, reason))
+
+    mgr = TimerManager(track_id=906, device=MICROWIZARD)
+    session = ProxySession(
+        mgr,
+        _FailingTransport(),
+        chosen=MICROWIZARD,
+        ready_seconds=0.02,
+    )
+    session.start()
+    assert session._task is not None
+    await session._task
+
+    assert closed and closed[0][0] == 4000
+    assert mgr._last_error is not None
+    await mgr.stop()
+
+
+def test_seconds_and_milliseconds_reject_negative_values():
+    """#90 NB5: seconds() and milliseconds() must reject negative times."""
+    from backend.services.timer.devices.base import milliseconds, seconds
+
+    with pytest.raises(ValueError):
+        seconds(b"-1.234")
+    with pytest.raises(ValueError):
+        milliseconds(b"-500")

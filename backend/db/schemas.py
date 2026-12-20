@@ -50,6 +50,15 @@ class TrackBase(BaseModel):
     #: `models.Track.lane_colors` and `domain.lane_colors`.
     lane_colors: list[str] = []
 
+    @field_validator("serial_port", mode="before")
+    @classmethod
+    def normalize_blank_serial_port(cls, value: object) -> object:
+        """Treat empty/whitespace serial_port strings as unset (`None`)."""
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or None
+        return value
+
     @field_validator("lane_count")
     @classmethod
     def lane_count_is_plausible(cls, value: int) -> int:

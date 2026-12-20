@@ -194,8 +194,19 @@ class BannerMatcher:
         return None
 
 
-def _read_probe_chunk(connection: ProbePort) -> bytes:
+def _read_probe_chunk(
+    connection: ProbePort, io_lock: threading.Lock | None = None
+) -> bytes:
     """Read 1 byte immediately, then drain any buffered `in_waiting` bytes."""
+    if io_lock is not None:
+        with io_lock:
+            data = connection.read(1)
+            if not data:
+                return b""
+            waiting = getattr(connection, "in_waiting", 0)
+            if isinstance(waiting, int) and waiting > 0:
+                data += connection.read(min(waiting, CHUNK))
+            return data
     data = connection.read(1)
     if not data:
         return b""
@@ -209,22 +220,31 @@ async def _banner_from(
     connection: ProbePort,
     profile: TimerProfile,
     response_seconds: float,
+    io_lock: threading.Lock | None = None,
 ) -> tuple[bytes | None, tuple[bytes, ...]]:
     """Send the probe and watch for the banner. Returns `(banner, lines)`."""
+
+    def _write_locked(payload: bytes) -> None:
+        if io_lock is not None:
+            with io_lock:
+                connection.write(payload)
+        else:
+            connection.write(payload)
+
     if profile.pre_probe:
         for command in profile.pre_probe:
-            await asyncio.to_thread(connection.write, profile.wire(command))
+            await asyncio.to_thread(_write_locked, profile.wire(command))
         await asyncio.sleep(PRE_PROBE_SETTLE_SECONDS)
 
     for command in profile.probe:
-        await asyncio.to_thread(connection.write, profile.wire(command))
+        await asyncio.to_thread(_write_locked, profile.wire(command))
 
     matcher = BannerMatcher(profile)
     deadline = time.monotonic() + response_seconds
 
     while time.monotonic() < deadline:
         before = time.monotonic()
-        chunk = await asyncio.to_thread(_read_probe_chunk, connection)
+        chunk = await asyncio.to_thread(_read_probe_chunk, connection, io_lock)
         if not chunk:
             if not connection.is_open:
                 break
@@ -321,10 +341,11 @@ async def detect(
                 break
 
             matched = False
+            io_lock = threading.Lock()
             try:
                 try:
                     banner, lines = await _banner_from(
-                        connection, profile, deadline_seconds
+                        connection, profile, deadline_seconds, io_lock
                     )
                 except Exception as error:
                     logger.info(
@@ -345,15 +366,24 @@ async def detect(
                     )
             finally:
                 if not matched:
-                    cancel_read = getattr(connection, "cancel_read", None)
-                    if callable(cancel_read):
-                        with contextlib.suppress(Exception):
-                            cancel_read()
+                    for cancel_attr in ("cancel_read", "cancel_write"):
+                        cancel_fn = getattr(connection, cancel_attr, None)
+                        if callable(cancel_fn):
+                            with contextlib.suppress(Exception):
+                                cancel_fn()
+
+                    def _close_locked(
+                        _conn: ProbePort = connection,
+                        _lock: threading.Lock = io_lock,
+                    ) -> None:
+                        with _lock:
+                            _conn.close()
+
                     # Shield close against cancellation so the worker thread
-                    # finishes releasing the POSIX exclusive FD before detect()
-                    # unwinds (preventing immediate EBUSY on the next open).
+                    # waits for aborted read/write threads to exit and finishes
+                    # releasing the POSIX exclusive FD before detect() unwinds.
                     close_task: asyncio.Task[Any] = asyncio.create_task(
-                        asyncio.to_thread(connection.close)
+                        asyncio.to_thread(_close_locked)
                     )
                     was_cancelled = False
                     while not close_task.done():

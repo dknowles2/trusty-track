@@ -3815,7 +3815,7 @@ def _build_heat_session(
         )
         if heat_race is not None and heat_race.track_id != track_id:
             pending_matches = False
-        elif status.racer_by_lane:
+        elif status.racer_mapping_known or status.racer_by_lane:
             stored_racers = {
                 lane.lane: lane.racer_id for lane in stored if lane.racer_id is not None
             }
