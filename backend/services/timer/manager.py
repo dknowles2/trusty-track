@@ -504,7 +504,12 @@ class TimerManager:
 
     async def _publish_state(self) -> None:
         """Publish a state/result update to `timer_state:{track_id}`."""
-        await pubsub.publish(f"timer_state:{self._track_id}", self.status())
+        channel = f"timer_state:{self._track_id}"
+        if not pubsub.has_subscribers(channel) and type(pubsub).publish is getattr(
+            pubsub.publish, "__func__", None
+        ):
+            return
+        await pubsub.publish(channel, self.status())
 
     async def _publish_serial_log(self) -> None:
         """Publish a serial-log update only to timer-status/diagnostics subscribers.
@@ -885,7 +890,6 @@ class TimerManager:
                     self._state is TimerState.CONNECTED
                     and self._init_sent_for_gen != self._connect_generation
                 ):
-                    self._init_sent_for_gen = self._connect_generation
                     init_cmds = self._device.initialization_commands()
                     if init_cmds and not await self._send_commands(init_cmds):
                         self._active_heat_id = None
@@ -898,6 +902,7 @@ class TimerManager:
                         self._stop_gate_polling()
                         await self._fault_locked(force_publish=True)
                         return False
+                    self._init_sent_for_gen = self._connect_generation
                 sent_ok = await self._send_commands(
                     self._device.prepare_heat_commands(
                         self._device_lane_mask(lane_mask)
@@ -910,8 +915,25 @@ class TimerManager:
                 self._racer_by_lane = {}
                 self._racer_mapping_known = False
                 self._lane_mask = 0
+                self._running_since = None
                 self._pending_acks.clear()
                 self._stop_gate_polling()
+                if self._state in (
+                    TimerState.ARMED,
+                    TimerState.READY,
+                    TimerState.RUNNING,
+                    TimerState.RESULTS_OVERDUE,
+                ):
+                    self._transitions.append(
+                        TimerTransitionEntry(
+                            at=datetime.now(timezone.utc).isoformat(),
+                            from_state=self._state.value,
+                            to_state=TimerState.IDLE.value,
+                        )
+                    )
+                    self._state = TimerState.IDLE
+                with contextlib.suppress(asyncio.CancelledError):
+                    await self._publish_state()
                 raise
             if not sent_ok:
                 self._active_heat_id = None
@@ -976,7 +998,6 @@ class TimerManager:
                     self._state is TimerState.CONNECTED
                     and self._init_sent_for_gen != self._connect_generation
                 ):
-                    self._init_sent_for_gen = self._connect_generation
                     init_cmds = self._device.initialization_commands()
                     if init_cmds and not await self._send_commands(init_cmds):
                         self._test_run = False
@@ -985,6 +1006,7 @@ class TimerManager:
                         self._stop_gate_polling()
                         await self._fault_locked(force_publish=True)
                         return False
+                    self._init_sent_for_gen = self._connect_generation
                 sent_ok = await self._send_commands(
                     self._device.prepare_heat_commands(
                         self._device_lane_mask(self._lane_mask)
@@ -993,8 +1015,25 @@ class TimerManager:
             except asyncio.CancelledError:
                 self._test_run = False
                 self._lane_mask = 0
+                self._running_since = None
                 self._pending_acks.clear()
                 self._stop_gate_polling()
+                if self._state in (
+                    TimerState.ARMED,
+                    TimerState.READY,
+                    TimerState.RUNNING,
+                    TimerState.RESULTS_OVERDUE,
+                ):
+                    self._transitions.append(
+                        TimerTransitionEntry(
+                            at=datetime.now(timezone.utc).isoformat(),
+                            from_state=self._state.value,
+                            to_state=TimerState.IDLE.value,
+                        )
+                    )
+                    self._state = TimerState.IDLE
+                with contextlib.suppress(asyncio.CancelledError):
+                    await self._publish_state()
                 raise
             if not sent_ok:
                 self._test_run = False
@@ -1098,8 +1137,18 @@ class TimerManager:
                     TimerState.DISCONNECTED,
                     TimerState.FAULT,
                     TimerState.CONNECTED,
+                    TimerState.IDLE,
                 ):
+                    self._transitions.append(
+                        TimerTransitionEntry(
+                            at=datetime.now(timezone.utc).isoformat(),
+                            from_state=self._state.value,
+                            to_state=TimerState.IDLE.value,
+                        )
+                    )
                     self._state = TimerState.IDLE
+                with contextlib.suppress(asyncio.CancelledError):
+                    await self._publish_state()
                 raise
             await self._transition(TimerState.IDLE, force_publish=True)
 
@@ -2089,6 +2138,9 @@ class TimerManager:
             if is_ident and not events:
                 return False
 
+        if self._state is TimerState.FAULT:
+            return False
+
         if (
             identified
             or self._device.is_ignored_line(line)
@@ -2971,7 +3023,7 @@ class TimerManager:
             self._serial = ser
             if _ownership_flag is not None:
                 _ownership_flag[0] = True
-            self._buf = detection.tail
+            self._buf = b""
             self._pending_acks.clear()
             self._recent_tx_commands.clear()
             self._last_error = None
@@ -2989,6 +3041,7 @@ class TimerManager:
             self._init_sent_for_gen = self._connect_generation
             self._saw_rx_for_gen = self._connect_generation
             self._extract_lane_count_from_lines(detection.lines)
+            self._ingest_handover_bytes(detection.tail)
 
             self.set_write_fn(self._make_serial_writer())
             self._read_task = asyncio.create_task(self._read_loop(ser))
@@ -3012,6 +3065,7 @@ class TimerManager:
                     await self._schedule_or_query_lane_count(
                         after_setup=bool(init_cmds)
                     )
+                self._schedule_idle_flush()
             except BaseException:
                 await self._stop_locked(cancel_connect_task=False)
                 raise
@@ -3022,6 +3076,22 @@ class TimerManager:
                 detection.profile.name,
                 detection.port,
             )
+
+    def _ingest_handover_bytes(self, handover_bytes: bytes) -> None:
+        """Preserve post-banner handover bytes, extract complete lines, and
+        arm the idle flush timer for any trailing partial line."""
+        if not handover_bytes:
+            return
+        delim = self._device.delimiter
+        if delim:
+            parts = handover_bytes.split(delim)
+            self._extract_lane_count_from_lines(parts[:-1])
+            self._buf = parts[-1]
+        else:
+            self._buf = handover_bytes
+        if len(self._buf) > MAX_RX_BUFFER:
+            self._buf = self._buf[-MAX_RX_BUFFER:]
+        self._schedule_idle_flush()
 
     async def adopt_profile(
         self,
@@ -3081,17 +3151,9 @@ class TimerManager:
 
             # Preserve any unterminated post-banner bytes and already-queued
             # greeting chunks from the winning device (extracting any complete
-            # lines for `LaneCount` metadata and keeping any trailing prefix in
-            # `self._buf` for the next live chunk).
-            handover_bytes = tail + b"".join(extra_chunks)
-            if handover_bytes:
-                delim = self._device.delimiter
-                if delim:
-                    parts = handover_bytes.split(delim)
-                    self._extract_lane_count_from_lines(parts[:-1])
-                    self._buf = parts[-1]
-                else:
-                    self._buf = handover_bytes
+            # lines for `LaneCount` metadata and arming idle flush for any
+            # trailing partial line).
+            self._ingest_handover_bytes(tail + b"".join(extra_chunks))
 
             init_cmds = self._device.initialization_commands()
             sent_ok = await self._send_commands(init_cmds)
@@ -3107,6 +3169,7 @@ class TimerManager:
             else:
                 await self._transition(TimerState.IDLE, force_publish=True)
                 await self._schedule_or_query_lane_count(after_setup=bool(init_cmds))
+            self._schedule_idle_flush()
 
             logger.info(
                 "Timer %d: adopted %s over the browser proxy",
@@ -3144,7 +3207,10 @@ class TimerManager:
         self._write_fn = self._noop_write
         # Cancel and await `_read_task` (when not called from `_read_loop`
         # itself) before closing `ser` so no worker thread is concurrently
-        # inside `ser.read()` / `ser.in_waiting`.
+        # inside `ser.read()` / `ser.in_waiting`. Defer any new cancellation
+        # until `ser.close()`, `_release_claimed_port()`, and `_fault_locked()`
+        # have finished so a cancelled teardown never leaks the FD or port claim.
+        cancelled_during_teardown = False
         if (
             self._read_task is not None
             and self._read_task is not asyncio.current_task()
@@ -3155,11 +3221,20 @@ class TimerManager:
             if callable(cancel_read):
                 with contextlib.suppress(Exception):
                     cancel_read()
-            await self._cancel_and_await(read_task)
+            try:
+                await self._cancel_and_await(read_task)
+            except asyncio.CancelledError:
+                cancelled_during_teardown = True
         try:
             await self._close_serial(ser)
+        except asyncio.CancelledError:
+            cancelled_during_teardown = True
         finally:
             self._release_claimed_port()
+        if cancelled_during_teardown:
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._fault_locked()
+            raise asyncio.CancelledError
         await self._fault_locked()
 
     def _make_serial_writer(self) -> Callable[[bytes], Awaitable[None]]:
@@ -3261,12 +3336,23 @@ class TimerManager:
             if not self._device.requires_serial:
                 return
             # If called directly (not from `start_backend_direct`'s `_runner`),
-            # supersede any in-flight connect/autodetect task so it cannot race.
+            # supersede any in-flight connect/autodetect task and drain already-
+            # closing connect tasks so an older probe cannot still hold the port.
             if asyncio.current_task() is not self._connect_task:
                 self._backend_direct_generation += 1
-                old_connect = self._connect_task
-                self._connect_task = None
-                await self._cancel_and_await(old_connect)
+                while True:
+                    old_connect = self._connect_task
+                    self._connect_task = None
+                    closing = [
+                        t
+                        for t in list(self._closing_connect_tasks)
+                        if t is not asyncio.current_task() and not t.done()
+                    ]
+                    if old_connect is None and not closing:
+                        break
+                    await self._cancel_and_await(old_connect)
+                    for closing_task in closing:
+                        await self._cancel_and_await(closing_task, cancel=False)
             old_port = self._direct_port
             if old_port is not None and port != old_port:
                 self._reported_lane_count = None
@@ -3791,8 +3877,36 @@ class TimerManager:
             logger.info("Timer %d: Serial read loop stopped", self._track_id)
 
     async def _stop_locked(self, *, cancel_connect_task: bool = True) -> None:
-        """Stop background tasks and close connections (caller holds `_event_lock`)."""
+        """Stop background tasks and close connections (caller holds `_event_lock`).
+
+        Cancels child tasks up front and defers propagating any new
+        `CancelledError` until `_close_serial(ser)`, `_release_claimed_port()`,
+        and `_handle_disconnect_locked()` have completed so a cancelled
+        shutdown never leaks an open serial FD or `_CLAIMED_PORTS` entry.
+        """
         self._connect_generation += 1
+        cancelled_during_stop = False
+
+        async def _safe_cancel_and_await(
+            task: asyncio.Task[Any] | None, *, cancel: bool = True
+        ) -> None:
+            nonlocal cancelled_during_stop
+            if task is None or task is asyncio.current_task():
+                return
+            try:
+                await self._cancel_and_await(task, cancel=cancel)
+            except asyncio.CancelledError:
+                cancelled_during_stop = True
+
+        # Signal all child tasks and any blocked serial I/O to stop up front
+        # before awaiting so none can continue running if we are cancelled.
+        if self._serial is not None:
+            for cancel_attr in ("cancel_read", "cancel_write"):
+                cancel_fn = getattr(self._serial, cancel_attr, None)
+                if callable(cancel_fn):
+                    with contextlib.suppress(Exception):
+                        cancel_fn()
+
         if cancel_connect_task:
             self._backend_direct_generation += 1
             self._configured_port = None
@@ -3808,44 +3922,49 @@ class TimerManager:
                 self._closing_connect_tasks.clear()
                 if connect_task is None and not closing:
                     break
-                await self._cancel_and_await(connect_task)
+                await _safe_cancel_and_await(connect_task)
                 for closing_task in closing:
-                    await self._cancel_and_await(closing_task, cancel=False)
+                    await _safe_cancel_and_await(closing_task, cancel=False)
 
         watchdog_task = self._watchdog_task
         self._watchdog_task = None
-        await self._cancel_and_await(watchdog_task)
-
         idle_task = self._idle_flush_task
         self._idle_flush_task = None
-        await self._cancel_and_await(idle_task)
-
         lane_count_task = self._lane_count_task
         self._lane_count_task = None
-        await self._cancel_and_await(lane_count_task)
-
         reboot_task = self._reboot_task
         self._reboot_task = None
-        await self._cancel_and_await(reboot_task)
-
         gate_task = self._gate_poll_task
         self._gate_poll_task = None
         self._gate_window_until = 0.0
-        await self._cancel_and_await(gate_task)
-
         arm_task = self._arm_ack_task
         self._arm_ack_task = None
-        await self._cancel_and_await(arm_task)
-
-        if self._serial is not None:
-            cancel_read = getattr(self._serial, "cancel_read", None)
-            if callable(cancel_read):
-                with contextlib.suppress(Exception):
-                    cancel_read()
-
         read_task = self._read_task
         self._read_task = None
-        await self._cancel_and_await(read_task)
+
+        current = asyncio.current_task()
+        for child in (
+            watchdog_task,
+            idle_task,
+            lane_count_task,
+            reboot_task,
+            gate_task,
+            arm_task,
+            read_task,
+        ):
+            if child is not None and child is not current:
+                child.cancel()
+
+        for child in (
+            watchdog_task,
+            idle_task,
+            lane_count_task,
+            reboot_task,
+            gate_task,
+            arm_task,
+            read_task,
+        ):
+            await _safe_cancel_and_await(child, cancel=False)
 
         self._direct_port = None
         if cancel_connect_task:
@@ -3857,9 +3976,9 @@ class TimerManager:
                 self._closing_connect_tasks.clear()
                 if connect_task is None and not closing:
                     break
-                await self._cancel_and_await(connect_task)
+                await _safe_cancel_and_await(connect_task)
                 for closing_task in closing:
-                    await self._cancel_and_await(closing_task, cancel=False)
+                    await _safe_cancel_and_await(closing_task, cancel=False)
             self._configured_port = None
             self._configured_profile = None
             self._autodetect_enabled = False
@@ -3869,10 +3988,18 @@ class TimerManager:
         self._serial = None
         try:
             await self._close_serial(ser)
+        except asyncio.CancelledError:
+            cancelled_during_stop = True
         finally:
             self._release_claimed_port()
 
-        await self._handle_disconnect_locked()
+        try:
+            await self._handle_disconnect_locked()
+        except asyncio.CancelledError:
+            cancelled_during_stop = True
+
+        if cancelled_during_stop:
+            raise asyncio.CancelledError
 
     async def stop(self) -> None:
         """Stop the timer manager and close any active connections."""

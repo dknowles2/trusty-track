@@ -6124,11 +6124,11 @@ class Mutation:
         if deleted:
             from backend.api.main import TIMER_MANAGERS, close_timer_ws
 
-            await close_timer_ws(id, reason="Track deleted", prune=True)
             timer_managers = info.context.get("timer_managers")
             if timer_managers is None:
                 timer_managers = TIMER_MANAGERS
             mgr = timer_managers.pop(id, None)
+            await close_timer_ws(id, reason="Track deleted", prune=True)
             if mgr:
                 await mgr.stop()
         return deleted
@@ -7168,8 +7168,8 @@ class Mutation:
                 continue
             from backend.api.main import close_timer_ws
 
-            await close_timer_ws(db_track.id, reason="Track deleted", prune=True)
             mgr = timer_managers.pop(db_track.id, None)
+            await close_timer_ws(db_track.id, reason="Track deleted", prune=True)
             if mgr:
                 await mgr.stop()
 

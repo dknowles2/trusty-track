@@ -3345,3 +3345,156 @@ async def test_watchdog_excludes_other_tracks_claimed_ports_from_autodetect():
         manager_module._CLAIMED_PORTS.pop(mgr2, None)
         await mgr1.stop()
         await mgr2.stop()
+
+
+# ===========================================================================
+# Round 13 regression tests (#112, #113, #114)
+# ===========================================================================
+
+
+@pytest.mark.anyio
+async def test_cancelled_prepare_heat_from_running_transitions_to_idle_and_publishes(
+    monkeypatch,
+):
+    """#113 #1 / #114 #3: Cancelling prepare_heat while transitioning from
+    RUNNING must reset state to IDLE (never leaving RUNNING with no heat),
+    leave _init_sent_for_gen unset if init_cmds were interrupted, and publish."""
+    write_started = asyncio.Event()
+    published: list[tuple[str, object]] = []
+
+    async def fake_publish(channel: str, payload: object) -> None:
+        published.append((channel, payload))
+
+    monkeypatch.setattr(manager_module.pubsub, "publish", fake_publish)
+
+    async def slow_write(_data: bytes) -> None:
+        write_started.set()
+        await asyncio.sleep(10)
+
+    mgr = TimerManager(track_id=970, device=MICROWIZARD)
+    mgr.set_write_fn(slow_write)
+    mgr._state = TimerState.RUNNING
+    mgr._active_heat_id = 10
+    mgr._lane_mask = 0b11
+    mgr._running_since = 123.0
+
+    t = asyncio.create_task(
+        mgr.prepare_heat(heat_id=11, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    )
+    await write_started.wait()
+    t.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await t
+
+    assert mgr._state is TimerState.IDLE
+    assert mgr._active_heat_id is None
+    assert mgr._running_since is None
+    assert published and published[-1][1].state == TimerState.IDLE.value
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_adopt_schedules_idle_flush_for_unterminated_handover_tail():
+    """#112 NB3 / #113 NB2 / #114 #4: adopt() must arm _idle_flush_task when
+    detection.tail contains an unterminated partial line on a profile with
+    line_idle_timeout_seconds."""
+    from dataclasses import replace
+
+    from backend.services.timer.devices.derbynet import THE_JUDGE
+    from backend.services.timer.probe import Detection
+
+    profile = replace(THE_JUDGE, line_idle_timeout_seconds=0.5)
+    mock_ser = MagicMock(spec=serial.Serial)
+    mock_ser.is_open = True
+    mock_ser.read.return_value = b""
+    mock_ser.in_waiting = 0
+
+    det = Detection(
+        port="/dev/ttyUSB9",
+        profile=profile,
+        banner=b"The Judge",
+        connection=mock_ser,
+        lines=(),
+        tail=b"Number of Lanes: 4",
+    )
+    mgr = TimerManager(track_id=971, device=profile)
+    await mgr.adopt(det)
+    assert mgr._buf == b"Number of Lanes: 4"
+    assert mgr._idle_flush_task is not None
+    await mgr.stop()
+
+
+@pytest.mark.anyio
+async def test_stop_cancelled_mid_child_await_still_closes_serial_and_releases_claim():
+    """#112 NB1 / #114 #5: Cancelling stop() while awaiting a child task must
+    still close self._serial, release _CLAIMED_PORTS, and disconnect."""
+    child_cancelling = asyncio.Event()
+    release_child = asyncio.Event()
+
+    async def slow_cleanup_child() -> None:
+        try:
+            await asyncio.sleep(10)
+        except asyncio.CancelledError:
+            child_cancelling.set()
+            await release_child.wait()
+            raise
+
+    mock_ser = MagicMock(spec=serial.Serial)
+    mock_ser.is_open = True
+    closed = False
+
+    def do_close() -> None:
+        nonlocal closed
+        closed = True
+        mock_ser.is_open = False
+
+    mock_ser.close.side_effect = do_close
+
+    mgr = TimerManager(track_id=972, device=MICROWIZARD)
+    mgr._serial = mock_ser
+    mgr._claimed_port = "/dev/ttyUSB8"
+    manager_module._CLAIMED_PORTS[mgr] = "/dev/ttyUSB8"
+    mgr._state = TimerState.IDLE
+    mgr._watchdog_task = asyncio.create_task(slow_cleanup_child())
+    await asyncio.sleep(0)
+
+    stop_task = asyncio.create_task(mgr.stop())
+    await child_cancelling.wait()
+    stop_task.cancel()
+    release_child.set()
+    with pytest.raises(asyncio.CancelledError):
+        await stop_task
+
+    assert closed is True
+    assert mgr._serial is None
+    assert mgr not in manager_module._CLAIMED_PORTS
+    assert mgr._state is TimerState.DISCONNECTED
+
+
+@pytest.mark.anyio
+async def test_connect_direct_drains_closing_connect_tasks():
+    """#112 NB2: Direct connect_direct() must await _closing_connect_tasks
+    before opening the port."""
+    closing_done = False
+
+    async def slow_closing() -> None:
+        nonlocal closing_done
+        await asyncio.sleep(0.05)
+        closing_done = True
+
+    mgr = TimerManager(track_id=973, device=MICROWIZARD)
+    t = asyncio.create_task(slow_closing())
+    mgr._closing_connect_tasks.add(t)
+    t.add_done_callback(mgr._closing_connect_tasks.discard)
+
+    observed_done_at_open: list[bool] = []
+
+    def fake_serial(*_args: object, **_kwargs: object) -> object:
+        observed_done_at_open.append(closing_done)
+        raise serial.SerialException("no device")
+
+    with patch.object(manager_module.serial, "Serial", side_effect=fake_serial):
+        await mgr.connect_direct("/dev/ttyUSB7")
+
+    assert observed_done_at_open == [True]
+    await mgr.stop()

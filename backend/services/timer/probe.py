@@ -346,9 +346,9 @@ async def detect(
                     profile.parity,
                 )
                 if connection is not None and framing != current_framing:
-                    await _shielded_close(connection, io_lock, port)
-                    connection = None
+                    conn, connection = connection, None
                     current_framing = None
+                    await _shielded_close(conn, io_lock, port)
                     io_lock = threading.Lock()
 
                 if connection is None:

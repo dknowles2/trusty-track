@@ -23,9 +23,14 @@ interface SerialReader {
     cancel: () => Promise<void>;
 }
 
+interface SerialWriter {
+    write: (data: Uint8Array) => Promise<void>;
+    releaseLock: () => void;
+}
+
 interface SerialPort {
     readable: { getReader: () => SerialReader };
-    writable: { getWriter: () => { write: (data: Uint8Array) => Promise<void>, releaseLock: () => void } };
+    writable: { getWriter: () => SerialWriter };
     open: (options: {
         baudRate: number;
         dataBits?: number;
@@ -86,10 +91,11 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const readerRef = useRef<SerialReader | null>(null);
     const readLoopRef = useRef<Promise<void> | null>(null);
     const readingRef = useRef(false);
-    // Serialized ws.onmessage queue + per-connection closed flag so teardown
-    // awaits in-flight port.open() / writer.write() before calling port.close().
+    // Serialized ws.onmessage queue + per-connection state so teardown awaits
+    // in-flight port.open() / writer.write() before calling port.close(), and
+    // stale onclose/onerror handlers cannot clobber a newer connection or local error.
     const messageQueueRef = useRef<Promise<void>>(Promise.resolve());
-    const connClosedRef = useRef<{ closed: boolean }>({ closed: true });
+    const connClosedRef = useRef<{ closed: boolean; hasError: boolean }>({ closed: true, hasError: false });
 
     const isSupported = typeof navigator !== 'undefined' && 'serial' in navigator;
 
@@ -104,9 +110,13 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     if (done) break;
                     const decoded = new TextDecoder().decode(value);
                     console.log('Serial PROXY RX:', decoded.replace(/\r/g, '\\r').replace(/\n/g, '\\n'));
+                    let binary = '';
+                    for (let i = 0; i < value.length; i += 8192) {
+                        binary += String.fromCharCode(...value.subarray(i, i + 8192));
+                    }
                     ws.send(JSON.stringify({
                         type: 'serial_rx',
-                        data: btoa(String.fromCharCode(...value))
+                        data: btoa(binary)
                     }));
                 }
             } catch (err: unknown) {
@@ -150,6 +160,7 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
         connClosedRef.current.closed = true;
         if (wsRef.current) {
             wsRef.current.onclose = null;
+            wsRef.current.onerror = null;
             wsRef.current.close();
         }
         wsRef.current = null;
@@ -205,7 +216,7 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
             // Serialize ws.onmessage handling through a promise chain stored in
             // `messageQueueRef` so back-to-back `serial_tx` bursts never race
             // on `port.writable.getWriter()` and teardown awaits in-flight ops.
-            const connState = { closed: false };
+            const connState = { closed: false, hasError: false };
             connClosedRef.current = connState;
             messageQueueRef.current = Promise.resolve();
 
@@ -247,6 +258,7 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                                 readLoopRef.current = startReading(port, ws);
                             } catch (err: unknown) {
                                 if (!isLive()) return;
+                                connState.hasError = true;
                                 setErrorMsg(
                                     errorText(err, 'The serial port could not be opened. Unplug the timer, plug it back in, and try again.'),
                                 );
@@ -255,12 +267,13 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                             }
                         } else if (msg.type === 'serial_tx') {
                             if (!port.writable) {
+                                connState.hasError = true;
                                 setErrorMsg('The serial port is no longer writable. Check the USB connection.');
                                 setStatus('error');
                                 ws.close();
                                 return;
                             }
-                            let writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
+                            let writer: SerialWriter | null = null;
                             try {
                                 writer = port.writable.getWriter();
                                 const data = Uint8Array.from(atob(msg.data), (c) => c.charCodeAt(0));
@@ -269,6 +282,7 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                                 await writer.write(data);
                             } catch (err: unknown) {
                                 if (isLive()) {
+                                    connState.hasError = true;
                                     setErrorMsg(
                                         errorText(err, 'Failed to write to the serial port. Check the USB connection.'),
                                     );
@@ -289,14 +303,17 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                     .catch((err: unknown) => {
                         console.error('Handshake: Unexpected message handler error:', err);
                         if (isLive()) {
+                            connState.hasError = true;
                             setErrorMsg(errorText(err, 'Unexpected serial proxy error.'));
                             setStatus('error');
                             ws.close();
                         }
                     });
+                return messageQueueRef.current;
             };
 
             ws.onclose = async (event: CloseEvent) => {
+                if (connClosedRef.current !== connState) return;
                 connState.closed = true;
                 if (wsRef.current === ws) {
                     wsRef.current = null;
@@ -304,12 +321,15 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                 // Wait for any in-flight configure / serial_tx to release locks
                 // before stopping the reader and closing the port.
                 await messageQueueRef.current.catch(() => {});
+                if (connClosedRef.current !== connState) return;
                 await stopReading();
+                if (connClosedRef.current !== connState) return;
                 try {
                     await portRef.current?.close();
                 } catch {
                     // The device is already gone; nothing left to release.
                 }
+                if (connClosedRef.current !== connState) return;
                 portRef.current = null;
                 setActiveTrackId(null);
                 // The server closes this socket with a reason for the role
@@ -322,12 +342,14 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                 if (event.reason) {
                     setErrorMsg(event.reason);
                     setStatus('error');
-                } else {
+                } else if (!connState.hasError) {
                     setStatus('disconnected');
                 }
             };
 
             ws.onerror = () => {
+                if (connClosedRef.current !== connState) return;
+                connState.hasError = true;
                 setErrorMsg('WebSocket connection failed');
                 setStatus('error');
             };
@@ -351,22 +373,26 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
     // the result.
     useEffect(() => {
         return () => {
+            connClosedRef.current.closed = true;
             readingRef.current = false;
+            if (wsRef.current) {
+                wsRef.current.onclose = null;
+                wsRef.current.onerror = null;
+                wsRef.current.close();
+            }
+            wsRef.current = null;
             void (async () => {
-                try {
-                    await readerRef.current?.cancel();
-                } catch {
-                    // Nothing to release.
-                }
-                wsRef.current?.close();
+                await messageQueueRef.current.catch(() => {});
+                await stopReading();
                 try {
                     await portRef.current?.close();
                 } catch {
                     // Already gone.
                 }
+                portRef.current = null;
             })();
         };
-    }, []);
+    }, [stopReading]);
 
     return (
         <SerialProxyContext.Provider value={{ status, errorMsg, activeTrackId, connect, disconnect, isSupported }}>
