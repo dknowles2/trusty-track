@@ -3660,3 +3660,57 @@ async def test_cancelled_prepare_heat_in_connected_does_not_suppress_nudge():
     assert mgr._state is TimerState.CONNECTED
     assert mgr._init_sent_for_gen == mgr._connect_generation
     await mgr.stop()
+
+
+# ===========================================================================
+# Round 17 regression test (#148)
+# ===========================================================================
+
+
+@pytest.mark.anyio
+async def test_cancelled_proxy_teardown_still_disconnects_manager_and_closes_ws():
+    """#148 #1: Cancelling close_timer_ws() / ProxySession.close() while
+    waiting on manager._event_lock must still complete handle_disconnect() and
+    ws.close() before propagating CancelledError."""
+    from backend.api import main as main_module
+    from backend.services.timer.proxy import ProxySession
+
+    class _DummyTransport:
+        async def configure(self, _profile: object) -> None:
+            pass
+
+        async def send(self, _data: bytes) -> None:
+            pass
+
+        async def close(self, code: int = 4000, reason: str = "") -> None:
+            pass
+
+    ws_closed: list[tuple[int, str]] = []
+
+    class _DummyWS:
+        async def close(self, code: int = 1000, reason: str = "") -> None:
+            ws_closed.append((code, reason))
+
+    mgr = TimerManager(track_id=990, device=MICROWIZARD)
+    mgr._state = TimerState.IDLE
+    session = ProxySession(mgr, _DummyTransport(), chosen=MICROWIZARD)
+    ws = _DummyWS()
+    main_module.TIMER_WS_CONNECTIONS[990] = (ws, session)  # type: ignore[assignment]
+
+    # Hold mgr._event_lock so session.close() blocks waiting for handle_disconnect()
+    await mgr._event_lock.acquire()
+    teardown_task = asyncio.create_task(
+        main_module.close_timer_ws(990, reason="Takeover")
+    )
+    await asyncio.sleep(0.02)
+    teardown_task.cancel()
+    await asyncio.sleep(0.02)
+    mgr._event_lock.release()
+
+    with pytest.raises(asyncio.CancelledError):
+        await teardown_task
+
+    assert mgr._state is TimerState.DISCONNECTED
+    assert ws_closed == [(4000, "Takeover")]
+    assert 990 not in main_module.TIMER_WS_CONNECTIONS
+    await mgr.stop()

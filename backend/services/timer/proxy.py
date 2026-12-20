@@ -163,27 +163,55 @@ class ProxySession:
 
         Marks the session closed immediately so any trailing in-flight
         ``on_bytes`` / ``on_ready`` calls are ignored, waits for the probing
-        task without swallowing caller cancellation, then disconnects the
-        manager. Idempotent if called more than once.
+        task and disconnects the manager without stranding state if the caller
+        is cancelled mid-teardown, then re-raises caller cancellation.
+        Idempotent if called more than once.
         """
         if self._closed:
             return
         self._closed = True
         task = self._task
         self._task = None
+        cancelled_exc: asyncio.CancelledError | None = None
         if task is not None:
             task.cancel()
             current = asyncio.current_task()
             cancelling_fn = getattr(current, "cancelling", None)
             cancelling_before = cancelling_fn() if callable(cancelling_fn) else 0
-            try:
-                await task
-            except asyncio.CancelledError:
-                if not task.done() or (
-                    callable(cancelling_fn) and cancelling_fn() > cancelling_before
-                ):
-                    raise
-        await self._manager.handle_disconnect()
+            while not task.done():
+                try:
+                    await asyncio.shield(task)
+                except asyncio.CancelledError as exc:
+                    if not task.done() or (
+                        callable(cancelling_fn) and cancelling_fn() > cancelling_before
+                    ):
+                        cancelled_exc = exc
+                except Exception:
+                    break
+            if task.done() and not task.cancelled():
+                with contextlib.suppress(Exception):
+                    task.exception()
+
+        try:
+            await self._manager.handle_disconnect()
+        except asyncio.CancelledError as exc:
+            cancelled_exc = exc
+            disconnect_task: asyncio.Task[None] = asyncio.create_task(
+                self._manager.handle_disconnect()
+            )
+            while not disconnect_task.done():
+                try:
+                    await asyncio.shield(disconnect_task)
+                except asyncio.CancelledError as exc2:
+                    cancelled_exc = exc2
+                except Exception:
+                    break
+            if disconnect_task.done() and not disconnect_task.cancelled():
+                with contextlib.suppress(Exception):
+                    disconnect_task.exception()
+
+        if cancelled_exc is not None:
+            raise cancelled_exc
 
     # ------------------------------------------------------------------ #
     # The walk                                                             #

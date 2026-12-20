@@ -17,6 +17,7 @@ import weakref
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 import pillow_heif
 from dotenv import load_dotenv
@@ -114,6 +115,43 @@ def _timer_ws_lock(track_id: int) -> asyncio.Lock:
     return lock
 
 
+async def _teardown_proxy_connection(
+    ws: WebSocket,
+    session: ProxySession,
+    *,
+    close_ws: bool = True,
+    code: int = 4000,
+    reason: str = "",
+) -> None:
+    """Close a popped proxy session and WebSocket without stranding either
+    if the caller is cancelled mid-teardown."""
+    cancelled_exc: asyncio.CancelledError | None = None
+    try:
+        await session.close()
+    except asyncio.CancelledError as exc:
+        cancelled_exc = exc
+    except Exception:
+        pass
+
+    if close_ws:
+        close_task: asyncio.Task[Any] = asyncio.create_task(
+            asyncio.wait_for(ws.close(code=code, reason=reason), timeout=5.0)
+        )
+        while not close_task.done():
+            try:
+                await asyncio.shield(close_task)
+            except asyncio.CancelledError as exc:
+                cancelled_exc = exc
+            except Exception:
+                break
+        if close_task.done() and not close_task.cancelled():
+            with suppress(Exception):
+                close_task.exception()
+
+    if cancelled_exc is not None:
+        raise cancelled_exc
+
+
 async def close_timer_ws(
     track_id: int, reason: str = "Timer reconfigured", *, prune: bool = False
 ) -> None:
@@ -123,10 +161,7 @@ async def close_timer_ws(
         existing = TIMER_WS_CONNECTIONS.pop(track_id, None)
         if existing is not None:
             ws, session = existing
-            with suppress(Exception):
-                await session.close()
-            with suppress(Exception):
-                await ws.close(code=4000, reason=reason)
+            await _teardown_proxy_connection(ws, session, code=4000, reason=reason)
     if prune:
         locks = _TIMER_WS_LOCKS_BY_LOOP.get(asyncio.get_running_loop())
         if locks is not None and not lock.locked():
@@ -152,10 +187,7 @@ async def reconfigure_timer_device(
             existing = TIMER_WS_CONNECTIONS.pop(track_id, None)
             if existing is not None:
                 ws, session = existing
-                with suppress(Exception):
-                    await session.close()
-                with suppress(Exception):
-                    await ws.close(code=4000, reason=reason)
+                await _teardown_proxy_connection(ws, session, code=4000, reason=reason)
         await manager.set_device(device)
 
 
@@ -1438,11 +1470,12 @@ async def timer_websocket(websocket: WebSocket, track_id: int):
                 "Timer %d: a new proxy connection is taking over from an existing one",
                 track_id,
             )
-            await prev_session.close()
-            with suppress(Exception):
-                await prev_websocket.close(
-                    code=4000, reason="Another connection took over this timer"
-                )
+            await _teardown_proxy_connection(
+                prev_websocket,
+                prev_session,
+                code=4000,
+                reason="Another connection took over this timer",
+            )
             # Re-verify manager identity after awaiting takeover teardown in
             # case restore_backup/shutdown cleared TIMER_MANAGERS meanwhile.
             if TIMER_MANAGERS.get(track_id) is not manager:
@@ -1484,7 +1517,7 @@ async def timer_websocket(websocket: WebSocket, track_id: int):
             current = TIMER_WS_CONNECTIONS.get(track_id)
             if current is not None and current[0] is websocket:
                 del TIMER_WS_CONNECTIONS[track_id]
-                await session.close()
+                await _teardown_proxy_connection(websocket, session, close_ws=False)
 
 
 #: The largest upload this route accepts, in bytes.
