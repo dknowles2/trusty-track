@@ -171,6 +171,73 @@ class TestMicroWizardIsIdentifiedBy:
         """Empty bytes do not identify the device."""
         assert self.device.is_identified_by(b"") is False
 
+    @pytest.mark.parametrize(
+        "banner_lines",
+        [
+            (
+                b"Copyright (C) 2004 Micro Wizard",
+                b"K1 Version 1.09D Serial Number 12345",
+            ),
+            (
+                b"COPYRIGHT (c) MICRO WIZARD 2002",
+                b"K2 Version 1.05a  Serial Number 29284",
+            ),
+            (
+                b"Copyright (c) Micro Wizard 2002-2005",
+                b"K3 Version 1.05A  Serial Number 15985",
+            ),
+            (
+                b"Copyright (c) Micro Wizard 2012",
+                b"K2F Version 2.3A  Serial Number 29284",
+            ),
+            (
+                b"Copyright (c) Micro Wizard 2012",
+                b"K3F Version 1.05A  Serial Number 15985",
+            ),
+            (
+                b"Copyright (c) Micro Wizard 2018",
+                b"Model: Q1 Version 1.0",
+            ),
+            (
+                b"Copyright (c) Micro Wizard 2020",
+                b"Model: Q2",
+            ),
+        ],
+    )
+    def test_prober_banner_matches_k_and_q_series(
+        self, banner_lines: tuple[bytes, bytes]
+    ):
+        """DerbyNet FastTrack parity: K1/K2/K3/K2F/K3F and Q1/Q2 banners match."""
+        line1, line2 = banner_lines
+        assert self.device.is_identified_by(line1) is True
+        assert self.device.is_identified_by(line2) is False
+        for pattern, line in zip(self.device.identification, banner_lines, strict=True):
+            assert pattern.search(line), f"{pattern.pattern!r} missed {line!r}"
+        assert self.device.parse_line(line2) == []
+        assert self.device.is_ignored_line(line2) is True
+
+    def test_lane_k_result_is_not_swallowed_by_version_matcher(self):
+        """`_VERSION` must not match `K=3.001!` (lane 11) before `_MULTI_LANE`."""
+        results = self.device.parse_line(b"K=3.001!")
+        assert results == [LaneResult(lane=11, time_seconds=3.001, place=1)]
+
+    def test_setup_resets_eliminator_mode_and_expects_star_ack(self):
+        """DerbyNet FastTrack parity: setup sends RE before N1/N2, acked by '*'."""
+        assert self.device.setup == (b"RE", b"N1", b"N2")
+        ack_pattern = self.device.expected_response_for(b"RE")
+        assert ack_pattern is not None
+        assert ack_pattern.search(b"*") is not None
+
+    def test_enhanced_n2_n3_ties_and_dnf_zero_times(self):
+        """Multi-lane matcher handles 4-decimal N2, >10s N3, ties, and 0.000 DNF."""
+        results = self.device.parse_line(b"A=3.0012! B=3.0012! C=12.345# D=0.000")
+        assert results == [
+            LaneResult(lane=1, time_seconds=3.0012, place=1),
+            LaneResult(lane=2, time_seconds=3.0012, place=1),
+            LaneResult(lane=3, time_seconds=12.345, place=3),
+            LaneResult(lane=4, time_seconds=0.0, place=0),
+        ]
+
 
 # ---------------------------------------------------------------------------
 # 2. TimerManager byte-framing tests

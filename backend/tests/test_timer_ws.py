@@ -72,6 +72,9 @@ async def test_timer_websocket_proxy_flow(client, proxy_track, db_session):
 
         # 4. Identified, so the setup commands go out and the manager is IDLE
         # without ever sitting in CONNECTED — the banner already happened.
+        re_msg = websocket.receive_json()
+        assert base64.b64decode(re_msg["data"]) == b"RE"
+
         n1_msg = websocket.receive_json()
         assert base64.b64decode(n1_msg["data"]) == b"N1"
 
@@ -203,6 +206,7 @@ async def _identify_microwizard(ws: _FakeProxyWebSocket) -> None:
         }
     )
 
+    assert base64.b64decode((await ws.recv())["data"]) == b"RE"
     assert base64.b64decode((await ws.recv())["data"]) == b"N1"
     assert base64.b64decode((await ws.recv())["data"]) == b"N2"
 

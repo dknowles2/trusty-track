@@ -207,7 +207,7 @@ async def test_an_identified_device_goes_straight_to_idle():
     assert manager._state == TimerState.IDLE
     # And the setup commands went out, so the device is in the output format
     # the profile's matchers expect.
-    assert browser.written == [b"RV", b"N1", b"N2"]
+    assert browser.written == [b"RV", b"RE", b"N1", b"N2"]
 
     await manager.stop()
 
@@ -262,7 +262,7 @@ async def test_nothing_identified_falls_back_to_the_assumed_profile():
     assert manager._state == TimerState.CONNECTED
     # The normal handshake, not the adoption shortcut: nothing has identified
     # itself, so the manager waits to hear something before believing it has.
-    assert browser.written == [b"RV", b"N1", b"N2"]
+    assert browser.written == [b"RV", b"RE", b"N1", b"N2"]
 
     await manager.stop()
 
