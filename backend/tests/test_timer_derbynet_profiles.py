@@ -671,16 +671,127 @@ async def test_newbold_out_of_order_lane_zero_dnf_before_real_results():
         5: LaneResult(lane=5, time_seconds=pytest.approx(0.0), place=0),
     }
 
-    # Also verify a single-line multi-lane burst with DNFs before real times.
+    # Also verify a single-line multi-lane burst with DNFs (including an extra
+    # unmasked bye-lane `0 0.000`) ahead of real times: named results in the
+    # same frame must be processed first so lane 3 is never clobbered.
     await manager.prepare_test_heat(5)
     manager._lane_mask = 0b11101
-    await manager.receive_bytes(b"0 0.000 0 0.000 1 3.333 3 1.111\n")
+    await manager.receive_bytes(b"0 0.000 0 0.000 0 0.000 1 3.333 3 1.111\n")
     assert manager._state is TimerState.IDLE
     assert manager._pending_results == {
         1: LaneResult(lane=1, time_seconds=pytest.approx(3.333), place=2),
         3: LaneResult(lane=3, time_seconds=pytest.approx(1.111), place=1),
         4: LaneResult(lane=4, time_seconds=pytest.approx(0.0), place=0),
         5: LaneResult(lane=5, time_seconds=pytest.approx(0.0), place=0),
+    }
+
+    # Malformed non-zero lane 0 (`0 2.500`) is rejected even when `_lane_mask == 0`.
+    manager._state = TimerState.ARMED
+    manager._lane_mask = 0
+    manager._pending_results = {}
+    await manager.receive_bytes(b" 0   2.500\n")
+    assert manager._state is TimerState.ARMED
+    assert manager._pending_results == {}
+    await manager.stop()
+
+
+@pytest.mark.parametrize("method_name", ["force_record", "force_results"])
+async def test_newbold_force_record_and_force_results_materialize_buffered_dnfs(
+    db_session, timer_session_factory, method_name: str
+):
+    """Both `force_record()` and `force_results()` materialize buffered
+    anonymous `0 0.000` DNFs for DNF-only heats and mixed partial test runs."""
+    from backend.db import crud, models
+    from backend.domain.lanes import Lane
+
+    org = models.Organization(name=f"Force Org {method_name}")
+    db_session.add(org)
+    db_session.flush()
+    track = models.Track(
+        name=f"Force Track {method_name}",
+        lane_count=3,
+        timer_type=models.TimerType.AUTO_DETECT_PROXY,
+        timer_profile=NEWBOLD.key,
+    )
+    db_session.add(track)
+    db_session.flush()
+    race = models.Race(
+        name=f"Force Race {method_name}", organization_id=org.id, track_id=track.id
+    )
+    db_session.add(race)
+    db_session.flush()
+    r1 = models.Racer(race_id=race.id, first_name="A", last_name="One", car_number=1)
+    r2 = models.Racer(race_id=race.id, first_name="B", last_name="Two", car_number=2)
+    db_session.add_all([r1, r2])
+    db_session.flush()
+    rnd = models.Round(race_id=race.id, round_number=1, name="R1")
+    db_session.add(rnd)
+    db_session.flush()
+    heat = models.Heat(
+        race_id=race.id,
+        round_id=rnd.id,
+        heat_number=1,
+        kind=models.HeatKind.OFFICIAL,
+    )
+    db_session.add(heat)
+    db_session.flush()
+    crud.set_heat_lanes(
+        heat,
+        [Lane(lane=1, racer_id=r1.id), Lane(lane=2, racer_id=r2.id)],
+    )
+    db_session.commit()
+
+    async def noop_write(_: bytes) -> None:
+        pass
+
+    manager = TimerManager(
+        track_id=track.id,
+        device=NEWBOLD,
+        session_factory=timer_session_factory,
+        lane_count=3,
+    )
+    await manager.connect_proxy(NEWBOLD, noop_write)
+
+    # 1) DNF-only partial official heat: 1 of 2 lanes reports `0 0.000`, then
+    # operator triggers force_record / force_results.
+    await manager.prepare_heat(
+        heat.id,
+        models.HeatKind.OFFICIAL,
+        lane_mask=0b11,
+        racer_by_lane={1: r1.id, 2: r2.id},
+    )
+    await manager.receive_bytes(b" 0   0.000\n")
+    assert manager._state is TimerState.RUNNING
+    assert manager._pending_results == {}
+    assert manager._anonymous_dnf_count == 1
+
+    await getattr(manager, method_name)()
+    assert manager._state is TimerState.IDLE
+    assert manager._anonymous_dnf_count == 0
+
+    db_session.expire_all()
+    recorded = db_session.query(models.Heat).filter(models.Heat.id == heat.id).one()
+    assert recorded.recorded_at is not None
+    lanes = crud.heat_lanes_of(db_session, recorded)
+    assert [(lane.lane, lane.time, lane.place) for lane in lanes] == [
+        (1, pytest.approx(0.0), None),
+        (2, None, None),
+    ]
+
+    # 2) Mixed partial bench test run: 1 named finish + 1 buffered `0 0.000`
+    # on a 3-lane run, then operator triggers force_record / force_results.
+    await manager.prepare_test_heat(3)
+    await manager.receive_bytes(b" 2   3.210\n 0   0.000\n")
+    assert manager._state is TimerState.RUNNING
+    assert set(manager._pending_results.keys()) == {2}
+    assert manager._anonymous_dnf_count == 1
+
+    await getattr(manager, method_name)()
+    assert manager._state is TimerState.IDLE
+    assert manager._anonymous_dnf_count == 0
+    assert manager._pending_results == {
+        1: LaneResult(lane=1, time_seconds=pytest.approx(0.0), place=0),
+        2: LaneResult(lane=2, time_seconds=pytest.approx(3.210), place=1),
     }
     await manager.stop()
 

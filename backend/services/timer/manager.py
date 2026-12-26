@@ -1429,6 +1429,13 @@ class TimerManager:
                 TimerState.FAULT,
             ):
                 return
+            if self.has_active_heat() and self._anonymous_dnf_count > 0:
+                expected_lanes = {
+                    i for i in range(1, 17) if self._lane_mask & (1 << (i - 1))
+                }
+                if expected_lanes:
+                    self._materialize_anonymous_dnfs(expected_lanes)
+                    self._recalculate_places()
             if self._test_run:
                 # A partial answer is still an answer for a bench test — a
                 # lane whose sensor never fires is exactly what the report
@@ -2305,6 +2312,19 @@ class TimerManager:
                 event_or_list if isinstance(event_or_list, list) else [event_or_list]
             )
             batch_results = len(events) > 1
+            if batch_results:
+                # Process named results ahead of anonymous lane-0 DNFs within
+                # the same parsed frame so an unmasked bye-lane `0 0.000`
+                # earlier in a burst cannot trigger early materialization and
+                # drop a named lane arriving later in the same line.
+                events = sorted(
+                    events,
+                    key=lambda e: (
+                        isinstance(e, LaneResult)
+                        and e.lane == 0
+                        and e.time_seconds <= 0
+                    ),
+                )
             saw_lane_result = False
             for event in events:
                 logger.info("Timer %d parsed event: %s", self._track_id, event)
@@ -2493,9 +2513,9 @@ class TimerManager:
                         await self._record_results()
                 return
 
-            # Filter unarmed lanes BEFORE transitioning ARMED/READY -> RUNNING
-            # so a phantom unarmed lane never moves the timer into RUNNING.
-            if expected_lanes and event.lane not in expected_lanes:
+            # Filter unarmed or invalid lanes BEFORE transitioning ARMED/READY
+            # -> RUNNING so a phantom lane never moves the timer into RUNNING.
+            if event.lane < 1 or (expected_lanes and event.lane not in expected_lanes):
                 logger.warning(
                     "Timer %d: LaneResult for unarmed lane %d, ignoring",
                     self._track_id,
