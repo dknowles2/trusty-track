@@ -14,6 +14,7 @@ import pytest
 from backend.db import models
 from backend.services.timer.devices import ALL_PROFILES, BILL_V
 from backend.services.timer.devices.base import (
+    DeviceError,
     GateClosed,
     GateOpen,
     LaneResult,
@@ -35,8 +36,29 @@ def test_it_is_in_the_registry():
     assert BILL_V in ALL_PROFILES
 
 
+def test_profile_framing_and_invariants():
+    assert BILL_V.baud_rate == 9600
+    assert BILL_V.data_bits == 8
+    assert BILL_V.stop_bits == 1
+    assert BILL_V.parity == "N"
+    assert BILL_V.delimiter == b"\n"
+    assert BILL_V.command_eol == b""
+    assert BILL_V.max_lanes == 2
+    assert BILL_V.gate_state_is_knowable is True
+    assert BILL_V.gate_open_starts_race is False
+    assert BILL_V.result_timeout_seconds == 10.0
+    assert BILL_V.pre_probe == ()
+    assert BILL_V.on_connect == ()
+    assert BILL_V.initialization_commands() == [b"R"]
+    assert BILL_V.abort_commands() == [b"R"]
+    assert BILL_V.force_results_commands() == []
+    assert BILL_V.releases_the_gate() is False
+    assert BILL_V.polls_the_gate() is False
+    assert BILL_V.acks == ()
+
+
 # ---------------------------------------------------------------------------
-# Identification
+# Identification & ignored lines
 # ---------------------------------------------------------------------------
 
 
@@ -44,7 +66,17 @@ def test_the_probe_answer_identifies_the_device():
     """`CC` is the documented probe; `@TM` is the documented answer."""
     assert BILL_V.probe == (b"CC",)
     assert BILL_V.is_identified_by(b"@TM") is True
+    assert BILL_V.is_identified_by(b"@TM extra") is False
     assert BILL_V.is_identified_by(b"anything else") is False
+
+
+def test_is_ignored_line_recognises_banner_and_fin_only():
+    assert BILL_V.is_ignored_line(b"@TM") is True
+    assert BILL_V.is_ignored_line(b"FIN") is True
+    assert BILL_V.is_ignored_line(b"  \r\n") is True
+    assert BILL_V.is_ignored_line(b"GSW") is False
+    assert BILL_V.is_ignored_line(b"TRK, 1") is False
+    assert BILL_V.is_ignored_line(b"RDY") is False
 
 
 # ---------------------------------------------------------------------------
@@ -90,8 +122,59 @@ def test_the_finish_order_digit_is_a_place_not_a_lane():
     assert lane2.time_seconds == pytest.approx(3.2451)
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        b"  Times:  1-3.2451   2-3.6782 \r\n",
+        b"Times:1-3.2451\t2-3.6782",
+    ],
+)
+def test_results_line_tolerates_whitespace_variations(line: bytes):
+    events = BILL_V.parse_line(line)
+    assert isinstance(events, list)
+    assert len(events) == 2
+    assert events[0] == LaneResult(lane=1, time_seconds=pytest.approx(3.2451), place=1)
+    assert events[1] == LaneResult(lane=2, time_seconds=pytest.approx(3.6782), place=2)
+
+
+def test_dnf_and_timeout_result_fragments_parse():
+    events = BILL_V.parse_line(b"Times: 0-0.0000 1-3.2451")
+    assert events == [
+        LaneResult(lane=1, time_seconds=0.0, place=0),
+        LaneResult(lane=2, time_seconds=pytest.approx(3.2451), place=1),
+    ]
+
+    timeout_events = BILL_V.parse_line(b"Times: 1-3.2451 0-10.0000")
+    assert timeout_events == [
+        LaneResult(lane=1, time_seconds=pytest.approx(3.2451), place=1),
+        LaneResult(lane=2, time_seconds=pytest.approx(10.0), place=0),
+    ]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        b"",
+        b"   \r\n",
+        b"nonsense",
+        b"Times:",
+        b"Times: ",
+        b"v1-2.3",
+        b"12-3.456",
+        b"-1-3.2451",
+        b"1-3.45.67",
+        b"1-3.2451s",
+        b"TRK, ",
+        b"TRK_OTHER",
+        b"TRK, a",
+    ],
+)
+def test_malformed_or_unknown_lines_are_not_recognised(line: bytes):
+    assert BILL_V.parse_line(line) is None
+
+
 # ---------------------------------------------------------------------------
-# Status lines
+# Status & hardware fault lines
 # ---------------------------------------------------------------------------
 
 
@@ -107,27 +190,25 @@ def test_racing_is_the_start_signal():
     assert one(BILL_V.parse_line(b"RAC")) == RaceStarted()
 
 
+def test_fin_is_recognised_and_silent():
+    """FIN carries no data of its own — the Times: line is what reports the
+    result — so it is recognised and produces nothing."""
+    assert BILL_V.parse_line(b"FIN") == []
+
+
 @pytest.mark.parametrize(
-    "line",
+    ("line", "expected_message"),
     [
-        # FIN carries no data of its own — the Times: line is what reports
-        # the result — so it is recognised and produces nothing.
-        b"FIN",
-        # GSW and TRK are fault conditions the current event vocabulary has
-        # no matcher for (see the module docstring in bill_v.py); recognised
-        # rather than left to read as an unidentified device.
-        b"GSW",
-        b"TRK",
-        b"TRK, 1",
-        b"TRK, 1, 2",
+        (b"GSW", "GSW"),
+        (b"TRK", "TRK"),
+        (b"TRK, 1", "TRK, 1"),
+        (b"TRK, 1, 2", "TRK, 1, 2"),
+        (b"TRK,1", "TRK,1"),
+        (b"TRK , 1", "TRK , 1"),
     ],
 )
-def test_status_lines_with_no_event_are_recognised_and_silent(line: bytes):
-    assert BILL_V.parse_line(line) == []
-
-
-def test_an_unknown_line_is_not_recognised():
-    assert BILL_V.parse_line(b"nonsense") is None
+def test_hardware_fault_lines_produce_device_error(line: bytes, expected_message: str):
+    assert BILL_V.parse_line(line) == DeviceError(message=expected_message)
 
 
 # ---------------------------------------------------------------------------
@@ -141,30 +222,194 @@ def test_masking_addresses_lanes_by_their_own_number():
     assert BILL_V.prepare_heat_commands(0b01) == [b"U", b"M2"]
     assert BILL_V.prepare_heat_commands(0b10) == [b"U", b"M1"]
     assert BILL_V.prepare_heat_commands(0b11) == [b"U"]
+    assert BILL_V.prepare_heat_commands(0b00) == [b"U", b"M1", b"M2"]
 
 
 # ---------------------------------------------------------------------------
-# A manager-level run
+# Manager-level integration
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.anyio
 async def test_a_full_run_is_armed_started_and_recorded():
-    """arm -> RAC -> Times: -> recorded, driven through the real manager
-    rather than synthetic events."""
-    manager = TimerManager(track_id=1, device=BILL_V)
+    """arm -> RDY -> NRD -> RDY -> RAC -> FIN -> Times: -> recorded, driven
+    through the real manager rather than synthetic events."""
+    manager = TimerManager(track_id=1, device=BILL_V, lane_count=2)
     manager._record_results = AsyncMock()
 
     await manager.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
     assert manager._state == TimerState.ARMED
 
-    await manager.receive_bytes(b"RAC\n")
+    await manager.receive_bytes(b"RDY\r\n")
+    assert manager._state == TimerState.READY
+
+    await manager.receive_bytes(b"NRD\r\n")
+    assert manager._state == TimerState.ARMED
+
+    await manager.receive_bytes(b"RDY\r\n")
+    assert manager._state == TimerState.READY
+
+    await manager.receive_bytes(b"RAC\r\n")
     assert manager._state == TimerState.RUNNING
 
-    await manager.receive_bytes(b"Times: 1-3.2451 2-3.6782\n")
+    await manager.receive_bytes(b"FIN\r\n")
+    assert manager._state == TimerState.RUNNING
+
+    await manager.receive_bytes(b"Times: 1-3.2451 2-3.6782\r\n")
 
     assert 1 in manager._pending_results
     assert 2 in manager._pending_results
     assert manager._pending_results[1].time_seconds == pytest.approx(3.2451)
     assert manager._pending_results[2].time_seconds == pytest.approx(3.6782)
     manager._record_results.assert_awaited_once()
+    await manager.stop()
+
+
+@pytest.mark.anyio
+async def test_masked_lane_result_is_ignored_and_armed_lane_records():
+    """When only lane 1 is armed (`0b01`), a 0-0.0000 placeholder for lane 2
+    is ignored and lane 1 records cleanly."""
+    manager = TimerManager(track_id=1, device=BILL_V, lane_count=2)
+    manager._record_results = AsyncMock()
+
+    await manager.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b01)
+    await manager.receive_bytes(b"RAC\n")
+    await manager.receive_bytes(b"Times: 1-3.2451 0-0.0000\n")
+
+    assert list(manager._pending_results.keys()) == [1]
+    assert manager._pending_results[1].time_seconds == pytest.approx(3.2451)
+    assert manager._pending_results[1].place == 1
+    manager._record_results.assert_awaited_once()
+    await manager.stop()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("fault_line", [b"GSW\r\n", b"TRK, 1\r\n"])
+async def test_hardware_fault_transitions_manager_to_fault_and_recovers_on_reset(
+    fault_line: bytes,
+):
+    sent: list[bytes] = []
+
+    async def fake_write(data: bytes) -> None:
+        sent.append(data)
+
+    manager = TimerManager(track_id=1, device=BILL_V, lane_count=2)
+    manager.set_write_fn(fake_write)
+    await manager.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    assert manager._state == TimerState.ARMED
+
+    await manager.receive_bytes(fault_line)
+    assert manager._state == TimerState.FAULT
+    assert manager._last_error == fault_line.strip().decode("ascii")
+    assert manager._active_heat_id is None
+    assert manager._lane_mask == 0
+
+    await manager.reset()
+    assert manager._state == TimerState.IDLE
+    assert manager._last_error is None
+    await manager.stop()
+
+
+@pytest.mark.anyio
+async def test_hardware_fault_while_connected_faults_without_marking_idle():
+    manager = TimerManager(track_id=1, device=BILL_V, lane_count=2)
+    manager._state = TimerState.CONNECTED
+
+    await manager.receive_bytes(b"TRK, 1, 2\n")
+    assert manager._state == TimerState.FAULT
+    assert manager._last_error == "TRK, 1, 2"
+    await manager.stop()
+
+
+@pytest.mark.anyio
+async def test_dtr_reset_settle_resends_setup_after_nudge_identifies_device():
+    """On an Arduino timer, opening the port toggles DTR and resets the MCU,
+    so the initial t=0 `R` setup command can be lost in the bootloader. Once a
+    later `CC` nudge elicits `@TM`, TimerManager must re-send `R` and move to
+    IDLE."""
+    sent: list[bytes] = []
+
+    async def fake_write(data: bytes) -> None:
+        sent.append(data)
+
+    manager = TimerManager(track_id=1, device=BILL_V, lane_count=2)
+    manager.set_write_fn(fake_write)
+
+    await manager.handle_connect()
+    assert manager._state == TimerState.CONNECTED
+    assert sent == [b"R"]
+
+    # Simulate bootloader finishing and watchdog nudging with CC.
+    await manager.nudge_if_unidentified()
+    assert sent == [b"R", b"CC"]
+
+    await manager.receive_bytes(b"@TM\r\n")
+    assert manager._state == TimerState.IDLE
+    # `R` was re-sent after identification because t=0 setup went unanswered.
+    assert sent == [b"R", b"CC", b"R"]
+    await manager.stop()
+
+
+@pytest.mark.anyio
+async def test_reconnect_mid_heat_rearms_armed_heat_after_identification():
+    sent: list[bytes] = []
+
+    async def fake_write(data: bytes) -> None:
+        sent.append(data)
+
+    manager = TimerManager(track_id=1, device=BILL_V, lane_count=2)
+    manager.set_write_fn(fake_write)
+
+    await manager.prepare_heat(heat_id=7, kind=models.HeatKind.OFFICIAL, lane_mask=0b01)
+    assert manager._state == TimerState.ARMED
+    assert sent == [b"U", b"M2"]
+
+    await manager.handle_disconnect()
+    assert manager._state == TimerState.DISCONNECTED
+    assert manager._active_heat_id == 7
+
+    sent.clear()
+    manager.set_write_fn(fake_write)
+    await manager.handle_connect()
+    assert manager._state == TimerState.CONNECTED
+    assert sent == [b"R"]
+
+    await manager.receive_bytes(b"@TM\r\n")
+    assert manager._state == TimerState.ARMED
+    # An unsolicited `@TM` after reconnect re-runs setup (`R`) before re-arming
+    # (`U`, `M2`) so a post-DTR-reset MCU always starts from a clean state.
+    assert sent == [b"R", b"R", b"U", b"M2"]
+    await manager.stop()
+
+
+@pytest.mark.anyio
+async def test_reconnect_mid_race_accepts_in_flight_results_without_resetting():
+    """If a heat is already running across a serial hiccup and `Times:` arrives
+    while CONNECTED, the manager must NOT send `R` or re-arm over the live
+    results."""
+    sent: list[bytes] = []
+
+    async def fake_write(data: bytes) -> None:
+        sent.append(data)
+
+    manager = TimerManager(track_id=1, device=BILL_V, lane_count=2)
+    manager.set_write_fn(fake_write)
+    manager._record_results = AsyncMock()
+
+    await manager.prepare_heat(heat_id=8, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    await manager.receive_bytes(b"RAC\n")
+    assert manager._state == TimerState.RUNNING
+
+    # Simulate reconnect mid-race before results arrive.
+    sent.clear()
+    manager._state = TimerState.CONNECTED
+    manager._connect_generation += 1
+    manager._init_sent_for_gen = 0
+
+    await manager.receive_bytes(b"Times: 1-3.1111 2-3.2222\n")
+    # Must NOT have sent setup `R` or re-arm `U` over the live result!
+    assert sent == []
+    assert manager._pending_results[1].time_seconds == pytest.approx(3.1111)
+    assert manager._pending_results[2].time_seconds == pytest.approx(3.2222)
+    manager._record_results.assert_awaited_once()
+    await manager.stop()
