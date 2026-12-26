@@ -102,6 +102,15 @@ check_absent_from_dpkg() {
 	fi
 }
 
+check_absent_path() {
+	local path="$1" desc="$2"
+	if [[ -e "$ROOTFS$path" || -L "$ROOTFS$path" ]]; then
+		fail "$desc ($path is still present)"
+	else
+		ok "$desc"
+	fi
+}
+
 echo "== The app is actually in there =="
 check_file /opt/trustytrack/frontend/dist/index.html "frontend build is present"
 check_executable /opt/trustytrack/backend/venv/bin/python3 "venv's python3 is present and executable"
@@ -119,6 +128,7 @@ done
 check_absent_from_dpkg nodejs
 check_absent_from_dpkg npm
 check_absent_from_dpkg git
+check_absent_path /opt/trustytrack/frontend/node_modules "frontend node_modules is absent"
 
 echo
 if [[ "$FAILURES" -gt 0 ]]; then
