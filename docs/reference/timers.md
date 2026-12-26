@@ -8,7 +8,7 @@ walkthrough, see [Connecting a Hardware Timer](../hardware-timer.md).
 
 | Timer | Found automatically? | How well tested |
 | --- | --- | --- |
-| **Micro Wizard K1 / K2 / K3** (FastTrack) | Yes | Checked against recordings of a real device |
+| **Micro Wizard K1 / K2 / K3 / Q1 / Q2** (FastTrack) | Yes | Checked against recordings of a real device |
 | Derby Timer | Yes | Checked against recordings of a real device |
 | PDT | Yes | Checked against recordings of a real device |
 | Bert Drake | Yes | Protocol documentation only |
@@ -172,7 +172,7 @@ claims**, once it has identified itself:
 
 | Model | Indicates timing started | Countdown clock | Photo-finish trigger |
 | --- | --- | --- | --- |
-| Micro Wizard K1 / K2 / K3 (FastTrack) | Yes | Yes | No |
+| Micro Wizard K1 / K2 / K3 / Q1 / Q2 (FastTrack) | Yes | Yes | No |
 | "The Champ" (SmartLine / BestTrack) | No | No | Yes (double-sided units only) |
 | Derby Timer, PDT, Bert Drake, The Judge, JIT Racemaster, NewBold, Bill V's Derby Timer, Derby Magic (either baud rate), FastTrack P-series, "The Champ" (SRM) | No | No | No |
 
@@ -189,5 +189,5 @@ nothing on the receiving end of that signal yet.
 These three are claims about the *model*, the same caveat as the "how well
 tested" column above: most have never been checked against a real device.
 The Micro Wizard's two are documented by the manufacturer for the K2F, K3F,
-Q1 and Q2 variants specifically — Trusty Track cannot tell those apart from
-a plain K1/K2/K3 over the wire, so the claim is shown for the whole family.
+Q1 and Q2 variants specifically — all of them share one profile with the
+plain K1/K2/K3, so the claim is shown for the whole family.

@@ -317,7 +317,7 @@ async def test_the_manager_adopts_what_the_probe_found(found_on_usb1):
     assert manager._device is MICROWIZARD
     # And the setup commands went out, so the device is in the output format
     # the profile's matchers expect.
-    assert found_on_usb1["/dev/ttyUSB1"].written == [b"RV", b"N1", b"N2"]
+    assert found_on_usb1["/dev/ttyUSB1"].written == [b"RV", b"RE", b"N1", b"N2"]
 
     await manager.stop()
 

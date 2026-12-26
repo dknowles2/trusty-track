@@ -1165,10 +1165,10 @@ async def test_rearm_preserves_inflight_setup_acks_and_remaining_rx_chunk():
     await mgr.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
     await mgr.adopt_profile(MICROWIZARD)
 
-    # `adopt_profile` sent N1, N2 (setup) then MG, MC..MF, LR (re-arm).
-    # N1 and N2 must still be at the front of `_pending_acks` ahead of MG/LR!
+    # `adopt_profile` sent RE, N1, N2 (setup) then MG, MC..MF, LR (re-arm).
+    # RE, N1, and N2 must still be at the front of `_pending_acks` ahead of MG/LR!
     queued_cmds = [cmd for _, cmd, _, _ in mgr._pending_acks]
-    assert queued_cmds[:2] == [b"N1", b"N2"]
+    assert queued_cmds[:3] == [b"RE", b"N1", b"N2"]
     assert queued_cmds[-1] == b"LR"
 
     # Trailing bytes after banner in same chunk (e.g. immediate '@') survive re-arm
@@ -1502,8 +1502,8 @@ async def test_arming_during_reboot_sleep_orders_setup_before_arm(monkeypatch):
     await mgr.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b111111)
     await task
 
-    # N1, N2 must precede MG, LR and NOT be sent a second time after LR!
-    assert sent == [b"N1", b"N2", b"MG", b"LR"]
+    # RE, N1, N2 must precede MG, LR and NOT be sent a second time after LR!
+    assert sent == [b"RE", b"N1", b"N2", b"MG", b"LR"]
     await mgr.stop()
 
 

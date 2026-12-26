@@ -66,8 +66,8 @@ async def _idle_microwizard() -> tuple[TimerManager, list[bytes]]:
     manager = TimerManager(track_id=1, device=MICROWIZARD)
     sent = collecting(manager)
     await manager.handle_connect()
-    # The device answers N1 and N2 exactly as the profile says it will.
-    await manager.receive_bytes(b"\r\n*\r\n*\r\n")
+    # The device answers RE, N1, and N2 exactly as the profile says it will.
+    await manager.receive_bytes(b"\r\n*\r\n*\r\n*\r\n")
     await manager.receive_bytes(BANNER)
     assert manager._state is TimerState.IDLE
     sent.clear()

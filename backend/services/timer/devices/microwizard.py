@@ -6,15 +6,16 @@ been in front of this hardware at real events for years.
 
 DerbyNet ships one class for the whole family — "FastTrack K- or Q-series" —
 and this profile follows that: the K2F, K3F, Q1 and Q2 variants speak the same
-commands and identify with the same banner as a plain K1/K2/K3, so there is no
-way to tell them apart from the wire. That matters for the two capability
-flags below (#553): GPRM's compatibility matrix lists "Indicate Timing
-Started" and "Count Down Clock" only for the F/Q variants, not the plain
-K-series, and this profile cannot make that distinction — a K1 owner could be
-seeing an optimistic claim. DerbyNet's own `setup()` sends the enhanced-format
-command (`N2`) to the whole family unconditionally, which is the closest thing
-to real-world evidence that treating them alike is survivable; the timer check
-page's provenance note is where the caveat lives.
+commands as a plain K1/K2/K3 (with Q-series identifying as ``Model: Q...`` on
+line 2 of the ``RV`` banner) and share this single profile rather than splitting
+capabilities per variant. That matters for the two capability flags below
+(#553): GPRM's compatibility matrix lists "Indicate Timing Started" and "Count
+Down Clock" only for the F/Q variants, not the plain K-series, and this single
+profile does not distinguish them — a K1 owner could be seeing an optimistic
+claim. DerbyNet's own `setup()` sends the enhanced-format command (`N2`) to the
+whole family unconditionally, which is the closest thing to real-world evidence
+that treating them alike is survivable; the timer check page's provenance note
+is where the caveat lives.
 """
 
 import re
@@ -56,14 +57,21 @@ _GATE_CLOSED = re.compile(rb"^>$")
 
 # Line 1 of the RV response: "Copyright (c) Micro Wizard 2002-2009"
 _COPYRIGHT = re.compile(rb"micro\s*wizard", re.IGNORECASE)
-# Line 2, in the two forms real firmware produces:
+# Line 2, in the forms real firmware produces:
 #   "K2 Version 2.3A  Serial Number29284"      (no space before the number)
 #   "K3 Version 1.05A  Serial Number 15985"    (a space, from a K3 recording)
-# The prober needs the whole banner to match in order, so demanding the digits
-# immediately after "Number" meant it could not identify a K3 at all.
-_VERSION = re.compile(rb"^K\d\s+Version\s+\S+\s+Serial\s*Number\s*\d+$", re.IGNORECASE)
+#   "K2F Version ..." / "K3F Version ..."      (F variants)
+#   "Model: Q1 ..." / "Model: Q2 ..."          (Q-series, from DerbyNet's `^K|Model: Q`)
+# Requiring whitespace after `K<digit>` (rather than DerbyNet's bare `^K`) keeps
+# this from swallowing a lane-11 result like `K=3.001!` (or `K1=3.001!`) in
+# `parse_line`, since `_VERSION` is also an `Event.IGNORE` matcher ahead of
+# `_MULTI_LANE`.
+_VERSION = re.compile(
+    rb"^(?:K\d\w*\s+.*|Model:\s*Q.*)$",
+    re.IGNORECASE,
+)
 
-# 'AC' answers MG; '*' answers N1, N2, LR and the per-lane mask commands.
+# 'AC' answers MG; '*' answers RE, N1, N2, LR and the per-lane mask commands.
 _AC = re.compile(rb"^AC$")
 _STAR = re.compile(rb"^\*$")
 
@@ -79,7 +87,7 @@ MICROWIZARD = TimerProfile(
         "through it, though; a two-minute timer test would tell us it works. "
         "The Indicate Timing Started and Count Down Clock capabilities below "
         "are documented for the K2F/K3F/Q1/Q2 variants specifically, which "
-        "this profile cannot tell apart from a plain K1/K2/K3 — treat them as "
+        "share this single profile with the plain K1/K2/K3 — treat them as "
         "a claim about the family, not a confirmation for your unit."
     ),
     baud_rate=9600,
@@ -104,8 +112,9 @@ MICROWIZARD = TimerProfile(
     probe=(b"RV",),
     on_connect=(),
     identification=(_COPYRIGHT, _VERSION),
+    # RE resets eliminator mode (so all lanes report, not just 1st place),
     # N1 selects the new result format, N2 real-time gate feedback.
-    setup=(b"N1", b"N2"),
+    setup=(b"RE", b"N1", b"N2"),
     # MG clears every lane mask, M<letter> masks one lane out, LR arms.
     heat_prep=HeatPrep(unmask=b"MG", mask=b"M", first_lane=b"A", arm=b"LR"),
     # LR resets, arms or aborts depending on context.
@@ -133,7 +142,7 @@ MICROWIZARD = TimerProfile(
     has_countdown_clock=True,
     acks=(
         Ack(re.compile(rb"^MG$", re.IGNORECASE), _AC),
-        Ack(re.compile(rb"^(N1|N2|LR|M[A-P])$", re.IGNORECASE), _STAR),
+        Ack(re.compile(rb"^(RE|N1|N2|LR|M[A-P])$", re.IGNORECASE), _STAR),
     ),
     matchers=(
         Matcher(_GATE_OPEN, Event.RACE_STARTED),
