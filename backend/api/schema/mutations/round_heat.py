@@ -10,6 +10,7 @@ from backend.domain import audit, lanes
 from backend.services import scoring
 
 from ..common import (
+    _chosen_profile_for,
     _device_for,
     _manager_for,
     _publish_race_state_pkg,
@@ -101,7 +102,9 @@ class RoundHeatMutations:
             # track left unstarted sits DISCONNECTED until something else
             # happens to kick it, which for a freshly created track is nothing.
             if new_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
-                _start_backend_direct_pkg(mgr, new_track.serial_port)
+                _start_backend_direct_pkg(
+                    mgr, new_track.serial_port, _chosen_profile_for(new_track)
+                )
 
         return new_track
 
@@ -128,8 +131,16 @@ class RoundHeatMutations:
             return None
 
         old_timer_type = db_track.timer_type
-        old_serial_port = db_track.serial_port
-        old_profile = db_track.timer_profile
+        old_serial_port = (
+            (db_track.serial_port.strip() or None)
+            if isinstance(db_track.serial_port, str)
+            else None
+        )
+        old_profile = (
+            (db_track.timer_profile.strip() or None)
+            if isinstance(db_track.timer_profile, str)
+            else None
+        )
         old_lane_count = db_track.lane_count
 
         if track.lane_count < old_lane_count:
@@ -167,26 +178,50 @@ class RoundHeatMutations:
             )
 
             # Swap the device when either half of "which timer" moved: the
-            # transport, or the model on it (#143).
+            # transport, or the model on it (#143), or when serial_port changed
+            # on a backend-direct track whose autodetected device differs from
+            # the configured device.
             device = _device_for(updated_track)
-            if track.timer_type != old_timer_type or track.timer_profile != old_profile:
-                await mgr.set_device(device)
+            new_serial_port = updated_track.serial_port
+            new_profile = updated_track.timer_profile
+            device_changed = (
+                track.timer_type != old_timer_type
+                or new_profile != old_profile
+                or (
+                    track.timer_type == models.TimerType.AUTO_DETECT_BACKEND
+                    and new_serial_port != old_serial_port
+                    and mgr.device is not device
+                )
+            )
+            if device_changed:
+                involves_proxy = (
+                    old_timer_type == models.TimerType.AUTO_DETECT_PROXY
+                    or track.timer_type == models.TimerType.AUTO_DETECT_PROXY
+                )
+                if involves_proxy:
+                    from backend.api.main import reconfigure_timer_device
+
+                    await reconfigure_timer_device(
+                        id,
+                        mgr,
+                        device,
+                        close_existing_ws=True,
+                        reason="Track timer configuration changed",
+                    )
+                else:
+                    await mgr.set_device(device)
 
             # If backend-direct mode, handle connection
-            if track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
-                if (
-                    track.serial_port != old_serial_port
-                    or track.timer_type != old_timer_type
-                    or track.timer_profile != old_profile
-                ):
-                    _start_backend_direct_pkg(
-                        mgr,
-                        track.serial_port,
-                        device if track.timer_profile else None,
-                    )
-            elif old_timer_type == models.TimerType.AUTO_DETECT_BACKEND:
-                # Stopped being backend-direct, ensure it's closed
-                await mgr.stop()
+            if track.timer_type == models.TimerType.AUTO_DETECT_BACKEND and (
+                new_serial_port != old_serial_port
+                or track.timer_type != old_timer_type
+                or new_profile != old_profile
+            ):
+                _start_backend_direct_pkg(
+                    mgr,
+                    new_serial_port,
+                    _chosen_profile_for(updated_track),
+                )
 
         return updated_track
 
@@ -199,12 +234,13 @@ class RoundHeatMutations:
         except ValueError:
             return False
         if deleted:
+            from backend.api.main import TIMER_MANAGERS, close_timer_ws
+
             timer_managers = info.context.get("timer_managers")
             if timer_managers is None:
-                from backend.api.main import TIMER_MANAGERS
-
                 timer_managers = TIMER_MANAGERS
             mgr = timer_managers.pop(id, None)
+            await close_timer_ws(id, reason="Track deleted", prune=True)
             if mgr:
                 await mgr.stop()
         return deleted
@@ -764,6 +800,13 @@ class RoundScheduleMutations:
             ),
         )
         if updated:
+            race = (
+                db.query(models.Race).filter(models.Race.id == updated.race_id).first()
+            )
+            if race is not None and race.track_id is not None:
+                mgr = info.context.get("timer_managers", {}).get(race.track_id)
+                if mgr is not None:
+                    await mgr.abort_heat(expected_heat_id=heat_id)
             await _purge_older_replays(db, updated.race_id, heat_id)
             await _publish_race_state_pkg(updated.race_id)
         return updated

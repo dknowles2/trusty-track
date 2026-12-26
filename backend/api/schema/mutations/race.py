@@ -12,6 +12,7 @@ from backend.services import replays as replays_service
 from ..common import (
     _TERMINOLOGY_FIELDS,
     DEMO_POPULATE_MAX_COUNT,
+    _manager_for,
     _publish_race_state_pkg,
     _revalidate_timers,
     _validation_sentence,
@@ -94,12 +95,15 @@ class RaceMutations:
         # answers the real question, the same reasoning `setThemes` already
         # uses for its own install-wide broadcast.
         existing = db.query(models.Race).filter(models.Race.id == id).first()
+        previous_track_id = existing.track_id if existing else None
         previous_display_theme = existing.display_theme if existing else None
         previous_printables_theme = existing.printables_theme if existing else None
         updated = typing.cast(
             Any, crud.update_race(db, race_id=id, race_update=race_update)
         )
         if updated is not None:
+            if updated.track_id != previous_track_id:
+                await _revalidate_timers(info)
             # A rename is what the browser tab's title reads (#300) — the
             # rest of `race` (dates, location…) is not shown in the nav, but
             # there is no cheap way to tell a rename from any other field
@@ -289,6 +293,18 @@ class RaceSetupMutations:
         if existing is not None:
             return typing.cast(Any, existing)
         new_race = typing.cast(Any, crud.create_practice_race(db))
+        # Ensure the practice race's FAKE track has a registered TimerManager
+        # immediately (on real-timer venues `crud.create_practice_race` inserts
+        # a fresh FAKE track row).
+        timer_managers = info.context.get("timer_managers")
+        if (
+            timer_managers is not None
+            and new_race.track_id is not None
+            and new_race.track_id not in timer_managers
+        ):
+            practice_track = crud.get_track(db, new_race.track_id)
+            if practice_track is not None:
+                timer_managers[practice_track.id] = _manager_for(practice_track, info)
         # Inserts a race the same as createRace, and #300's signal is a rule
         # about every insert into `races`, not just the ones reached through
         # the ordinary form.

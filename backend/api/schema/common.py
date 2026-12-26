@@ -386,7 +386,7 @@ async def _revalidate_timers(info: Info) -> None:
     out which races each track could be running.
     """
     db = info.context["db"]
-    for mgr in info.context.get("timer_managers", {}).values():
+    for mgr in list(info.context.get("timer_managers", {}).values()):
         reason = await mgr.revalidate_armed_heat(db)
         if reason is not None:
             logger.warning("Track %d disarmed: %s", mgr.track_id, reason)
@@ -445,6 +445,13 @@ def _race_id_for_racers(db: Session, racer_ids: list[int]) -> int | None:
     return race_ids.pop() if race_ids else None
 
 
+def _chosen_profile_for(track: Any) -> TimerProfile | None:
+    """Return the validated chosen profile for *track*, or ``None`` if unset/stale."""
+    from backend.services.timer.manager import chosen_profile_for_track
+
+    return chosen_profile_for_track(track)
+
+
 def _device_for(track: Any) -> TimerProfile:
     """The profile a track should run on."""
     return device_for(track.timer_type, track.timer_profile)
@@ -487,6 +494,14 @@ def _start_backend_direct(
     four, and #48 is the standing reminder of what happens when a rule like
     this ends up on only some of them.
     """
+    serial_port = (
+        (serial_port.strip() or None) if isinstance(serial_port, str) else None
+    )
+    if not serial_port and getattr(mgr, "is_detecting", False):
+        return False
+    if hasattr(mgr, "start_backend_direct"):
+        mgr.start_backend_direct(serial_port, profile)
+        return True
     if serial_port:
         asyncio.create_task(mgr.connect_direct(serial_port))
         return True

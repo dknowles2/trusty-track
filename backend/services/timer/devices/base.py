@@ -25,6 +25,7 @@ for the port to be reopened as it goes — see ``services/timer/proxy.py``.
 """
 
 import logging
+import math
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -128,6 +129,8 @@ class Event(str, Enum):
     #: Recognised, and should not have arrived — an acknowledgement nobody was
     #: waiting for. Same absence of an event, but worth a warning.
     UNEXPECTED = "UNEXPECTED"
+    #: The device reported a hardware fault or error condition.
+    DEVICE_ERROR = "DEVICE_ERROR"
 
 
 # ---------------------------------------------------------------------------
@@ -161,12 +164,18 @@ def seconds(raw: bytes) -> float:
     time in the older single-lane format, where the place symbol is not
     separated from the digits.
     """
-    return float(raw.strip(b"!").strip())
+    value = float(raw.strip(b"!").strip())
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"Invalid time value: {raw!r}")
+    return value
 
 
 def milliseconds(raw: bytes) -> float:
     """A time reported as a whole number of milliseconds."""
-    return int(raw) / 1000.0
+    value = int(raw) / 1000.0
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"Invalid millisecond time value: {raw!r}")
+    return value
 
 
 def place_symbol(raw: bytes) -> int:
@@ -505,6 +514,23 @@ class TimerProfile:
             return False
         return self.identification[0].search(line) is not None
 
+    def is_ignored_line(self, line: bytes) -> bool:
+        """Whether *line* is a known informational or banner line.
+
+        Used by ``TimerManager`` to avoid popping ``_pending_acks`` as a
+        mismatch when a secondary banner line (e.g. MicroWizard version line)
+        or other ``Event.IGNORE`` status line arrives while an ack is pending.
+        """
+        cleaned = line.strip()
+        if not cleaned:
+            return True
+        if any(pattern.search(cleaned) is not None for pattern in self.identification):
+            return True
+        for matcher in self.matchers:
+            if matcher.event is Event.IGNORE and matcher.pattern.search(cleaned):
+                return True
+        return False
+
     def initialization_commands(self) -> list[bytes]:
         return list(self.setup)
 
@@ -515,12 +541,20 @@ class TimerProfile:
         if prep.unmask:
             commands.append(prep.unmask)
         if prep.mask:
-            first = prep.first_lane[0]
-            commands += [
-                prep.mask + bytes([first + lane - 1])
-                for lane in range(1, self.max_lanes + 1)
-                if not lane_mask & (1 << (lane - 1))
-            ]
+            if prep.first_lane.isdigit():
+                first_num = int(prep.first_lane)
+                commands += [
+                    prep.mask + str(first_num + lane - 1).encode("ascii")
+                    for lane in range(1, self.max_lanes + 1)
+                    if not lane_mask & (1 << (lane - 1))
+                ]
+            else:
+                first = prep.first_lane[0]
+                commands += [
+                    prep.mask + bytes([first + lane - 1])
+                    for lane in range(1, self.max_lanes + 1)
+                    if not lane_mask & (1 << (lane - 1))
+                ]
         if prep.arm:
             commands.append(prep.arm)
         return commands
@@ -591,13 +625,20 @@ class TimerProfile:
 
         for matcher in self.matchers:
             if matcher.repeat:
+                matches = list(matcher.pattern.finditer(cleaned))
+                if not matches:
+                    continue
+                if matcher.event is Event.UNEXPECTED:
+                    logger.warning("%s: unsolicited %r", self.name, cleaned)
                 events = [
                     self._event_from(matcher, match, occurrence=i)
-                    for i, match in enumerate(matcher.pattern.finditer(cleaned))
+                    for i, match in enumerate(matches)
                 ]
                 found = [event for event in events if event is not None]
                 if found:
                     return found
+                if matcher.event in (Event.IGNORE, Event.UNEXPECTED):
+                    return []
                 continue
 
             match = matcher.pattern.search(cleaned)
@@ -609,7 +650,11 @@ class TimerProfile:
                 # answered something nobody asked.
                 logger.warning("%s: unsolicited %r", self.name, cleaned)
             event = self._event_from(matcher, match)
-            return [] if event is None else event
+            if event is not None:
+                return event
+            if matcher.event in (Event.IGNORE, Event.UNEXPECTED):
+                return []
+            continue
 
         return None
 
@@ -625,22 +670,37 @@ class TimerProfile:
         other caller passes the default, since a non-repeating match has
         nothing to number.
         """
-        if matcher.event is Event.RACE_STARTED:
-            return RaceStarted()
-        if matcher.event is Event.GATE_CLOSED:
-            return GateClosed()
-        if matcher.event is Event.GATE_OPEN:
-            return GateOpen()
-        if matcher.event is Event.GATE_UNSUPPORTED:
-            return GateWatcherUnsupported()
-        if matcher.event is Event.LANE_COUNT:
-            return LaneCount(lanes=self._lane_value(matcher.lane, match, occurrence))
-        if matcher.event is Event.LANE_RESULT:
-            return LaneResult(
-                lane=self._lane_value(matcher.lane, match, occurrence),
-                time_seconds=_read(matcher.time, match, 0.0),
-                place=int(_read(matcher.place, match, 0)),
+        try:
+            if matcher.event is Event.RACE_STARTED:
+                return RaceStarted()
+            if matcher.event is Event.GATE_CLOSED:
+                return GateClosed()
+            if matcher.event is Event.GATE_OPEN:
+                return GateOpen()
+            if matcher.event is Event.GATE_UNSUPPORTED:
+                return GateWatcherUnsupported()
+            if matcher.event is Event.DEVICE_ERROR:
+                return DeviceError(
+                    message=match.group(0).decode("utf-8", errors="replace")
+                )
+            if matcher.event is Event.LANE_COUNT:
+                return LaneCount(
+                    lanes=self._lane_value(matcher.lane, match, occurrence)
+                )
+            if matcher.event is Event.LANE_RESULT:
+                return LaneResult(
+                    lane=self._lane_value(matcher.lane, match, occurrence),
+                    time_seconds=_read(matcher.time, match, 0.0),
+                    place=int(_read(matcher.place, match, 0)),
+                )
+        except (ValueError, OverflowError) as exc:
+            logger.warning(
+                "%s: ignoring malformed match %r: %s",
+                self.name,
+                match.group(0),
+                exc,
             )
+            return None
         return None
 
     @staticmethod

@@ -49,7 +49,8 @@ export const SerialProxyConnector: React.FC<SerialProxyConnectorProps> = ({
   trackId,
   inline = false,
 }) => {
-  const { status, errorMsg, connect, isSupported } = useSerialProxy();
+  const { status, errorMsg, activeTrackId, connect, isSupported } = useSerialProxy();
+  const trackStatus = activeTrackId === trackId ? status : 'disconnected';
 
   const handleConnect = () => {
     connect(trackId);
@@ -70,7 +71,7 @@ export const SerialProxyConnector: React.FC<SerialProxyConnectorProps> = ({
     );
   }
 
-  if (status === 'connected') {
+  if (trackStatus === 'connected') {
     return (
       <div
         className={
@@ -91,12 +92,12 @@ export const SerialProxyConnector: React.FC<SerialProxyConnectorProps> = ({
         <button
           className="proxy-connect-btn proxy-connect-btn--inline"
           onClick={handleConnect}
-          disabled={status === 'connecting'}
+          disabled={trackStatus === 'connecting'}
         >
           <Icon path={mdiUsb} size={0.8} />
-          {status === 'connecting' ? 'Connecting...' : 'Connect Hardware Timer'}
+          {trackStatus === 'connecting' ? 'Connecting...' : 'Connect Hardware Timer'}
         </button>
-        {status === 'error' && (
+        {trackStatus === 'error' && (
           <div className="proxy-connector-error proxy-connector-error--inline">
             <Icon path={mdiAlertCircle} size={0.8} />
             <span>{errorMsg}</span>
@@ -108,7 +109,7 @@ export const SerialProxyConnector: React.FC<SerialProxyConnectorProps> = ({
 
   return (
     <div className="proxy-connector-container">
-      {status === 'error' && (
+      {trackStatus === 'error' && (
         <div className="proxy-connector-error">
           <Icon path={mdiAlertCircle} size={0.8} />
           <span>{errorMsg}</span>
@@ -117,10 +118,10 @@ export const SerialProxyConnector: React.FC<SerialProxyConnectorProps> = ({
       <button
         className="proxy-connect-btn"
         onClick={handleConnect}
-        disabled={status === 'connecting'}
+        disabled={trackStatus === 'connecting'}
       >
         <Icon path={mdiUsb} size={0.8} />
-        {status === 'connecting' ? 'Connecting...' : 'Connect Hardware Timer'}
+        {trackStatus === 'connecting' ? 'Connecting...' : 'Connect Hardware Timer'}
       </button>
     </div>
   );

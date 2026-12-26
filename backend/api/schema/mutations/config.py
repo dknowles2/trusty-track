@@ -15,6 +15,7 @@ from ..common import (
     _apply_replay_retention,
     _apply_terminology,
     _apply_themes,
+    _chosen_profile_for,
     _device_for,
     _manager_for,
     _name_display_status_kwargs,
@@ -33,7 +34,7 @@ from ..types_config import InitialConfigInput, InitialConfigStatus
 @strawberry.type
 class InitialConfigMutations:
     @strawberry.mutation
-    def create_initial_config(
+    async def create_initial_config(
         self, info: Info, config: InitialConfigInput
     ) -> InitialConfigStatus:
         """Initialize the system with organization name and tracks."""
@@ -57,7 +58,12 @@ class InitialConfigMutations:
         timer_managers = info.context.get("timer_managers", {})
         for track in tracks:
             if track.id not in timer_managers:
-                timer_managers[track.id] = _manager_for(track, info)
+                mgr = _manager_for(track, info)
+                timer_managers[track.id] = mgr
+                if track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
+                    _start_backend_direct_pkg(
+                        mgr, track.serial_port, _chosen_profile_for(track)
+                    )
 
         # Link existing races if any
         if tracks:
@@ -259,7 +265,9 @@ class ConfigMutations:
                 mgr = _manager_for(new_track, info)
                 timer_managers[new_track.id] = mgr
                 if new_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
-                    _start_backend_direct_pkg(mgr, new_track.serial_port)
+                    _start_backend_direct_pkg(
+                        mgr, new_track.serial_port, _chosen_profile_for(new_track)
+                    )
                 continue
 
             db_track = db_tracks_by_id.get(input_track.id)
@@ -272,8 +280,16 @@ class ConfigMutations:
 
             # Update existing track inline
             old_timer_type = db_track.timer_type
-            old_serial_port = db_track.serial_port
-            old_profile = db_track.timer_profile
+            old_serial_port = (
+                (db_track.serial_port.strip() or None)
+                if isinstance(db_track.serial_port, str)
+                else None
+            )
+            old_profile = (
+                (db_track.timer_profile.strip() or None)
+                if isinstance(db_track.timer_profile, str)
+                else None
+            )
             old_lane_count = db_track.lane_count
             track_update = typing.cast(schemas.TrackBase, track_schema)
             crud.update_track(db, db_track, track_update)
@@ -293,24 +309,44 @@ class ConfigMutations:
                     reverse_lanes=input_track.reverse_lanes,
                 )
                 device = _device_for(db_track)
-                if (
+                new_serial_port = db_track.serial_port
+                new_profile = db_track.timer_profile
+                device_changed = (
                     input_track.timer_type != old_timer_type
-                    or input_track.timer_profile != old_profile
-                ):
-                    await mgr.set_device(device)
-                if input_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND:
-                    if (
-                        input_track.serial_port != old_serial_port
-                        or input_track.timer_type != old_timer_type
-                        or input_track.timer_profile != old_profile
-                    ):
-                        _start_backend_direct_pkg(
+                    or new_profile != old_profile
+                    or (
+                        input_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND
+                        and new_serial_port != old_serial_port
+                        and mgr.device is not device
+                    )
+                )
+                if device_changed:
+                    involves_proxy = (
+                        old_timer_type == models.TimerType.AUTO_DETECT_PROXY
+                        or input_track.timer_type == models.TimerType.AUTO_DETECT_PROXY
+                    )
+                    if involves_proxy:
+                        from backend.api.main import reconfigure_timer_device
+
+                        await reconfigure_timer_device(
+                            db_track.id,
                             mgr,
-                            input_track.serial_port,
-                            device if input_track.timer_profile else None,
+                            device,
+                            close_existing_ws=True,
+                            reason="Track timer configuration changed",
                         )
-                elif old_timer_type == models.TimerType.AUTO_DETECT_BACKEND:
-                    await mgr.stop()
+                    else:
+                        await mgr.set_device(device)
+                if input_track.timer_type == models.TimerType.AUTO_DETECT_BACKEND and (
+                    new_serial_port != old_serial_port
+                    or input_track.timer_type != old_timer_type
+                    or new_profile != old_profile
+                ):
+                    _start_backend_direct_pkg(
+                        mgr,
+                        new_serial_port,
+                        _chosen_profile_for(db_track),
+                    )
 
         # Delete tracks the operator removed from the list. The manager is
         # stopped only once `crud.delete_track` actually succeeds — stopping
@@ -326,7 +362,10 @@ class ConfigMutations:
             except ValueError:
                 delete_failures.append(db_track.name)
                 continue
+            from backend.api.main import close_timer_ws
+
             mgr = timer_managers.pop(db_track.id, None)
+            await close_timer_ws(db_track.id, reason="Track deleted", prune=True)
             if mgr:
                 await mgr.stop()
 

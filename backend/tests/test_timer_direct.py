@@ -1,4 +1,5 @@
 import asyncio
+import itertools
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -14,7 +15,9 @@ async def test_timer_manager_connect_direct_success():
     """Verifies that connect_direct successfully opens a port and starts reading."""
     mock_serial = MagicMock(spec=serial.Serial)
     mock_serial.is_open = True
-    mock_serial.read.side_effect = [b"", b"Copyright (c) Micro Wizard\r\n", b""]
+    mock_serial.read.side_effect = itertools.chain(
+        [b"", b"Copyright (c) Micro Wizard\r\n"], itertools.repeat(b"")
+    )
 
     with patch("serial.Serial", return_value=mock_serial):
         device = MICROWIZARD
@@ -75,10 +78,13 @@ async def test_timer_manager_read_loop_exception():
 @pytest.mark.anyio
 async def test_timer_manager_reset():
     """Verifies that reset clears buffers and transitions to IDLE."""
+    from unittest.mock import AsyncMock
+
     from backend.services.timer.devices.base import LaneResult
 
     device = MICROWIZARD
     manager = TimerManager(track_id=1, device=device)
+    manager.set_write_fn(AsyncMock())
     manager._state = TimerState.FAULT
     manager._active_heat_id = 99
     manager._buf = b"some garbage"

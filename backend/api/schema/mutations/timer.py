@@ -11,10 +11,10 @@ from backend.services.timer.devices import fake as fake_timer
 from backend.services.timer.devices.base import (
     LaneResult as TimerLaneResult,
 )
-from backend.services.timer.devices.base import RaceStarted
 from backend.services.timer.state_machine import TimerState
 
 from ..common import (
+    _chosen_profile_for,
     _publish_race_state_pkg,
     _revalidate_timers,
     _start_backend_direct_pkg,
@@ -51,6 +51,9 @@ class TimerMutations:
             return False
         # No configured port is no longer a reason to refuse: that is precisely
         # the case where the operator wants us to go and look (#89).
+        chosen = _chosen_profile_for(track)
+        if chosen is not None:
+            return _start_backend_direct_pkg(mgr, track.serial_port, chosen)
         return _start_backend_direct_pkg(mgr, track.serial_port)
 
     @strawberry.mutation
@@ -101,9 +104,6 @@ class TimerMutations:
         mgr = timer_managers.get(track_id)
         if mgr is None:
             return False
-        busy = mgr._state in (TimerState.ARMED, TimerState.READY, TimerState.RUNNING)
-        if busy and not mgr.status().test_run:
-            return False
 
         track = crud.get_track(db, track_id)
         if track is None:
@@ -112,8 +112,7 @@ class TimerMutations:
             # A bench test exercises the device's own commands (#235) — there
             # is no device on a track configured this way (#490).
             return False
-        await mgr.prepare_test_heat(track.lane_count)
-        return True
+        return await mgr.prepare_test_heat(track.lane_count, guard_busy=True)
 
     @strawberry.mutation
     async def release_start_gate(self, info: Info, track_id: int) -> str | None:
@@ -151,11 +150,7 @@ class TimerMutations:
         if found is None:
             return False
         _heat, _race, mgr = found
-        if mgr._state != TimerState.ARMED or mgr._active_heat_id != heat_id:
-            return False
-
-        await mgr.inject_event(RaceStarted())
-        return True
+        return await mgr.inject_race_started_if_armed(heat_id)
 
     @strawberry.mutation
     async def prepare_heat(
@@ -210,6 +205,8 @@ class TimerMutations:
             and mgr._active_heat_id != heat_id
         ):
             return False
+        if mgr._state in (TimerState.DISCONNECTED, TimerState.FAULT):
+            return False
 
         lane_mask = 0
         racer_by_lane: dict[int, int | None] = {}
@@ -237,16 +234,20 @@ class TimerMutations:
         if lane_mask == 0:
             return False
 
-        # This heat is now the one that might get a replay clip; the heat
-        # that just finished has had its turn (#177 stage 1a).
-        await _purge_older_replays(db, race.id, heat_id)
-
-        await mgr.prepare_heat(
+        prepared = await mgr.prepare_heat(
             heat_id=heat_id,
             kind=heat.kind,
             lane_mask=lane_mask,
             racer_by_lane=racer_by_lane,
+            guard_running=True,
         )
+        if not prepared:
+            return False
+
+        # This heat is now the one that might get a replay clip; the heat
+        # that just finished has had its turn (#177 stage 1a). Purged only
+        # after arming actually succeeded.
+        await _purge_older_replays(db, race.id, heat_id)
         return True
 
     @strawberry.mutation
@@ -291,12 +292,11 @@ class TimerMutations:
         # Keyed on the heat rather than drawn from a running sequence — see
         # `devices.fake.lane_times`.
         timed = fake_timer.lane_times(occupied, key=f"{race.name}#{heat.heat_number}")
-        for place, (lane, t) in enumerate(timed, start=1):
-            await mgr.inject_event(
-                TimerLaneResult(lane=lane, time_seconds=t, place=place)
-            )
-
-        return True
+        lane_results = [
+            TimerLaneResult(lane=lane, time_seconds=t, place=place)
+            for place, (lane, t) in enumerate(timed, start=1)
+        ]
+        return await mgr.inject_lane_results_if_running(heat_id, lane_results)
 
     # Heat Mutations
     @strawberry.mutation
@@ -335,6 +335,20 @@ class TimerMutations:
             ),
         )
         # Recording here can re-field a later championship round (#50).
+        # If the operator saved OR cleared results for the heat currently
+        # armed/running or holding a pending overlay on the timer, disarm/clear
+        # the timer so late sensor trips or sticky pending_results cannot
+        # resurrect deleted times or overwrite the save.
+        if updated_heat:
+            race = (
+                db.query(models.Race)
+                .filter(models.Race.id == updated_heat.race_id)
+                .first()
+            )
+            if race is not None and race.track_id is not None:
+                mgr = info.context.get("timer_managers", {}).get(race.track_id)
+                if mgr is not None:
+                    await mgr.abort_heat(expected_heat_id=heat_id)
         await _revalidate_timers(info)
         if updated_heat:
             # An earlier heat's replay clip is now stale (#177 stage 1a).

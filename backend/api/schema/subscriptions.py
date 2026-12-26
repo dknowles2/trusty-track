@@ -68,7 +68,24 @@ class Subscription:
         """
         timer_managers = info.context.get("timer_managers", {})
         mgr = timer_managers.get(track_id)
-        async with _get_pubsub().subscribe(f"timer_state:{track_id}") as stream:
+
+        # Only subscribe to `timer_serial_log:{track_id}` when the GraphQL
+        # selection actually asks for `serialLog` (recursing through fragments).
+        def _selects_field(nodes: Any, names: set[str]) -> bool:
+            for node in nodes or ():
+                if getattr(node, "name", None) in names:
+                    return True
+                if _selects_field(getattr(node, "selections", ()), names):
+                    return True
+            return False
+
+        wants_serial_log = _selects_field(
+            getattr(info, "selected_fields", ()), {"serialLog", "serial_log"}
+        )
+        channels = [f"timer_state:{track_id}"]
+        if wants_serial_log:
+            channels.append(f"timer_serial_log:{track_id}")
+        async with _get_pubsub().subscribe(*channels) as stream:
             if mgr is not None:
                 yield TimerStateChangedEvent(
                     track_id=track_id,
