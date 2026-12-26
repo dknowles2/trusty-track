@@ -442,6 +442,48 @@ def test_a_bare_k_is_never_read_as_identification():
     assert PDT.parse_line(b"K") is None
 
 
+def test_derby_timer_expects_acks_for_unmask_and_mask():
+    """`derbytimer.playback` answers `C` with `OK` and `M<n>` with
+    `MASKING LANE <n>`. `R` is the probe command whose answer is the
+    identification banner, so it must not be swallowed as an ack."""
+    ok_pattern = DERBY_TIMER.expected_response_for(b"C")
+    assert ok_pattern is not None
+    assert ok_pattern.search(b"OK") is not None
+
+    mask_pattern = DERBY_TIMER.expected_response_for(b"M2")
+    assert mask_pattern is not None
+    assert mask_pattern.search(b"MASKING LANE 2") is not None
+
+    assert DERBY_TIMER.expected_response_for(b"R") is None
+
+
+async def test_derby_timer_consumes_unmask_and_mask_acks():
+    """Sending `C` and `M<n>` queues expected acks that `OK` and
+    `MASKING LANE <n>` consume cleanly rather than falling through as
+    unrecognized lines."""
+    manager = TimerManager(track_id=1, device=DERBY_TIMER)
+    await manager._send_commands([b"C", b"M2", b"M3"])
+    assert len(manager._pending_acks) == 3
+
+    await manager.receive_bytes(b"OK\nMASKING LANE 2\nMASKING LANE 3\n")
+
+    assert not manager._pending_acks
+    await manager.stop()
+
+
+def test_derby_timer_recognises_finish_and_zero_time_dnf():
+    """`FINISH` is recognised as benign informational traffic (`Event.IGNORE`)
+    rather than unrecognized, and a zero-time DNF reads as `0.0` seconds."""
+    assert DERBY_TIMER.parse_line(b"FINISH") == []
+    assert DERBY_TIMER.is_ignored_line(b"FINISH") is True
+
+    dnf = one(DERBY_TIMER.parse_line(b"1 0.0000"))
+    assert isinstance(dnf, LaneResult)
+    assert dnf.lane == 1
+    assert dnf.time_seconds == pytest.approx(0.0)
+    assert dnf.place == 0
+
+
 # ---------------------------------------------------------------------------
 # The set as a whole
 # ---------------------------------------------------------------------------

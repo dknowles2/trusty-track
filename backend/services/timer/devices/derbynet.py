@@ -205,6 +205,15 @@ DERBY_TIMER = TimerProfile(
     # the same command rather than nothing (issue #339).
     force_results=(b"F",),
     on_event={Event.RESULTS_OVERDUE: (b"F",)},
+    # The recording answers `C` (unmask) with `OK` and each `M<n>` (mask) with
+    # `MASKING LANE <n>` (`#on C` / `#on M1..M3` in derbytimer.playback).
+    # Declaring them lets TimerManager consume them against `_pending_acks`
+    # and yield gate polling until the mask sequence settles, matching PDT's
+    # `R` -> `K` ack handling.
+    acks=(
+        Ack(re.compile(rb"^C$"), re.compile(rb"^OK$")),
+        Ack(re.compile(rb"^M\d+$"), re.compile(rb"^MASKING LANE \d+$")),
+    ),
     matchers=(
         Matcher(re.compile(rb"^RACE$"), Event.RACE_STARTED),
         Matcher(
@@ -218,6 +227,12 @@ DERBY_TIMER = TimerProfile(
             lane=Group(1, lane_number),
             time=Group(2, seconds),
         ),
+        # DerbyTimer emits `FINISH` after the lane results (see
+        # derbytimer.playback and the commented-out `^FINISH$` line in
+        # DerbyTimer.java). Results themselves complete the heat, so recognise
+        # `FINISH` as benign informational traffic rather than an unrecognized
+        # line.
+        Matcher(re.compile(rb"^FINISH$"), Event.IGNORE),
     ),
 )
 
