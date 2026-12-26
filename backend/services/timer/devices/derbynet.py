@@ -569,6 +569,10 @@ CHAMP_SRM = TimerProfile(
     probe=(b"v",),
     identification=(re.compile(rb"SRM.*Enterprises"),),
     matchers=(
+        # Deliberately anchored (DerbyNet's ChampSRM.java uses unanchored "S"):
+        # TimerManager runs parse_line on incoming lines including the banner
+        # "Rev H Copyright SRM Enterprises", so an unanchored "S" would match
+        # "SRM" and falsely emit RaceStarted.
         Matcher(re.compile(rb"^S$"), Event.RACE_STARTED),
         Matcher(
             re.compile(rb" *(\d)=(\d\.\d+)([^ ]?)"),
