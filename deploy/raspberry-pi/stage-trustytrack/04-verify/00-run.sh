@@ -34,6 +34,10 @@ for tool in node npm git; do
 		exit 1
 	fi
 done
+if [ -e /opt/trustytrack/frontend/node_modules ] || [ -L /opt/trustytrack/frontend/node_modules ]; then
+	echo "stage-trustytrack: FAIL — /opt/trustytrack/frontend/node_modules is still present in the runtime image" >&2
+	exit 1
+fi
 
 echo "stage-trustytrack: layer A checks passed."
 EOF

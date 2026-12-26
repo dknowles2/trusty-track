@@ -69,6 +69,13 @@ rsync -a \
 	--exclude='/.venv/' \
 	--exclude='/dist/' \
 	--exclude='*.egg-info/' \
+	--exclude='/deploy/raspberry-pi/.pi-gen-work/' \
+	--exclude='/deploy/raspberry-pi/deploy/' \
+	--exclude='/packaging/.build-venv/' \
+	--exclude='/packaging/build/' \
+	--exclude='/packaging/dist/' \
+	--exclude='/backend/tests/' \
+	--exclude='/frontend/e2e/' \
 	/trustytrack-src/ "${ROOTFS_DIR}/opt/trustytrack/"
 
 # The same "Set version in version.py" step release.yml runs before every

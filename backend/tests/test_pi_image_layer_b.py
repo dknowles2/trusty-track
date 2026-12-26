@@ -156,6 +156,16 @@ def test_git_present_on_path_fails(tmp_path):
     assert "git is still present" in result.stderr
 
 
+def test_frontend_node_modules_present_fails(tmp_path):
+    _build_good_rootfs(tmp_path)
+    (tmp_path / "opt/trustytrack/frontend/node_modules").mkdir(parents=True)
+
+    result = _run(tmp_path)
+
+    assert result.returncode != 0
+    assert "node_modules" in result.stderr
+
+
 def test_git_recorded_installed_in_dpkg_status_fails(tmp_path):
     """Belt and braces beside the PATH check: `dpkg`'s own database is asked
     too, in case a package left a binary somewhere the PATH check does not

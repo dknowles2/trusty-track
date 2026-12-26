@@ -26,6 +26,10 @@ if [ -n "$TO_PURGE" ]; then
 fi
 apt-get autoremove -y --purge
 
+# The built frontend is already in /opt/trustytrack/frontend/dist; strip
+# build-time node_modules and npm/pip caches from the runtime image.
+rm -rf /opt/trustytrack/frontend/node_modules /root/.npm /root/.cache/pip
+
 # The NodeSource repo definition and its signing key: nothing here will ever
 # run `apt-get update` again with node installed, and a public image is
 # downloaded by everybody, so there is no reason to leave a third-party apt
