@@ -132,12 +132,41 @@ def test_the_champ_srm_reports_every_lane_on_one_line():
     assert [e.lane for e in events] == [1, 2, 3]
 
 
-def test_derby_magic_reports_every_lane_on_one_line():
-    """Same shape as the Champ's, but numbered rather than lettered."""
-    events = DERBY_MAGIC.parse_line(b'1=3.001! 2=3.002" 3=3.003#')
+@pytest.mark.parametrize("profile", [DERBY_MAGIC, DERBY_MAGIC_9600])
+def test_derby_magic_reports_every_lane_on_one_line(profile: TimerProfile):
+    """All 8 lanes on one line, with DerbyNet's ASCII place symbols (`!`..`(`)."""
+    events = profile.parse_line(
+        b"1=3.001! 2=3.002\" 3=3.003# 4=3.004$ 5=3.005% 6=3.006& 7=3.007' 8=3.008("
+    )
 
     assert isinstance(events, list)
-    assert [e.lane for e in events] == [1, 2, 3]
+    assert [e.lane for e in events] == [1, 2, 3, 4, 5, 6, 7, 8]
+    assert [e.place for e in events] == [1, 2, 3, 4, 5, 6, 7, 8]
+
+
+@pytest.mark.parametrize("profile", [DERBY_MAGIC, DERBY_MAGIC_9600])
+def test_derby_magic_handles_absent_or_out_of_range_place_and_zero_time_dnf(
+    profile: TimerProfile,
+):
+    """Absent place symbol or punctuation outside `!`..`(` leaves place=0;
+    zero-time DNF reads as 0.0 seconds."""
+    no_place = one(profile.parse_line(b"1=3.4567"))
+    assert isinstance(no_place, LaneResult)
+    assert no_place.lane == 1
+    assert no_place.time_seconds == pytest.approx(3.4567)
+    assert no_place.place == 0
+
+    stray_symbol = one(profile.parse_line(b"2=3.5000:"))
+    assert isinstance(stray_symbol, LaneResult)
+    assert stray_symbol.lane == 2
+    assert stray_symbol.time_seconds == pytest.approx(3.5)
+    assert stray_symbol.place == 0
+
+    dnf = one(profile.parse_line(b"3=0.0000"))
+    assert isinstance(dnf, LaneResult)
+    assert dnf.lane == 3
+    assert dnf.time_seconds == pytest.approx(0.0)
+    assert dnf.place == 0
 
 
 def test_a_dnf_on_the_judge_is_an_ordinary_result():
@@ -413,24 +442,123 @@ def test_derby_magic_can_release_the_start_gate():
     assert DERBY_MAGIC_9600.releases_the_gate() is True
 
 
-def test_only_the_19200_derby_magic_can_be_probed_for():
-    """The two variants are indistinguishable on the wire except by framing
-    (see the module docstring in `derbynet.py`), so only one carries a
-    prober -- the 9600 one has to be chosen by hand, the same as NEWBOLD."""
-    assert DERBY_MAGIC.probe and DERBY_MAGIC.identification
-    assert not DERBY_MAGIC_9600.probe
-    assert not DERBY_MAGIC_9600.identification
+def test_both_derby_magic_variants_can_be_probed_at_their_own_baud_rate():
+    """Both variants inherit DerbyNet's `V` -> `Derby Magic` prober and are
+    distinguished on the wire by their baud rate (19200 vs 9600)."""
+    assert DERBY_MAGIC.probe == (b"V",)
+    assert DERBY_MAGIC_9600.probe == (b"V",)
+    assert DERBY_MAGIC.is_identified_by(b"Derby Magic v1.2") is True
+    assert DERBY_MAGIC_9600.is_identified_by(b"Derby Magic v1.2") is True
     assert DERBY_MAGIC.baud_rate == 19200
     assert DERBY_MAGIC_9600.baud_rate == 9600
+    assert DERBY_MAGIC.setup == (b"R",)
+    assert DERBY_MAGIC_9600.setup == (b"R",)
+    assert DERBY_MAGIC.max_lanes == 8
+    assert DERBY_MAGIC_9600.max_lanes == 8
+    assert DERBY_MAGIC.gate_state_is_knowable is False
+    assert DERBY_MAGIC_9600.gate_state_is_knowable is False
+    assert DERBY_MAGIC.prepare_heat_commands(0b1111) == []
+    assert DERBY_MAGIC_9600.prepare_heat_commands(0b1111) == []
+    assert DERBY_MAGIC.wire(b"V") == b"V"
+    assert DERBY_MAGIC_9600.wire(b"V") == b"V"
+
+
+@pytest.mark.parametrize(
+    ("wire_baud", "expected_profile"),
+    [
+        (19200, DERBY_MAGIC),
+        (9600, DERBY_MAGIC_9600),
+    ],
+)
+async def test_probe_detect_distinguishes_derby_magic_19200_and_9600_by_baud(
+    wire_baud: int, expected_profile: TimerProfile
+):
+    """A Derby Magic wired at 19200 or 9600 only answers cleanly at its own
+    baud rate, so `probe.detect` identifies each variant unambiguously."""
+    from backend.services.timer import probe
+
+    class _BaudMatchingPort:
+        is_open = True
+        in_waiting = 0
+
+        def __init__(self, opened_baud: int) -> None:
+            self._opened_baud = opened_baud
+            self._rx = bytearray()
+
+        def write(self, data: bytes) -> int:
+            if data == b"V" and self._opened_baud == wire_baud:
+                self._rx.extend(b"Derby Magic\r\n")
+            return len(data)
+
+        def read(self, size: int = 1) -> bytes:
+            if not self._rx:
+                return b""
+            out = bytes(self._rx[:size])
+            del self._rx[:size]
+            return out
+
+        def reset_input_buffer(self) -> None:
+            self._rx.clear()
+
+        def close(self) -> None:
+            self.is_open = False
+
+    def opener(_port: str, profile: TimerProfile) -> _BaudMatchingPort:
+        return _BaudMatchingPort(profile.baud_rate)
+
+    found = await probe.detect(
+        ["/dev/ttyUSB0"],
+        [DERBY_MAGIC, DERBY_MAGIC_9600],
+        open_port=opener,
+        response_seconds=0.05,
+    )
+    assert found is not None
+    assert found.profile is expected_profile
+    found.connection.close()
 
 
 def test_the_fasttrack_p_series_has_no_prober_at_all():
-    """Unlike the Derby Magic pair, this is not a collision with a sibling
-    profile -- DerbyNet's own definition never calls `.prober(...)`, so there
-    is nothing here to weaken a guard against. It has to be chosen by hand,
-    the same as NEWBOLD and DERBY_MAGIC_9600."""
+    """DerbyNet's own definition never calls `.prober(...)`, so it has to be
+    chosen by hand, the same as NEWBOLD."""
     assert not FASTTRACK_P_SERIES.probe
     assert not FASTTRACK_P_SERIES.identification
+
+
+@pytest.mark.parametrize("profile", [DERBY_MAGIC, DERBY_MAGIC_9600])
+async def test_derby_magic_place_tiebreak_and_partial_place_fallback(
+    profile: TimerProfile,
+):
+    """End-to-end check of `_derby_magic_place` with `TimerManager._recalculate_places`:
+    - When every timed lane reports a place symbol, equal displayed times keep
+      the hardware tiebreak (`!` before `"`) while a `0.0000` DNF keeps `place=0`.
+    - When only some timed lanes report a place symbol (e.g. winner-only `!`),
+      places fall back cleanly to ordering by `time_seconds`."""
+    manager = TimerManager(track_id=1, device=profile)
+    manager._state = TimerState.IDLE
+
+    # Case 1: equal displayed times with hardware tiebreak + DNF lane 3
+    await manager.prepare_test_heat(lane_count=3)
+    await manager.receive_bytes(b"B\n")
+    assert manager._state is TimerState.RUNNING
+
+    await manager.receive_bytes(b'1=3.1000" 2=3.1000! 3=0.0000\n')
+    assert manager._state is TimerState.IDLE
+    results = {r["lane"]: r for r in manager.status().pending_results}
+    assert results[2]["place"] == 1
+    assert results[1]["place"] == 2
+    assert results[3]["time"] == pytest.approx(0.0)
+    assert results[3]["place"] is None
+
+    # Case 2: partial place reporting (winner-only `!`) falls back to times
+    await manager.prepare_test_heat(lane_count=2)
+    await manager.receive_bytes(b"B\n")
+    await manager.receive_bytes(b"1=3.2000 2=3.1000!\n")
+    assert manager._state is TimerState.IDLE
+    results = {r["lane"]: r for r in manager.status().pending_results}
+    assert results[2]["place"] == 1
+    assert results[1]["place"] == 2
+
+    await manager.stop()
 
 
 def test_the_champ_srm_is_an_ordinary_probeable_profile():
@@ -852,12 +980,24 @@ def test_polling_the_gate_is_only_safe_where_the_start_has_its_own_signal():
 
 
 def test_no_two_profiles_answer_the_same_probe_the_same_way():
-    """A prober takes the first match, so two models that cannot be told apart
-    would silently mean one of them is unreachable.
+    """A prober takes the first match, so two models at the same serial framing
+    that cannot be told apart would silently mean one of them is unreachable.
 
-    This checks the weaker, checkable thing: no two share a first
-    identification pattern.
+    This checks that no two profiles sharing a serial framing also share a
+    first identification pattern (profiles at distinct baud rates, such as
+    ``DERBY_MAGIC`` at 19200 and ``DERBY_MAGIC_9600`` at 9600, cannot collide
+    on a real wire).
     """
-    firsts = [p.identification[0].pattern for p in ALL_PROFILES if p.identification]
+    keys = [
+        (
+            p.baud_rate,
+            p.data_bits,
+            p.stop_bits,
+            p.parity,
+            p.identification[0].pattern,
+        )
+        for p in ALL_PROFILES
+        if p.identification
+    ]
 
-    assert len(firsts) == len(set(firsts))
+    assert len(keys) == len(set(keys))

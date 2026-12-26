@@ -1659,9 +1659,9 @@ class TimerManager:
             and not self._device.probe
             and not self._device.on_connect
         ):
-            # Unprobeable/unidentifiable profiles (e.g. NewBold, Derby Magic
-            # 9600, FastTrack P-Series) will never emit an identification
-            # banner or answer a nudge; transition to IDLE immediately.
+            # Unprobeable/unidentifiable profiles (e.g. NewBold, FastTrack
+            # P-Series) will never emit an identification banner or answer a
+            # nudge; transition to IDLE immediately.
             await self._transition(TimerState.IDLE)
             await self._schedule_or_query_lane_count(after_setup=bool(commands))
         return True
