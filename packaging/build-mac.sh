@@ -171,9 +171,12 @@ mkdir -p "$ROOT/dist"
 
 if command -v create-dmg >/dev/null 2>&1; then
     echo "Creating DMG with create-dmg..."
+    rm -f "$OUTPUT_DMG"
     ICON_ARG=()
-    if [[ -f "$APP_DIR/Contents/Resources/icon.icns" ]]; then
-        ICON_ARG=(--volicon "$APP_DIR/Contents/Resources/icon.icns")
+    if [[ -f "$APP_DIR/Contents/Resources/TrustyTrack.icns" ]]; then
+        ICON_ARG=(--volicon "$APP_DIR/Contents/Resources/TrustyTrack.icns")
+    elif [[ -f "$ICNS_PATH" ]]; then
+        ICON_ARG=(--volicon "$ICNS_PATH")
     fi
     # `${ICON_ARG[@]+...}` rather than a plain `${ICON_ARG[@]}`: macOS ships
     # bash 3.2, where an empty array counts as unset, and `set -u` at the top
@@ -191,6 +194,7 @@ if command -v create-dmg >/dev/null 2>&1; then
         --app-drop-link 600 185 \
         "$OUTPUT_DMG" \
         "$APP_DIR" || {
+        echo "WARNING: create-dmg failed; falling back to hdiutil (DMG will lack custom layout and volume icon)" >&2
         hdiutil create -volname "TrustyTrack" -srcfolder "$APP_DIR" -ov -format UDZO "$OUTPUT_DMG"
     }
 else
@@ -198,18 +202,58 @@ else
     hdiutil create -volname "TrustyTrack" -srcfolder "$APP_DIR" -ov -format UDZO "$OUTPUT_DMG"
 fi
 
-# 8. Optional notarization
+# 8. Optional DMG signing and notarization
 #
 # Apple's service scans the DMG and everything in it, and `--wait` blocks
-# until it answers -- usually a few minutes. The staple afterwards attaches
-# the ticket to the DMG so Gatekeeper can check it offline.
+# until it answers -- usually a few minutes. `notarytool submit --wait` can
+# exit 0 even when Apple rejects the submission, so we parse the JSON response
+# and fetch the rejection log on any non-Accepted result before stapling.
+if [[ -n "${APPLE_SIGN_IDENTITY:-}" ]]; then
+    echo "Signing DMG with $APPLE_SIGN_IDENTITY..."
+    codesign --force --sign "$APPLE_SIGN_IDENTITY" --timestamp "$OUTPUT_DMG"
+fi
+
 if [[ -n "${APPLE_NOTARIZATION_PASSWORD:-}" && -n "${APPLE_TEAM_ID:-}" && -n "${APPLE_ID:-}" ]]; then
     echo "Notarizing..."
-    xcrun notarytool submit "$OUTPUT_DMG" \
+    NOTARY_EXIT=0
+    NOTARY_OUTPUT="$(xcrun notarytool submit "$OUTPUT_DMG" \
         --apple-id "$APPLE_ID" \
         --password "$APPLE_NOTARIZATION_PASSWORD" \
         --team-id "$APPLE_TEAM_ID" \
-        --wait
+        --wait \
+        --output-format json)" || NOTARY_EXIT=$?
+
+    echo "$NOTARY_OUTPUT"
+
+    SUBMISSION_STATUS=""
+    SUBMISSION_ID=""
+    if [[ -n "$NOTARY_OUTPUT" ]]; then
+        SUBMISSION_STATUS="$("$VENV/bin/python" -c 'import json, sys
+try:
+    data = json.loads(sys.stdin.read())
+except Exception:
+    data = {}
+print((data.get("status") or "") if isinstance(data, dict) else "")' <<< "$NOTARY_OUTPUT")"
+        SUBMISSION_ID="$("$VENV/bin/python" -c 'import json, sys
+try:
+    data = json.loads(sys.stdin.read())
+except Exception:
+    data = {}
+print((data.get("id") or "") if isinstance(data, dict) else "")' <<< "$NOTARY_OUTPUT")"
+    fi
+
+    if [[ "$NOTARY_EXIT" -ne 0 || "$SUBMISSION_STATUS" != "Accepted" ]]; then
+        echo "ERROR: Notarization failed (exit=${NOTARY_EXIT}, status=${SUBMISSION_STATUS:-unknown})." >&2
+        if [[ -n "$SUBMISSION_ID" ]]; then
+            echo "Fetching notarization log for submission $SUBMISSION_ID..." >&2
+            xcrun notarytool log "$SUBMISSION_ID" \
+                --apple-id "$APPLE_ID" \
+                --password "$APPLE_NOTARIZATION_PASSWORD" \
+                --team-id "$APPLE_TEAM_ID" || true
+        fi
+        exit 1
+    fi
+
     xcrun stapler staple "$OUTPUT_DMG"
 fi
 
