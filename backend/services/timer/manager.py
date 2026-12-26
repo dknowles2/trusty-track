@@ -305,6 +305,9 @@ class TimerManager:
         #: separate from `LaneResult.place` so `_recalculate_places` never
         #: mistakes a previously derived place for a hardware-reported one.
         self._reported_places: dict[int, int] = {}
+        #: Count of buffered anonymous lane-0 DNF results (NewBold `0 0.000`)
+        #: waiting to be materialized onto the remaining unreported armed lanes.
+        self._anonymous_dnf_count: int = 0
         self._racer_by_lane: dict[int, int | None] = {}
         #: Whether `racer_by_lane` was explicitly supplied to `prepare_heat`
         #: (distinguishing an anonymous Free Race heat `{}` from an omitted
@@ -524,6 +527,7 @@ class TimerManager:
                 self._lane_mask = 0
                 self._pending_results = {}
                 self._reported_places = {}
+                self._anonymous_dnf_count = 0
                 self._racer_by_lane = {}
                 self._racer_mapping_known = False
                 self._reported_lane_count = None
@@ -805,6 +809,7 @@ class TimerManager:
             self._gate.reset(closed=False)
             self._pending_results = {}
             self._reported_places = {}
+            self._anonymous_dnf_count = 0
             self._racer_by_lane = {}
             self._racer_mapping_known = False
             if self._device.requires_serial and self._state in (
@@ -961,6 +966,7 @@ class TimerManager:
             self._armed_reverse_lanes = self._reverse_lanes
             self._pending_results = {}
             self._reported_places = {}
+            self._anonymous_dnf_count = 0
             self._racer_mapping_known = racer_by_lane is not None
             self._racer_by_lane = (
                 {k: v for k, v in racer_by_lane.items() if v is not None}
@@ -1081,6 +1087,7 @@ class TimerManager:
             self._armed_reverse_lanes = self._reverse_lanes
             self._pending_results = {}
             self._reported_places = {}
+            self._anonymous_dnf_count = 0
             self._racer_by_lane = {}
             self._racer_mapping_known = False
             self._running_since = None
@@ -1164,6 +1171,7 @@ class TimerManager:
         self._cancel_arm_ack_watch()
         self._pending_acks.clear()
         self._lane_mask = 0
+        self._anonymous_dnf_count = 0
         self._running_since = None
         self._stop_gate_polling()
         if keep_fault:
@@ -1191,6 +1199,7 @@ class TimerManager:
                     self._results_heat_id = None
                     self._pending_results = {}
                     self._reported_places = {}
+                    self._anonymous_dnf_count = 0
                     self._racer_by_lane = {}
                     self._racer_mapping_known = False
                     await self._publish_state()
@@ -1217,6 +1226,7 @@ class TimerManager:
             self._schedule_idle_flush()
             self._pending_results = {}
             self._reported_places = {}
+            self._anonymous_dnf_count = 0
             self._racer_by_lane = {}
             self._racer_mapping_known = False
             self._stop_gate_polling()
@@ -1366,6 +1376,7 @@ class TimerManager:
         self._racer_by_lane = {}
         self._racer_mapping_known = False
         self._lane_mask = 0
+        self._anonymous_dnf_count = 0
         self._running_since = None
         self._test_run = False
         self._pending_acks.clear()
@@ -1428,8 +1439,24 @@ class TimerManager:
                 logger.info("Timer %d: force_record called", self._track_id)
                 await self._record_results()
 
+    def _materialize_anonymous_dnfs(self, expected_lanes: set[int]) -> None:
+        """Assign buffered anonymous lane-0 DNFs to remaining unreported lanes."""
+        if self._anonymous_dnf_count <= 0:
+            return
+        remaining = sorted(expected_lanes - self._pending_results.keys())
+        for lane in remaining[: self._anonymous_dnf_count]:
+            self._reported_places[lane] = 0
+            self._pending_results[lane] = LaneResult(
+                lane=lane, time_seconds=0.0, place=0
+            )
+        self._anonymous_dnf_count = 0
+
     async def _finish_force_results_locked(self, *, sent_ok: bool) -> None:
         """Complete `force_results` while `_event_lock` is already held."""
+        expected_lanes = {i for i in range(1, 17) if self._lane_mask & (1 << (i - 1))}
+        if expected_lanes and self._anonymous_dnf_count > 0:
+            self._materialize_anonymous_dnfs(expected_lanes)
+            self._recalculate_places()
         if self._test_run:
             logger.info("Timer %d: force_results on a test run", self._track_id)
             await self._finish_test_run(keep_fault=not sent_ok)
@@ -1713,6 +1740,7 @@ class TimerManager:
         self._arm_generation += 1
         self._pending_results = {}
         self._reported_places = {}
+        self._anonymous_dnf_count = 0
         self._running_since = None
         self._gate.reset(closed=False)
         sent_ok = await self._send_commands(
@@ -2179,6 +2207,7 @@ class TimerManager:
                 ):
                     self._pending_results = {}
                     self._reported_places = {}
+                    self._anonymous_dnf_count = 0
                 gen, _is_reboot = await self._begin_connect_locked()
                 self._reboot_generation += 1
                 reboot_gen = self._reboot_generation
@@ -2432,21 +2461,37 @@ class TimerManager:
             }
             if event.lane == 0 and event.time_seconds <= 0:
                 # NewBold reports DNF lanes as an anonymous `0 0.000` result
-                # (DerbyNet TimerResult.setLane). Assign each one to the lowest
-                # remaining unreported armed lane so the heat still finishes.
-                remaining_lanes = expected_lanes - self._pending_results.keys()
-                if not remaining_lanes:
+                # (DerbyNet TimerResult.setLane). Buffer the count until the
+                # remaining unreported lanes match it so an out-of-order DNF
+                # never gets overwritten by a subsequent real lane result.
+                remaining_count = len(expected_lanes - self._pending_results.keys())
+                if remaining_count == 0 or self._anonymous_dnf_count >= remaining_count:
                     logger.warning(
                         "Timer %d: LaneResult for anonymous DNF lane 0 with no "
                         "remaining armed lanes, ignoring",
                         self._track_id,
                     )
                     return
-                event = LaneResult(
-                    lane=min(remaining_lanes),
-                    time_seconds=0.0,
-                    place=0,
-                )
+
+                if self._state in (
+                    TimerState.ARMED,
+                    TimerState.READY,
+                    TimerState.RESULTS_OVERDUE,
+                ):
+                    self._stop_gate_polling()
+                    await self._transition(TimerState.RUNNING)
+
+                self._anonymous_dnf_count += 1
+                if remaining_count <= self._anonymous_dnf_count:
+                    self._materialize_anonymous_dnfs(expected_lanes)
+                    self._recalculate_places()
+                    if not defer_publish:
+                        await self._publish_state()
+                    if self._test_run:
+                        await self._finish_test_run()
+                    else:
+                        await self._record_results()
+                return
 
             # Filter unarmed lanes BEFORE transitioning ARMED/READY -> RUNNING
             # so a phantom unarmed lane never moves the timer into RUNNING.
@@ -2468,6 +2513,13 @@ class TimerManager:
 
             self._reported_places[event.lane] = event.place
             self._pending_results[event.lane] = replace(event)
+            if (
+                expected_lanes
+                and self._anonymous_dnf_count > 0
+                and len(expected_lanes - self._pending_results.keys())
+                <= self._anonymous_dnf_count
+            ):
+                self._materialize_anonymous_dnfs(expected_lanes)
             self._recalculate_places()
             if not defer_publish:
                 # Publish status update with new pending results
@@ -2500,6 +2552,7 @@ class TimerManager:
             self._active_heat_id = None
             self._active_heat_kind = None
             self._lane_mask = 0
+            self._anonymous_dnf_count = 0
             self._test_run = False
             await self._fault_locked()
 
@@ -2662,6 +2715,7 @@ class TimerManager:
                         self._results_heat_id = None
                         self._pending_results = {}
                         self._reported_places = {}
+                        self._anonymous_dnf_count = 0
                         self._racer_by_lane = {}
                         self._racer_mapping_known = False
                         await self._publish_state()
@@ -2710,6 +2764,7 @@ class TimerManager:
         self._active_heat_id = None
         self._active_heat_kind = None
         self._lane_mask = 0
+        self._anonymous_dnf_count = 0
         self._running_since = None
         self._stop_gate_polling()
         if self._state in (
@@ -2752,6 +2807,7 @@ class TimerManager:
         self._active_heat_id = None
         self._active_heat_kind = None
         self._lane_mask = 0
+        self._anonymous_dnf_count = 0
         self._running_since = None
         self._stop_gate_polling()
         await self._fault_locked()
@@ -2861,6 +2917,7 @@ class TimerManager:
         self._results_heat_id = None
         self._racer_mapping_known = False
         self._lane_mask = 0
+        self._anonymous_dnf_count = 0
         self._running_since = None
         self._stop_gate_polling()
         if keep_fault:
