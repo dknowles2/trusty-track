@@ -67,9 +67,20 @@ if (Get-Command uv -ErrorAction SilentlyContinue) {
     # the first succeeded.
     uv venv --clear --python python $Venv
     Assert-LastExitCode "uv venv"
+    $RequirementsFile = [System.IO.Path]::GetTempFileName()
+    try {
+        uv export --frozen --no-dev --no-hashes --no-emit-project -o "$RequirementsFile"
+        Assert-LastExitCode "uv export"
+        uv pip install --python "$Venv\Scripts\python.exe" -r "$RequirementsFile"
+        Assert-LastExitCode "uv pip install locked requirements"
+    } finally {
+        Remove-Item -Force -ErrorAction SilentlyContinue "$RequirementsFile"
+    }
+    uv pip install --python "$Venv\Scripts\python.exe" --no-deps "$Root"
+    Assert-LastExitCode "uv pip install package"
     uv pip install --python "$Venv\Scripts\python.exe" `
-        "$Root" pyinstaller pyinstaller-hooks-contrib pystray
-    Assert-LastExitCode "uv pip install"
+        pyinstaller pyinstaller-hooks-contrib pystray
+    Assert-LastExitCode "uv pip install packaging tools"
 } else {
     python -m venv $Venv
     Assert-LastExitCode "python -m venv"
@@ -131,14 +142,19 @@ if (-not (Test-Path $ExeDir)) {
 
 # -- 5. Optional code signing --------------------------------------------------
 
-if ($env:SIGN_CERT_PATH -and (Test-Path $env:SIGN_CERT_PATH)) {
-    Write-Host "Code signing..."
-    $signtool = "signtool"
-    & $signtool sign /f $env:SIGN_CERT_PATH /p $env:SIGN_CERT_PASSWORD `
-        /tr http://timestamp.digicert.com /td sha256 /fd sha256 `
-        "$ExeDir\trustytrack-server.exe"
-    Assert-LastExitCode "signtool"
+function Invoke-CodeSign {
+    param([string]$TargetPath)
+    if ($env:SIGN_CERT_PATH -and (Test-Path $env:SIGN_CERT_PATH)) {
+        Write-Host "Code signing $TargetPath..."
+        $signtool = "signtool"
+        & $signtool sign /f $env:SIGN_CERT_PATH /p $env:SIGN_CERT_PASSWORD `
+            /tr http://timestamp.digicert.com /td sha256 /fd sha256 `
+            "$TargetPath"
+        Assert-LastExitCode "signtool ($TargetPath)"
+    }
 }
+
+Invoke-CodeSign "$ExeDir\trustytrack-server.exe"
 
 if ($ExeOnly) {
     Write-Host ""
@@ -177,9 +193,11 @@ New-Item -ItemType Directory -Force -Path "$Root\dist" | Out-Null
 $InstallerSrc = "$Root\packaging\installer-output\TrustyTrack-setup.exe"
 $InstallerDst = "$Root\dist\TrustyTrack-$Version-setup.exe"
 if (Test-Path $InstallerSrc) {
+    Invoke-CodeSign "$InstallerSrc"
     Move-Item -Force $InstallerSrc $InstallerDst
     Write-Host ""
     Write-Host "Build complete: $InstallerDst"
 } else {
     Write-Error "Installer was not produced. Check Inno Setup output."
+    exit 1
 }
