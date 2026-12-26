@@ -126,3 +126,19 @@ def test_the_windows_build_script_has_no_here_strings():
         f"here-strings in build-windows.ps1: {openers}. Pass a quoted string or "
         f"call a script file instead."
     )
+
+
+def test_windows_build_installs_locked_uv_dependencies():
+    """The uv build path must install runtime deps from uv.lock, not PyPI latest."""
+    text = WINDOWS_BUILD.read_text(encoding="utf-8")
+
+    assert "uv export --frozen --no-dev --no-hashes --no-emit-project" in text
+    assert '--no-deps "$Root"' in text
+
+
+def test_windows_build_signs_executable_and_installer():
+    """When a signing cert is configured, both the app exe and installer are signed."""
+    text = WINDOWS_BUILD.read_text(encoding="utf-8")
+
+    assert 'Invoke-CodeSign "$ExeDir\\trustytrack-server.exe"' in text
+    assert 'Invoke-CodeSign "$InstallerSrc"' in text
