@@ -185,7 +185,20 @@ install_source() {
 build_app() {
     info "Installing Python dependencies..."
     python3 -m venv "$INSTALL_DIR/backend/venv"
-    "$INSTALL_DIR/backend/venv/bin/pip" install --quiet "$INSTALL_DIR"
+    if command -v uv >/dev/null 2>&1 && [[ -f "$INSTALL_DIR/uv.lock" ]]; then
+        local locked_reqs
+        locked_reqs="$(mktemp)"
+        if uv export --project "$INSTALL_DIR" --frozen --no-dev --no-emit-project --no-hashes -o "$locked_reqs" \
+            && uv pip install --python "$INSTALL_DIR/backend/venv/bin/python" -r "$locked_reqs" \
+            && uv pip install --python "$INSTALL_DIR/backend/venv/bin/python" --no-deps "$INSTALL_DIR"; then
+            rm -f "$locked_reqs"
+        else
+            rm -f "$locked_reqs"
+            return 1
+        fi
+    else
+        "$INSTALL_DIR/backend/venv/bin/pip" install --quiet "$INSTALL_DIR"
+    fi
     success "Python dependencies installed"
 
     info "Building frontend (this may take a few minutes)..."
