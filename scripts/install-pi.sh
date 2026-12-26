@@ -253,6 +253,7 @@ setup_tls() {
         -days 3650 \
         -nodes \
         -subj "/CN=trustytrack.local" \
+        -addext "subjectAltName=DNS:trustytrack.local,DNS:localhost,IP:127.0.0.1" \
         2>/dev/null
     chmod 640 "$CONF_DIR/key.pem"
     chown root:"$SERVICE_USER" "$CONF_DIR/key.pem"
