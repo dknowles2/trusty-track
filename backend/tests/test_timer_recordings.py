@@ -457,6 +457,23 @@ def test_the_pdt_announces_its_race_start_as_racing():
     assert PDT.parse_line(b"B") == RaceStarted()
 
 
+def test_every_line_in_pdt_recording_is_accounted_for():
+    """Every line in `pdt.playback` is either an expected command ack
+    (`R`->`K`), a gate watcher answer (`.` / `O`), a parsed event (`RACING`,
+    lane results), or an explicit `Event.IGNORE` (`FINISH`,
+    `LIGHTING UP LANE <n> ...`, `READY`)."""
+    for trigger, line in device_lines("pdt"):
+        if trigger is not None:
+            expected = PDT.expected_response_for(trigger.encode())
+            if expected is not None and expected.search(line) is not None:
+                continue
+        if PDT.is_ignored_line(line):
+            continue
+        assert read(PDT, trigger, line) is not None, (
+            f"Unrecognized line {line!r} for trigger {trigger!r}"
+        )
+
+
 def test_the_fasttrack_answers_a_gate_query_and_we_still_do_not_ask():
     """A deliberate choice, and the recording is the evidence behind it.
 

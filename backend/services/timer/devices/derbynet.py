@@ -367,6 +367,15 @@ PDT = TimerProfile(
             lane=Group(1, lane_number),
             time=Group(2, seconds),
         ),
+        # Post-race informational lines emitted after lane results (see
+        # pdt.playback). Results themselves complete the heat, so recognise
+        # these as benign traffic (`Event.IGNORE`) rather than unrecognized
+        # lines — otherwise a trailing status line arriving while the next
+        # heat's `R` -> `K` ack is pending would pop `_pending_acks` as a
+        # mismatch.
+        Matcher(re.compile(rb"^FINISH$"), Event.IGNORE),
+        Matcher(re.compile(rb"^LIGHTING UP LANE \d+\b"), Event.IGNORE),
+        Matcher(re.compile(rb"^READY$"), Event.IGNORE),
     ),
 )
 
