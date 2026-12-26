@@ -29,7 +29,6 @@ hidden_imports = [
     'uvicorn.lifespan',
     'uvicorn.lifespan.on',
     'backend.api.main',
-    'engineio.async_drivers.uvicorn', # Often needed for uvicorn + websockets
     # backend.db.database imports these lazily inside init_db(), so PyInstaller's
     # static analysis does not pick them up.
     'alembic',
