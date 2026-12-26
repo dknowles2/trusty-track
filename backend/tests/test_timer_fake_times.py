@@ -15,7 +15,17 @@ with a cause.
 import pytest
 
 from backend import demo_seed
-from backend.services.timer.devices import fake
+from backend.db import models
+from backend.services.timer.devices import (
+    ALL_PROFILES,
+    DEFAULT_PROFILE,
+    FAKE,
+    by_key,
+    fake,
+)
+from backend.services.timer.devices.base import LaneResult
+from backend.services.timer.manager import TimerManager, device_for
+from backend.services.timer.state_machine import TimerState
 
 
 @pytest.fixture
@@ -104,3 +114,86 @@ class TestTheTimesThemselves:
             key = f"edge-{offset}"
             for _, seconds in fake.lane_times([1], key=key):
                 assert fake.FASTEST_SECONDS <= seconds < fake.SLOWEST_SECONDS
+
+    def test_rounded_time_clamps_exact_ceiling_and_preserves_floor(self):
+        assert fake._rounded_time(fake.FASTEST_SECONDS) == fake.FASTEST_SECONDS
+        assert fake._rounded_time(3.99961) == 3.999
+        assert fake._rounded_time(fake.SLOWEST_SECONDS) == 3.999
+        assert fake._rounded_time(3.5004) == 3.5
+
+
+class TestFakeProfileAndManager:
+    def test_fake_profile_invariants_and_registry(self):
+        assert FAKE.key == "fake"
+        assert FAKE.name == "Fake Timer"
+        assert FAKE.baud_rate == 0
+        assert FAKE.requires_serial is False
+        assert FAKE.gate_state_is_knowable is False
+        assert FAKE.gate_open_starts_race is False
+        assert FAKE.polls_the_gate() is False
+        assert FAKE.releases_the_gate() is False
+        assert FAKE.indicates_timing_started is False
+        assert FAKE.has_countdown_clock is False
+        assert FAKE.has_photo_finish_trigger is False
+        assert FAKE.probe == ()
+        assert FAKE.identification == ()
+        assert FAKE.prepare_heat_commands(0b11111111) == []
+        assert FAKE.abort_commands() == []
+        assert FAKE.force_results_commands() == []
+        assert FAKE.parse_line(b"A=3.001!") is None
+        assert FAKE.is_identified_by(b"anything") is False
+
+        assert FAKE not in ALL_PROFILES
+        assert by_key("fake") is FAKE
+        assert device_for(models.TimerType.FAKE, "microwizard") is FAKE
+        assert (
+            device_for(models.TimerType.AUTO_DETECT_BACKEND, "fake") is DEFAULT_PROFILE
+        )
+
+    async def test_fake_manager_lifecycle_and_reset_never_disconnects(self):
+        mgr = TimerManager(
+            track_id=1, device=FAKE, remote_start_installed=True, lane_count=8
+        )
+        assert mgr._state is TimerState.IDLE
+        assert mgr.can_remote_start() is False
+        assert (
+            await mgr.release_start_gate() == "Fake Timer cannot release the start gate"
+        )
+
+        # Arm an 8-lane heat (exceeds default max_lanes=6; no mask commands sent)
+        assert (
+            await mgr.prepare_heat(
+                heat_id=10,
+                kind=models.HeatKind.OFFICIAL,
+                lane_mask=0b11111111,
+            )
+            is True
+        )
+        assert mgr._state is TimerState.ARMED
+
+        # Wrong heat_id rejected; matching heat_id transitions to RUNNING
+        assert await mgr.inject_race_started_if_armed(999) is False
+        assert await mgr.inject_race_started_if_armed(10) is True
+        assert mgr._state is TimerState.RUNNING
+
+        # Abort returns cleanly to IDLE
+        await mgr.abort_heat()
+        assert mgr._state is TimerState.IDLE
+        assert mgr._active_heat_id is None
+
+        # Bench test heat arms and finishes cleanly via force_results
+        assert await mgr.prepare_test_heat(4, guard_busy=True) is True
+        assert mgr._state is TimerState.ARMED
+        assert mgr._test_run is True
+        await mgr.inject_event(LaneResult(lane=1, time_seconds=3.123, place=1))
+        await mgr.force_results()
+        assert mgr._state is TimerState.IDLE
+        assert mgr._test_run is True
+
+        # Reset from FAULT lands in IDLE, never DISCONNECTED
+        mgr._state = TimerState.FAULT
+        mgr._last_error = "synthetic fault"
+        await mgr.reset()
+        assert mgr._state is TimerState.IDLE
+        assert mgr._last_error is None
+        assert mgr._test_run is False

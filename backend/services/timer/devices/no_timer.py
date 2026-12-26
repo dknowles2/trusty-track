@@ -11,14 +11,15 @@ protocol to speak, and no port to open. ``requires_serial=False`` is what keeps
 found, and reporting it as disconnected would be a false alarm on every page
 load. What is different from the fake timer is not the wiring, it is the
 policy around it: ``prepareHeat`` and ``startTimerTest`` both refuse to arm a
-track running this profile (see ``_device_for`` and the two resolvers in
-``api/schema.py``), because there is nothing for the operator to release a
-gate on and no results are ever going to arrive on their own.
+track running this profile (see ``_device_for`` in ``api/schema/common.py``
+and the two resolvers in ``api/schema/mutations/timer.py``), because there is
+nothing for the operator to release a gate on and no results are ever going to
+arrive on their own.
 
-Deliberately not in ``ALL_PROFILES`` or reachable through ``by_key``, the same
-as ``FAKE`` — it is chosen by setting a track's ``timer_type`` to ``NONE``, not
-by naming a model, and offering it in the model picker would let a track ask
-for "no timer" over a real serial port.
+Deliberately not in ``ALL_PROFILES`` (the same as ``FAKE``) and also not
+reachable through ``by_key`` — it is chosen by setting a track's ``timer_type``
+to ``NONE``, not by naming a model, and offering it in the model picker would
+let a track ask for "no timer" over a real serial port.
 """
 
 from .base import TimerProfile

@@ -5,7 +5,7 @@ Three things this pins, each a way #490 could regress:
 * ``_device_for`` and the manager wiring never probe or open a port for a
   track configured this way — ``services/timer/devices/no_timer.py`` holds
   the device, and ``NO_TIMER`` is deliberately absent from ``ALL_PROFILES``
-  and ``by_key``, the same as ``FAKE``.
+  (like ``FAKE``) and also absent from ``by_key``.
 * ``prepareHeat`` and ``startTimerTest`` both refuse to arm it — there is
   nothing to arm, and hand entry through the Override/Edit modal is the only
   way a result is ever going to exist.
@@ -20,8 +20,19 @@ from fastapi.testclient import TestClient
 from backend.api.main import TIMER_MANAGERS, app
 from backend.api.schema import _device_for
 from backend.db import crud, models, schemas
-from backend.services.timer.devices import ALL_PROFILES, FAKE, NO_TIMER, by_key
-from backend.services.timer.manager import TimerManager, initialize_timer_managers
+from backend.services.timer.devices import (
+    ALL_PROFILES,
+    DEFAULT_PROFILE,
+    FAKE,
+    NO_TIMER,
+    by_key,
+)
+from backend.services.timer.manager import (
+    TimerManager,
+    device_for,
+    device_for_track,
+    initialize_timer_managers,
+)
 from backend.services.timer.state_machine import TimerState
 from backend.tests.helpers import record_heat_result
 
@@ -45,6 +56,30 @@ PREPARE_HEAT = """
 
 START_TIMER_TEST = """
     mutation($trackId: Int!) { startTimerTest(trackId: $trackId) }
+"""
+
+FAKE_TIMER_START = """
+    mutation($heatId: Int!) { fakeTimerStart(heatId: $heatId) }
+"""
+
+FAKE_TIMER_FINISH = """
+    mutation($heatId: Int!) { fakeTimerFinish(heatId: $heatId) }
+"""
+
+RECONNECT_TIMER = """
+    mutation($trackId: Int!) { reconnectTimer(trackId: $trackId) }
+"""
+
+RELEASE_START_GATE = """
+    mutation($trackId: Int!) { releaseStartGate(trackId: $trackId) }
+"""
+
+ABORT_HEAT = """
+    mutation($trackId: Int!) { abortHeat(trackId: $trackId) }
+"""
+
+FORCE_RESULTS = """
+    mutation($trackId: Int!) { forceResults(trackId: $trackId) }
 """
 
 
@@ -297,3 +332,79 @@ def test_heat_session_is_recorded_from_a_hand_typed_place_alone(db):
     lanes_by_number = {lane["lane"]: lane for lane in data["heatSession"]["lanes"]}
     assert lanes_by_number[1]["place"] == 1
     assert lanes_by_number[1]["time"] is None
+
+
+# --------------------------------------------------------------------------- #
+# Profile invariants and TimerManager / mutation safety                       #
+# --------------------------------------------------------------------------- #
+
+
+def test_no_timer_profile_invariants_and_capabilities():
+    assert NO_TIMER.key == "none"
+    assert NO_TIMER.name == "No Timer"
+    assert NO_TIMER.baud_rate == 0
+    assert NO_TIMER.requires_serial is False
+    assert NO_TIMER.gate_state_is_knowable is False
+    assert NO_TIMER.gate_open_starts_race is False
+    assert NO_TIMER.polls_the_gate() is False
+    assert NO_TIMER.releases_the_gate() is False
+    assert NO_TIMER.indicates_timing_started is False
+    assert NO_TIMER.has_countdown_clock is False
+    assert NO_TIMER.has_photo_finish_trigger is False
+    assert NO_TIMER.probe == ()
+    assert NO_TIMER.identification == ()
+    assert NO_TIMER.prepare_heat_commands(0b1111) == []
+    assert NO_TIMER.abort_commands() == []
+    assert NO_TIMER.force_results_commands() == []
+    assert NO_TIMER.parse_line(b"anything") is None
+    assert NO_TIMER.is_identified_by(b"anything") is False
+
+
+def test_device_for_track_and_serial_profile_isolation(db):
+    track = _no_timer_track(db)
+    assert device_for_track(track) is NO_TIMER
+    # Even if a stale timer_profile is present on a NONE track, it resolves to NO_TIMER.
+    assert device_for(models.TimerType.NONE, "microwizard") is NO_TIMER
+    # And "none" can never be selected as a serial track's profile.
+    assert device_for(models.TimerType.AUTO_DETECT_BACKEND, "none") is DEFAULT_PROFILE
+
+
+async def test_no_timer_manager_lifecycle_methods_stay_idle():
+    mgr = TimerManager(
+        track_id=1, device=NO_TIMER, remote_start_installed=True, lane_count=4
+    )
+    assert mgr._state is TimerState.IDLE
+    assert mgr.can_remote_start() is False
+    assert await mgr.release_start_gate() == "No Timer cannot release the start gate"
+
+    # Safe no-ops in IDLE
+    await mgr.abort_heat()
+    assert mgr._state is TimerState.IDLE
+    await mgr.force_results()
+    assert mgr._state is TimerState.IDLE
+
+    # Reset from FAULT returns to IDLE (never DISCONNECTED, since requires_serial=False)
+    mgr._state = TimerState.FAULT
+    mgr._last_error = "synthetic fault"
+    await mgr.reset()
+    assert mgr._state is TimerState.IDLE
+    assert mgr._last_error is None
+
+
+def test_timer_mutations_are_safe_on_a_no_timer_track(db):
+    track = _no_timer_track(db)
+    race = _race(db, track)
+    heat, *_ = _heat_with_two_racers(db, race)
+    mgr = TimerManager(track_id=track.id, device=NO_TIMER)
+    TIMER_MANAGERS[track.id] = mgr
+
+    assert _gql(FAKE_TIMER_START, {"heatId": heat.id})["fakeTimerStart"] is False
+    assert _gql(FAKE_TIMER_FINISH, {"heatId": heat.id})["fakeTimerFinish"] is False
+    assert _gql(RECONNECT_TIMER, {"trackId": track.id})["reconnectTimer"] is False
+    assert (
+        _gql(RELEASE_START_GATE, {"trackId": track.id})["releaseStartGate"]
+        == "No Timer cannot release the start gate"
+    )
+    assert _gql(ABORT_HEAT, {"trackId": track.id})["abortHeat"] is True
+    assert _gql(FORCE_RESULTS, {"trackId": track.id})["forceResults"] is True
+    assert mgr._state is TimerState.IDLE
