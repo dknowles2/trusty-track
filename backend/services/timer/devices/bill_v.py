@@ -65,27 +65,38 @@ from .base import (
 # second always lane 2) rather than anything captured.
 #
 # Because `Positional(base=1)` numbers lanes by `enumerate(finditer)` in
-# `TimerProfile.parse_line`, rejecting a malformed lane-1 token in the regex
+# `TimerProfile.parse_line`, skipping a malformed lane-1 token in the regex
 # itself would shift lane 2's fragment into occurrence 0 (lane 1). Instead,
-# match each `<lhs>-<rhs>` token loosely here and validate both halves in
-# `_place_digit` / `_time_decimal`: a malformed lane-1 token raises
-# `ValueError` in `_event_from`, which drops that event while still consuming
-# occurrence 0 so lane 2 stays lane 2.
-_RESULT_FRAGMENT = re.compile(rb"(?:^|(?<=[\s:,]))([^\s:,]*)-([^\s,:]+)")
+# match every non-separator token after `Times:` (without matching `Times:`
+# itself) as group 1 and split/validate `<place>-<time>` in `_place_from_token`
+# and `_time_from_token`: any corrupted lane-1 token — even one that dropped
+# its `-` (e.g. `13.2451`, `1_3.2451`, `-3.2451`) — raises `ValueError` in
+# `_event_from`, which drops that event while still consuming occurrence 0 so
+# lane 2 stays lane 2.
+_RESULT_FRAGMENT = re.compile(rb"(?:(?<=Times:)|(?<=[\s,]))([^\s,]+)")
 
 _DECIMAL_TIME = re.compile(rb"^\d+\.\d+s?$")
 
 
-def _place_digit(raw: bytes) -> int:
-    if len(raw) != 1 or not raw.isdigit():
+def _split_result_token(raw: bytes) -> tuple[bytes, bytes]:
+    lhs, sep, rhs = raw.partition(b"-")
+    if not sep:
+        raise ValueError(f"Missing '-' separator in result token: {raw!r}")
+    return lhs, rhs
+
+
+def _place_from_token(raw: bytes) -> int:
+    lhs, _ = _split_result_token(raw)
+    if len(lhs) != 1 or not lhs.isdigit():
         raise ValueError(f"Invalid finish order digit: {raw!r}")
-    return int(raw)
+    return int(lhs)
 
 
-def _time_decimal(raw: bytes) -> float:
-    if _DECIMAL_TIME.match(raw) is None:
+def _time_from_token(raw: bytes) -> float:
+    _, rhs = _split_result_token(raw)
+    if _DECIMAL_TIME.match(rhs) is None:
         raise ValueError(f"Invalid time token: {raw!r}")
-    return seconds(raw.removesuffix(b"s"))
+    return seconds(rhs.removesuffix(b"s"))
 
 
 # `TRK` alone, or `TRK, 1`, `TRK, 1, 2`, ... naming the obstructed lanes.
@@ -143,8 +154,8 @@ BILL_V = TimerProfile(
             _RESULT_FRAGMENT,
             Event.LANE_RESULT,
             lane=Positional(base=1),
-            place=Group(1, _place_digit),
-            time=Group(2, _time_decimal),
+            place=Group(1, _place_from_token),
+            time=Group(1, _time_from_token),
             repeat=True,
         ),
     ),

@@ -162,6 +162,30 @@ def test_results_line_tolerates_whitespace_variations(line: bytes):
             b"Times: 1-3 2-3.6782",
             [LaneResult(lane=2, time_seconds=pytest.approx(3.6782), place=2)],
         ),
+        (
+            b"Times: 13.2451 0-0.0000",
+            [LaneResult(lane=2, time_seconds=0.0, place=0)],
+        ),
+        (
+            b"Times: 1_3.2451 2-3.6782",
+            [LaneResult(lane=2, time_seconds=pytest.approx(3.6782), place=2)],
+        ),
+        (
+            b"Times: 1:3.2451 2-3.6782",
+            [LaneResult(lane=2, time_seconds=pytest.approx(3.6782), place=2)],
+        ),
+        (
+            b"Times: -3.2451 2-3.6782",
+            [LaneResult(lane=2, time_seconds=pytest.approx(3.6782), place=2)],
+        ),
+        (
+            b"Times: 1- 3.2451 2-3.6782",
+            [LaneResult(lane=3, time_seconds=pytest.approx(3.6782), place=2)],
+        ),
+        (
+            b"Times: 1 3.2451 2-3.6782",
+            [LaneResult(lane=3, time_seconds=pytest.approx(3.6782), place=2)],
+        ),
     ],
 )
 def test_malformed_lane_1_fragment_does_not_shift_lane_2_onto_lane_1(
@@ -318,16 +342,29 @@ async def test_masked_lane_result_is_ignored_and_armed_lane_records():
 
 
 @pytest.mark.anyio
-async def test_malformed_lane_1_does_not_record_lane_2_placeholder_as_lane_1():
-    """With only lane 1 armed (`0b01`), a malformed lane-1 token followed by
-    lane 2's `0-0.0000` placeholder must NOT shift lane 2 onto lane 1 and
-    auto-record a bogus DNF."""
+@pytest.mark.parametrize(
+    "corrupted_line",
+    [
+        b"Times: x1-3.2451 0-0.0000\n",
+        b"Times: 13.2451 0-0.0000\n",
+        b"Times: 1_3.2451 0-0.0000\n",
+        b"Times: -3.2451 0-0.0000\n",
+        b"Times: 1- 3.2451 0-0.0000\n",
+        b"Times: 1 3.2451 0-0.0000\n",
+    ],
+)
+async def test_malformed_lane_1_does_not_record_lane_2_placeholder_as_lane_1(
+    corrupted_line: bytes,
+):
+    """With only lane 1 armed (`0b01`), a malformed lane-1 token (with or
+    without `-`) followed by lane 2's `0-0.0000` placeholder must NOT shift
+    lane 2 onto lane 1 and auto-record a bogus DNF."""
     manager = TimerManager(track_id=1, device=BILL_V, lane_count=2)
     manager._record_results = AsyncMock()
 
     await manager.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b01)
     await manager.receive_bytes(b"RAC\n")
-    await manager.receive_bytes(b"Times: x1-3.2451 0-0.0000\n")
+    await manager.receive_bytes(corrupted_line)
 
     assert manager._pending_results == {}
     assert manager._state == TimerState.RUNNING
