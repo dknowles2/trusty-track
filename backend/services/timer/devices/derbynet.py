@@ -62,7 +62,7 @@ race starts rather than relying on a polled gate opening the way ``CHAMP``
 does — so ``CHAMP_SRM`` needs neither a lane-letter reader nor
 ``gate_open_starts_race``. DerbyNet's own definition calls no
 ``.setup(...)`` and no ``.heat_prep(...)`` for it either, the same absence
-as ``THE_JUDGE``'s and ``FASTTRACK_P_SERIES``'s.
+as ``FASTTRACK_P_SERIES``'s.
 """
 
 import re
@@ -378,6 +378,9 @@ PDT = TimerProfile(
 # The Judge (New Directions)
 # ---------------------------------------------------------------------------
 #
+# Lane masking uses the `om0` unmask / `om<n>` mask family (lanes numbered from
+# '1', no separate arm command), terminated with `\r`.
+#
 # DerbyNet gives this a gate query and then notes that it never runs, because
 # the profile also declares the gate unknowable — and that it is not even clear
 # the timer supports the command. Left out rather than carried as decoration.
@@ -393,7 +396,7 @@ THE_JUDGE = TimerProfile(
     gate_state_is_knowable=False,
     probe=(b"*",),
     identification=(re.compile(rb"Checking Valid Lanes"),),
-    heat_prep=HeatPrep(),
+    heat_prep=HeatPrep(unmask=b"om0", mask=b"om", first_lane=b"1"),
     # See DERBY_TIMER's comment: no documented device timeout, just enough to
     # let the watchdog reach RESULTS_OVERDUE (issue #339).
     result_timeout_seconds=10.0,
@@ -412,6 +415,11 @@ THE_JUDGE = TimerProfile(
             lane=Group(1, lane_number),
             time=Group(2, seconds),
         ),
+        # DerbyNet maps `Race Over.*` to `RACE_FINISHED` (noting it is
+        # redundant because DNFs arrive as lane results before `Race Over`).
+        # Results themselves complete the heat here, so recognise `Race Over.*`
+        # as benign informational traffic rather than an unrecognized line.
+        Matcher(re.compile(rb"Race Over.*"), Event.IGNORE),
     ),
 )
 
@@ -530,8 +538,8 @@ CHAMP = TimerProfile(
 # opening as the only signal, so this profile needs neither `lane_letter` nor
 # `gate_open_starts_race`. DerbyNet's own definition is nine lines and calls
 # no `.setup(...)` and no `.heat_prep(...)` at all — the same absence as
-# THE_JUDGE's and FASTTRACK_P_SERIES's, so lane masking and arming are left to
-# HeatPrep()'s defaults (nothing sent). The device's own comment lists a
+# FASTTRACK_P_SERIES's, so lane masking and arming are left to HeatPrep()'s
+# defaults (nothing sent). The device's own comment lists a
 # handful of single-letter commands this firmware answers rather than "?" to
 # — A, C, D, F, R, v — but DerbyNet's profile never sends any of them beyond
 # the probe's `v`, so neither does this one; a command with no documented
@@ -671,7 +679,7 @@ DERBY_MAGIC_9600 = TimerProfile(
 # at all, which by the Profile class's own comment ("No prober => not
 # detectable") is DerbyNet's own way of saying this device cannot be found.
 # No heat_prep either: DerbyNet declares none,
-# the same absence as The Judge's, so lane masking and arming are left to
+# the same absence as CHAMP_SRM's, so lane masking and arming are left to
 # HeatPrep()'s defaults (nothing sent).
 #
 # The lane-result pattern is character-for-character the Champ's own —
