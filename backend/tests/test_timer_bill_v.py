@@ -198,6 +198,18 @@ def test_cr_joined_status_before_times_does_not_shift_lanes():
             b"Times: 1 3.2451 2-3.6782",
             [LaneResult(lane=3, time_seconds=pytest.approx(3.6782), place=2)],
         ),
+        (
+            b"Timez:1-3.2451 2-3.6782",
+            [LaneResult(lane=2, time_seconds=pytest.approx(3.6782), place=2)],
+        ),
+        (
+            b"\x001-3.2451 2-3.6782",
+            [LaneResult(lane=2, time_seconds=pytest.approx(3.6782), place=2)],
+        ),
+        (
+            b"13.2451 2-3.6782",
+            [LaneResult(lane=2, time_seconds=pytest.approx(3.6782), place=2)],
+        ),
     ],
 )
 def test_malformed_lane_1_fragment_does_not_shift_lane_2_onto_lane_1(

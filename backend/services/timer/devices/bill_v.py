@@ -69,15 +69,16 @@ from .base import (
 # itself would shift lane 2's fragment into occurrence 0 (lane 1). Instead,
 # match every non-separator token once no `Times:` prefix remains ahead
 # (skipping `Times:`, any leading junk / `\r`-joined status line before it,
-# and any corrupted non-result prefix at line start like `Timez:` or `Times`,
-# while still accepting a prefixless `1-3.2451 2-3.6782` via `^(?=\d-\d)`) as
-# group 1, and split/validate `<place>-<time>` in `_place_from_token` /
+# and any digit-free corrupted prefix at line start like `Timez:` or `Times`,
+# while matching line-start tokens that contain a digit via `^(?=[^\s,]*\d)`)
+# as group 1, and split/validate `<place>-<time>` in `_place_from_token` /
 # `_time_from_token`: any corrupted lane-1 token — even one that dropped its
-# `-` (e.g. `13.2451`, `1_3.2451`, `-3.2451`) — raises `ValueError` in
-# `_event_from`, which drops that event while still consuming occurrence 0 so
-# lane 2 stays lane 2.
+# `-` (e.g. `13.2451`, `1_3.2451`, `-3.2451`) or glued to a corrupted prefix
+# (`Timez:1-3.2451`, `\x001-3.2451`) — raises `ValueError` in `_event_from`,
+# which drops that event while still consuming occurrence 0 so lane 2 stays
+# lane 2.
 _RESULT_FRAGMENT = re.compile(
-    rb"(?:(?<=Times:)|(?<=[\s,])|^(?=\d-\d))(?!.*Times:)([^\s,]+)"
+    rb"(?:(?<=Times:)|(?<=[\s,])|^(?=[^\s,]*\d))(?!.*Times:)([^\s,]+)"
 )
 
 _DECIMAL_TIME = re.compile(rb"^\d+\.\d+s?$")
