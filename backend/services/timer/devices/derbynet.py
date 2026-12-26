@@ -27,25 +27,19 @@ reason, not because of an ambiguity with a sibling profile the way the two
 Derby Magic variants have one: there simply is nothing to send it that draws
 out an identifying reply. Chosen by hand, the same shape as ``NEWBOLD``.
 
-Derby Magic (issue #633) is *not* on that list, but its two baud-rate variants
-needed one judgment call of their own. DerbyNet's ``DerbyMagic`` (19200 baud)
-and ``DerbyMagic9600`` are, on the wire, the same device: ``DerbyMagic9600``'s
-own definition is ``DerbyMagic``'s with only the port speed changed — same
-prober command, same identification banner, same setup and matchers. Real
-hardware sorts the two apart for free, because a device wired for one speed
-answers garbled at the other; but
-``test_no_two_profiles_answer_the_same_probe_the_same_way`` (in
-``test_timer_derbynet_profiles.py``) compares identification *patterns*
-against each other, not framing, so giving both variants an identical pattern
-would trip that guard over an ambiguity that does not actually exist on a
-wire. Rather than weaken a guard that holds for every other pair,
-``DERBY_MAGIC_9600`` below carries no ``probe``/``identification`` at all —
-the same "found by its framing, not its banner" shape ``NEWBOLD`` already
-has, and ``timerModels``'s own ``detectable`` flag already exists to tell the
-picker so. ``DERBY_MAGIC`` (19200 baud) is the one a probe can find, and it
-is also the first profile here at a framing other than the common 9600 8-N-1
-besides NewBold's own 1200/7/2 — a path the shipped set had not otherwise
-exercised.
+Derby Magic (issue #633) carries two baud-rate variants: DerbyNet's
+``DerbyMagic`` (19200 baud) and ``DerbyMagic9600`` (9600 baud) are, on the
+wire, the same device — ``DerbyMagic9600``'s own definition is
+``DerbyMagic``'s with only the port speed changed: same ``V`` prober command,
+same ``Derby Magic`` identification banner, same setup, remote start, and
+matchers. Real hardware sorts the two apart for free, because a device wired
+for one speed answers garbled at the other, and ``probe.detect`` groups and
+opens candidates by serial framing — so both variants carry ``probe`` and
+``identification``, matching DerbyNet, while
+``test_no_two_profiles_answer_the_same_probe_the_same_way`` enforces banner
+uniqueness per serial framing. ``DERBY_MAGIC`` (19200 baud) is also the first
+profile here at a framing other than the common 9600 8-N-1 besides NewBold's
+own 1200/7/2.
 
 ChampSRM (issue #635) was the last DerbyNet model left out, held back for the
 reason above: it is a newer Champ firmware ("Rev H Copyright SRM
@@ -591,14 +585,28 @@ CHAMP_SRM = TimerProfile(
 #
 # http://www.derbymagic.com/files/Timer.pdf, http://www.derbymagic.com/files/GPRM.pdf
 # (issue #633). Two variants, at two baud rates, and otherwise byte-for-byte
-# the same device — see the module docstring above for why only the 19200
-# one carries a prober.
+# the same device — both carry `probe=(b"V",)` and the `Derby Magic` banner,
+# matching DerbyNet's `DerbyMagic.java` and `DerbyMagic9600.java`.
 #
-# The lane-result pattern's third group, an optional place character drawn
-# from a wider symbol range than the `!"#$%&` table `place_symbol` already
-# reads (the Champ's own equivalent group), is left uncaptured for the same
-# reason the Champ's is: nothing here documents what the symbols mean, and a
-# guessed mapping is worse than no place at all.
+# Unlike the Champ / ChampSRM / FastTrack P-series, DerbyNet's
+# `DerbyMagic.java` passes group 3 to `Event.LANE_RESULT`, where
+# `TimerDeviceWithProfile.java` decodes it as `char - '!' + 1` (`!` = 1st
+# through `(` = 8th for this 8-lane timer).
+
+
+def _derby_magic_place(raw: bytes) -> int:
+    """Decode Derby Magic's ASCII place symbol (``!`` = 1st .. ``(`` = 8th).
+
+    Matches DerbyNet's ``TimerDeviceWithProfile`` (``char - '!' + 1``) for
+    places 1..8 (``max_lanes=8``); any other punctuation matched by
+    ``[!-/:-@]`` returns 0 (unreported).
+    """
+    if len(raw) == 1:
+        place = raw[0] - ord("!") + 1
+        if 1 <= place <= 8:
+            return place
+    return 0
+
 
 DERBY_MAGIC = TimerProfile(
     name="Derby Magic timer",
@@ -618,6 +626,7 @@ DERBY_MAGIC = TimerProfile(
             Event.LANE_RESULT,
             lane=Group(1, lane_number),
             time=Group(2, seconds),
+            place=Group(3, _derby_magic_place),
             repeat=True,
         ),
     ),
@@ -627,18 +636,13 @@ DERBY_MAGIC = TimerProfile(
 DERBY_MAGIC_9600 = TimerProfile(
     name="Derby Magic timer (9600 baud)",
     key="derby-magic-9600",
-    provenance=_UNTESTED.format("Derby Magic (9600 baud)")
-    + (
-        " Its identification banner is byte-for-byte the same as the 19200 "
-        "baud model's, so it cannot be told apart by a probe and has to be "
-        "chosen by hand."
-    ),
-    # baud_rate defaults to 9600, same as everything but NEWBOLD and
-    # DERBY_MAGIC above.
+    provenance=_UNTESTED.format("Derby Magic (9600 baud)"),
+    # baud_rate defaults to 9600, matching DerbyNet's DerbyMagic9600.java
+    # (which inherits DerbyMagic.profile() and overrides only the port speed).
     max_lanes=8,
     gate_state_is_knowable=False,
-    # No probe/identification: see the module docstring. Chosen by hand,
-    # exactly like NEWBOLD.
+    probe=(b"V",),
+    identification=(re.compile(rb"Derby Magic"),),
     setup=(b"R",),
     remote_start=(b"S",),
     matchers=(
@@ -648,6 +652,7 @@ DERBY_MAGIC_9600 = TimerProfile(
             Event.LANE_RESULT,
             lane=Group(1, lane_number),
             time=Group(2, seconds),
+            place=Group(3, _derby_magic_place),
             repeat=True,
         ),
     ),
