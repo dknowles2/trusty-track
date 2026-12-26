@@ -443,6 +443,56 @@ def test_a_bare_k_is_never_read_as_identification():
     assert PDT.parse_line(b"K") is None
 
 
+def test_pdt_recognises_post_race_status_lines_and_zero_time_dnf():
+    """`FINISH`, `LIGHTING UP LANE <n> ...`, and `READY` from `pdt.playback`
+    are recognised as benign informational traffic (`Event.IGNORE`), and a
+    zero-time DNF reads as `0.0` seconds."""
+    for line in (b"FINISH", b"LIGHTING UP LANE 1 RED", b"READY"):
+        assert PDT.parse_line(line) == []
+        assert PDT.is_ignored_line(line) is True
+
+    dnf = one(PDT.parse_line(b"1 - 0.000"))
+    assert isinstance(dnf, LaneResult)
+    assert dnf.lane == 1
+    assert dnf.time_seconds == pytest.approx(0.0)
+    assert dnf.place == 0
+
+
+async def test_pdt_post_race_status_lines_do_not_clobber_pending_reset_ack():
+    """If the next heat's `R` reset is sent before trailing post-race status
+    lines finish arriving, those `Event.IGNORE` lines must leave `_pending_acks`
+    intact so the subsequent `K` closes out `R` cleanly."""
+    manager = TimerManager(track_id=1, device=PDT)
+    await manager._send_commands([b"R"])
+    assert len(manager._pending_acks) == 1
+
+    await manager.receive_bytes(b"FINISH\nLIGHTING UP LANE 1 RED\nREADY\n")
+    assert len(manager._pending_acks) == 1
+
+    await manager.receive_bytes(b"K\n")
+    assert not manager._pending_acks
+    await manager.stop()
+
+
+def test_pdt_prober_setup_heat_prep_and_remote_start():
+    """Verify PDT prober, setup, heat_prep (`U`, `M<1..6>`, `R`), and remote
+    start (`S`) match DerbyNet's `Pdt.java`."""
+    assert PDT.pre_probe == (b"",)
+    assert PDT.probe == (b"V",)
+    assert PDT.is_identified_by(b"vert=1.0") is True
+    assert PDT.setup == (b"R", b"N")
+    assert PDT.releases_the_gate() is True
+    assert PDT.remote_start == (b"S",)
+    assert PDT.prepare_heat_commands(0b101) == [
+        b"U",
+        b"M2",
+        b"M4",
+        b"M5",
+        b"M6",
+        b"R",
+    ]
+
+
 def test_derby_timer_expects_acks_for_unmask_and_mask():
     """`derbytimer.playback` answers `C` with `OK` and `M<n>` with
     `MASKING LANE <n>`. `R` is the probe command whose answer is the
