@@ -19,7 +19,7 @@ as a line under the select, so the choices are not ten bare names:
 | **Standings** | The live leaderboard, plus the Now Racing / On Deck / After That panels |
 | **Last heat's times** | The most recently recorded heat: every car in finishing order, with place and time |
 | **Cycle between both** | Standings and last heat's times, alternating on a timer you set |
-| **Projector** | The full-screen, high-contrast layout: the live heat large on the left, top five standings on the right, and a brief results overlay after each heat |
+| **Projector** | The full-screen, high-contrast layout: the live heat large on the left, top five standings on the right, and a brief results overlay after each heat — showing both racer and car photos across all three when uploaded |
 | **Racer photos** | A slideshow of the check-in photos: headshot, car, name, number, den |
 | **Standings only** | The leaderboard alone, filling the whole screen — no Now Racing / On Deck panels. For a pack whose standings are too long to share the screen with anything else |
 | **Check-in progress** | Who has checked in and who has not, grouped by den, on a screen at the entrance or the gym wall — see [below](#check-in-progress) |
@@ -43,6 +43,16 @@ has no use for it.
 offered it, because the screen would land on a page saying there is nothing
 to announce. Add the awards on the [Awards page](../awards.md) and the choice
 appears the next time you open the Displays list.
+
+**Last heat's times and Cycle between both only appear once the race has
+recorded a time.** A race scored purely by finishing place —
+[Points](scoring.md#points), on a track with no electronic timer — never has
+one, and the time half of Last heat's times would sit permanently blank;
+offering the cycle would only alternate Standings with that same half-empty
+screen. Record a time on any heat — a run-off, or switching the race to a
+time-based scoring method with a stopwatch — and both choices appear the
+next time you open the Displays list. Either is still kept on a screen
+already showing it, the same as the ceremony above.
 
 **Driving the ceremony.** A screen showing the ceremony gets **‹** and **›**
 buttons on its row, so the operator can move it on without walking to it.
@@ -187,8 +197,9 @@ These screens are on a gym wall, in a room open to whoever walked in — worth
 knowing if a child's full name showing there is a concern. **Names on public
 screens**, in System Settings (with a per-race override on the race's edit
 form), can show "Jordan M." or just "Jordan" instead of the full name across
-every view above, and the same choice hides a racer's own photo when it is
-set to anything but the default — see
+every view above, and the same choice hides a racer's own portrait when it is
+set to anything but the default (car photos on Projector Mode and the heat
+results / race-finished overlays remain visible) — see
 [Race and track settings](race-settings.md#names-on-public-screens) for the
 three choices and exactly where each one reaches.
 
@@ -219,8 +230,8 @@ if it could not find one to substitute (try typing the printed address into
 a phone's browser to check it works before relying on it).
 
 **A headline and a Wi-Fi line, both optional**, set in the **Displays**
-section of the race's own edit form (**Edit race** from Home, or **Edit
-Details** on the Roster page) — not offered while creating the race, since
+section of the race's own edit form (**Edit race** from Home or the Roster
+page) — not offered while creating the race, since
 this is about one audience-display view most races never assign:
 
 - **QR code headline** — the call-to-action above the code, e.g. *"Scan to

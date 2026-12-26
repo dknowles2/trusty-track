@@ -23,7 +23,7 @@
  */
 
 import { test, expect, screenshotLocator } from './screenshots-setup';
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
@@ -47,6 +47,39 @@ const SCREENSHOT_DIR = path.resolve(
     __dirname,
     '../../../docs/assets/screenshots/observation',
 );
+
+/**
+ * Wait until the server counts this display as connected, or as gone.
+ *
+ * The page having drawn says nothing about this: a display registers when its
+ * subscription's socket opens, and the first heat card comes from an ordinary
+ * query that can easily beat it on a loaded runner. Closing a context is the
+ * same in reverse — the server notices a moment later.
+ */
+async function waitForDisplay(
+    page: Page,
+    raceId: number,
+    displayId: string,
+    connected: boolean,
+): Promise<void> {
+    await expect
+        .poll(
+            async () => {
+                const { displays } = await gql<{
+                    displays: Array<{ displayId: string; connected: boolean }>;
+                }>(
+                    page,
+                    `query DisplayPresence($id: Int!) {
+                        displays(raceId: $id) { displayId connected }
+                    }`,
+                    { id: raceId },
+                );
+                return displays.find((known) => known.displayId === displayId)?.connected;
+            },
+            { message: `${displayId} connected: ${connected}`, timeout: 30000 },
+        )
+        .toBe(connected);
+}
 
 /**
  * One of the app's own sample images, as a data URL.
@@ -278,7 +311,10 @@ test('screenshot the audience displays', async ({ page, browser }) => {
     await goneScreen.goto(`/race/${raceId}/observation?displayId=docs-observation-gone`);
     await goneScreen.waitForLoadState('networkidle');
     await expect(goneScreen.locator('.heat-card').first()).toBeVisible();
+    // It has to have registered before it goes, or there is no row to show.
+    await waitForDisplay(page, raceId, 'docs-observation-gone', true);
     await goneContext.close();
+    await waitForDisplay(page, raceId, 'docs-observation-gone', false);
 
     // The one that stays connected and gets renamed below. Its whimsical
     // default is overwritten by that rename, so it does not need a fixed id
@@ -299,21 +335,18 @@ test('screenshot the audience displays', async ({ page, browser }) => {
     // meant to show both halves of the feature at once — a screen the
     // operator has renamed, and one still carrying the default name it chose
     // for itself.
-    const toName = await gql<{ displays: Array<{ displayId: string; connected: boolean }> }>(
+    //
+    // By its own id, not "whichever is connected right now": that renamed
+    // nothing at all when a slow runner asked before this screen's socket
+    // had opened, and the wait for 'Gym north' below then never ended.
+    await waitForDisplay(page, raceId, 'docs-observation-second', true);
+    await gql(
         page,
-        `query DisplayNames($id: Int!) { displays(raceId: $id) { displayId connected } }`,
-        { id: raceId },
+        `mutation DisplayRename($id: String!, $name: String!) {
+            renameDisplay(displayId: $id, name: $name) { displayId }
+        }`,
+        { id: 'docs-observation-second', name: 'Gym north' },
     );
-    for (const known of toName.displays ?? []) {
-        if (!known.connected) continue;
-        await gql(
-            page,
-            `mutation DisplayRename($id: String!, $name: String!) {
-                renameDisplay(displayId: $id, name: $name) { displayId }
-            }`,
-            { id: known.displayId, name: 'Gym north' },
-        );
-    }
 
     // The ceremony is offered as a view only once a race has an award to
     // announce, so this race needs one before picture 11 can be taken. Seeded

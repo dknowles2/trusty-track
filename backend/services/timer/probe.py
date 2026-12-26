@@ -40,6 +40,10 @@ from .devices import ALL_PROFILES, TimerProfile
 
 logger = logging.getLogger(__name__)
 
+#: Pause between consecutive commands written to the serial port (#1455).
+#: Older PIC/AVR timer firmwares can drop bytes when commands arrive back-to-back.
+COMMAND_DELAY_SECONDS: float = 0.1
+
 #: How long to wait for a profile's banner after sending its probe. Long
 #: enough for a device that answers slowly, short enough that walking a
 #: handful of ports against a handful of profiles stays under a few seconds.
@@ -245,11 +249,15 @@ async def _banner_from(
             connection.write(payload)
 
     if profile.pre_probe:
-        for command in profile.pre_probe:
+        for i, command in enumerate(profile.pre_probe):
+            if i > 0 and COMMAND_DELAY_SECONDS > 0:
+                await asyncio.sleep(COMMAND_DELAY_SECONDS)
             await asyncio.to_thread(_write_locked, profile.wire(command))
         await asyncio.sleep(PRE_PROBE_SETTLE_SECONDS)
 
-    for command in profile.probe:
+    for i, command in enumerate(profile.probe):
+        if i > 0 and COMMAND_DELAY_SECONDS > 0:
+            await asyncio.sleep(COMMAND_DELAY_SECONDS)
         await asyncio.to_thread(_write_locked, profile.wire(command))
 
     matcher = BannerMatcher(profile)
@@ -271,6 +279,32 @@ async def _banner_from(
             return banner, matcher.lines, matcher.remainder
 
     return matcher.flush(), matcher.lines, matcher.remainder
+
+
+async def close_port_async(connection: ProbePort) -> None:
+    """Close ``connection`` in a worker thread without double-closing on cancel.
+
+    If a second cancellation interrupts ``asyncio.to_thread`` before the worker
+    starts, the fallback closes the port synchronously; if the worker already
+    entered ``close()``, the guard avoids a concurrent double-close (#1455).
+    """
+    lock = threading.Lock()
+    closed = False
+
+    def _close_once() -> None:
+        nonlocal closed
+        with lock:
+            if closed:
+                return
+            closed = True
+        connection.close()
+
+    try:
+        await asyncio.to_thread(_close_once)
+    except asyncio.CancelledError:
+        with contextlib.suppress(Exception):
+            _close_once()
+        raise
 
 
 async def detect(
@@ -315,8 +349,12 @@ async def detect(
                     cancel_fn()
 
         def _close_locked() -> None:
-            with lock:
+            acquired = lock.acquire(timeout=0.05)
+            try:
                 conn.close()
+            finally:
+                if acquired:
+                    lock.release()
 
         close_task: asyncio.Task[Any] = asyncio.create_task(
             asyncio.to_thread(_close_locked)

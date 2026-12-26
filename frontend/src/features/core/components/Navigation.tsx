@@ -2,7 +2,16 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useSubscription } from 'urql';
 import { GET_RACES_NAV, INITIAL_CONFIG_QUERY, RACES_CHANGED } from '../graphql/queries';
-import type { GetInitialConfigStatusQuery } from '../../../gql/operations';
+import type {
+  CreateRaceMutation,
+  CreateRaceMutationVariables,
+  GetInitialConfigStatusQuery,
+  GetInitialConfigStatusQueryVariables,
+  GetRacesNavQuery,
+  GetRacesNavQueryVariables,
+  RacesChangedSubscription,
+  RacesChangedSubscriptionVariables,
+} from '../../../gql/operations';
 import { activeNavLink } from '../activeNavLink';
 import { CREATE_RACE } from '../../management/graphql/queries';
 import Modal from '../../../components/ui/Modal';
@@ -46,8 +55,11 @@ const PILL_BORDER = '1px solid color-mix(in srgb, #ffffff 20%, var(--scouting-bl
 export default function Navigation() {
   const { hidden: chromeHidden } = useChrome();
   const { showAlert } = useAlert();
-  const [{ data: navData, fetching: racesFetching }, reexecuteRacesNav] = useQuery({ query: GET_RACES_NAV });
-  const races: { id: number; name: string; isLocked: boolean }[] = navData?.races || [];
+  const [{ data: navData, fetching: racesFetching }, reexecuteRacesNav] = useQuery<
+    GetRacesNavQuery,
+    GetRacesNavQueryVariables
+  >({ query: GET_RACES_NAV });
+  const races = navData?.races || [];
 
   // #300: a race created, renamed or deleted in another tab (or another
   // device on the same network) left this list, and the browser tab's title
@@ -55,14 +67,21 @@ export default function Navigation() {
   // once on mount and nothing here ever asked again. `racesChanged` carries
   // no payload worth caching, so a signal on it means "go re-fetch" rather
   // than something to merge.
-  const [racesChangedResult] = useSubscription({ query: RACES_CHANGED });
+  const [racesChangedResult] = useSubscription<
+    RacesChangedSubscription,
+    RacesChangedSubscription,
+    RacesChangedSubscriptionVariables
+  >({ query: RACES_CHANGED });
   useEffect(() => {
     if (racesChangedResult.data !== undefined) {
       reexecuteRacesNav({ requestPolicy: 'network-only' });
     }
   }, [racesChangedResult.data, reexecuteRacesNav]);
 
-  const [{ data: configData }] = useQuery<GetInitialConfigStatusQuery>({ query: INITIAL_CONFIG_QUERY });
+  const [{ data: configData }] = useQuery<
+    GetInitialConfigStatusQuery,
+    GetInitialConfigStatusQueryVariables
+  >({ query: INITIAL_CONFIG_QUERY });
   const version = configData?.initialConfig?.version || '0.0.0';
   // Only shown when the install has a PIN. An event that never turned
   // enforcement on sees no lock at all, which is the point of it being off by
@@ -70,7 +89,7 @@ export default function Navigation() {
   const pinRequired = !!configData?.initialConfig?.pinRequired;
   const isOperator = configData?.initialConfig?.isOperator !== false;
 
-  const [, createRaceMutation] = useMutation(CREATE_RACE);
+  const [, createRaceMutation] = useMutation<CreateRaceMutation, CreateRaceMutationVariables>(CREATE_RACE);
 
   const [isRaceDropdownOpen, setIsRaceDropdownOpen] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -194,6 +213,24 @@ export default function Navigation() {
   // changes no URL at all, so the view itself has to say so (#175).
   const isProjectorMode = new URLSearchParams(location.search).get('projector') === 'true';
 
+  useEffect(() => {
+    if (!isRaceDropdownOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsRaceDropdownOpen(false);
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isRaceDropdownOpen]);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsMobileMenuOpen(false);
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isMobileMenuOpen]);
+
   // The bottom tab bar (#952): one row of race navigation, reused rather than
   // a second hand-written list of the six views — "One row of race
   // navigation" above is what that rule is for. It shares the whole-nav
@@ -215,10 +252,12 @@ export default function Navigation() {
   const handleCreateRace = async (data: RaceSetupData) => {
     try {
       const raceInput = buildCreateRaceInput(data);
-      const result = await createRaceMutation({ race: raceInput });
+      if (raceInput.trackId === undefined) throw new Error('Track is required');
+      const result = await createRaceMutation({ race: { ...raceInput, trackId: raceInput.trackId } });
       if (result.error) throw result.error;
 
-      const newRace = result.data.createRace;
+      const newRace = result.data?.createRace;
+      if (!newRace) throw new Error('Failed to create race');
       setShowCreateModal(false);
       navigate(`/race/${newRace.id}`);
     } catch (e) {
@@ -282,7 +321,10 @@ export default function Navigation() {
           {!isMobile && (
             <div style={{ position: 'relative', flex: 1, display: 'flex', justifyContent: 'center' }}>
             <button
+              type="button"
               data-testid="race-selector-pill"
+              aria-expanded={isRaceDropdownOpen}
+              aria-haspopup="menu"
               onClick={() => setIsRaceDropdownOpen(!isRaceDropdownOpen)}
               style={{
                 background: PILL_BACKGROUND,
@@ -426,25 +468,33 @@ export default function Navigation() {
             </div>
           )}
 
-          {/* Mobile: Hamburger Menu Button */}
+          {/* Mobile: Unlock Button & Hamburger Menu Button. Keeping the
+              padlock in the top bar (rather than only inside the mobile
+              drawer) makes it reachable without opening the menu, sits it on
+              `--scouting-blue` where `--on-primary-color` stays readable
+              when locked, and keeps its fixed PIN dialog outside the
+              drawer's `transform` containing block (#1456). */}
           {isMobile && (
-            <button
-              onClick={() => setIsMobileMenuOpen(true)}
-              aria-label="Open Menu"
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--on-primary-color)',
-                padding: '8px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}
-            >
-              <Icon path={mdiMenu} size={1.2} />
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+              {pinRequired && <UnlockButton isOperator={isOperator} />}
+              <button
+                onClick={() => setIsMobileMenuOpen(true)}
+                aria-label="Open Menu"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--on-primary-color)',
+                  padding: '8px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0
+                }}
+              >
+                <Icon path={mdiMenu} size={1.2} />
+              </button>
+            </div>
           )}
         </div>
 
@@ -471,6 +521,9 @@ export default function Navigation() {
             {/* Drawer */}
             <div
               data-testid="mobile-drawer"
+              role="dialog"
+              aria-modal={isMobileMenuOpen ? 'true' : undefined}
+              aria-label="Navigation menu"
               style={{
               position: 'fixed',
               top: 0,
@@ -590,14 +643,6 @@ export default function Navigation() {
 
               {/* Drawer Footer - Pinned Settings */}
               <div style={{ borderTop: '1px solid var(--divider-color)', padding: '1rem' }}>
-                {/* The drawer is a second navigation surface, not a mirror of
-                    the header — a phone at the check-in desk only ever sees
-                    this one, so the lock has to be reachable from here too. */}
-                {pinRequired && (
-                  <div style={{ display: 'flex', justifyContent: 'center', paddingBottom: '0.8rem' }}>
-                    <UnlockButton isOperator={isOperator} />
-                  </div>
-                )}
                 <Link
                   to="/system-settings"
                   onClick={() => setIsMobileMenuOpen(false)}

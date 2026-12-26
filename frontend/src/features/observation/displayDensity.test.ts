@@ -151,13 +151,18 @@ describe('densityFor', () => {
     });
 
     describe('projectorHeatCardsSideBySide', () => {
-        it('keeps Now Racing and On Deck side by side at both of this issue\'s own portrait-tablet widths', () => {
-            expect(densityFor(820, 1180, 6).projectorHeatCardsSideBySide).toBe(true);
-            expect(densityFor(768, 1024, 6).projectorHeatCardsSideBySide).toBe(true);
+        it('keeps Now Racing and On Deck side by side at both portrait-tablet widths up to 5 lanes', () => {
+            expect(densityFor(820, 1180, 4).projectorHeatCardsSideBySide).toBe(true);
+            expect(densityFor(768, 1024, 5).projectorHeatCardsSideBySide).toBe(true);
+        });
+
+        it('stacks Now Racing above On Deck on portrait tablets at 6+ lanes so cards stay wide enough for 3-digit car numbers (#1457)', () => {
+            expect(densityFor(820, 1180, 6).projectorHeatCardsSideBySide).toBe(false);
+            expect(densityFor(768, 1024, 8).projectorHeatCardsSideBySide).toBe(false);
         });
 
         it('stacks them instead below the 700px floor #1144 owns', () => {
-            expect(densityFor(430, 900, 6).projectorHeatCardsSideBySide).toBe(false);
+            expect(densityFor(430, 900, 4).projectorHeatCardsSideBySide).toBe(false);
         });
     });
 
@@ -210,7 +215,7 @@ describe('densityFor', () => {
                 heatCardsMaxHeightVh: 37,
                 heatCardCompactness: 2,
                 projectorStacked: false,
-                projectorHeatCardsSideBySide: true,
+                projectorHeatCardsSideBySide: false,
                 projectorHeatCardsMaxHeightVh: 52,
             });
         });

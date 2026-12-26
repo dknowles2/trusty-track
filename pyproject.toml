@@ -31,9 +31,15 @@ requires-python = ">=3.10"
 dev = [
     "pytest",
     "pytest-asyncio",
-    # The suite is 5,900 tests with no single slow one, so the only lever on
-    # its runtime is running them at once: about 85 seconds becomes about 27
-    # on a four-core machine. See `addopts` below.
+    # The suite is ~16,700 tests and the overwhelming majority are fast, so
+    # the main lever on its runtime is running them at once. See `addopts`
+    # below. The exception is the handful that migrate a real SQLite file:
+    # those are worth watching in `--durations`, because each one that shells
+    # out pays an interpreter start plus a full backend import on top of the
+    # migrating, and `-n auto` multiplies that by however many workers are
+    # competing for a core. `backend/tests/helpers.py::migrate_to_head` is the
+    # in-process way to do it; keep a subprocess only when the CLI itself is
+    # the subject.
     "pytest-xdist",
     "httpx",
     "ruff",
@@ -97,26 +103,6 @@ module = "backend.domain.*"
 disallow_untyped_defs = true
 disallow_incomplete_defs = true
 warn_return_any = true
-
-# Not clean yet. An exemption list rather than a list of what to *check*, so the
-# gate covers the tree by default: a new module is checked from the day it is
-# written, and this list can only shrink. Removing an entry is a good PR.
-#
-# Down from nine to one. `crud` and `services.timer.manager` came off once
-# somebody counted: the note here said all three were "dominated by Strawberry's
-# duck-typing", and between them they had seven errors, none of which were. Two
-# were real — a heat dereferenced without checking it still existed, and a
-# command logged as `b'RV\r'` instead of through the formatter beside it.
-#
-# `api.schema` is the genuine case. Its resolvers return ORM rows and `self` is
-# not the type it is declared on, so most of what is left wants `type: ignore`
-# at each site with a reason rather than a fix — worth doing on purpose rather
-# than in passing. Removing this last entry is still a good PR.
-[[tool.mypy.overrides]]
-module = [
-    "backend.api.schema",
-]
-ignore_errors = true
 
 [tool.ruff]
 line-length = 88

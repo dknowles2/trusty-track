@@ -25,6 +25,12 @@ import { useQuery, useSubscription } from 'urql';
 import AwardArtwork from '../artwork';
 import { CeremonyAward, deltaForKey, slideFor, stepIndex } from '../ceremony';
 import { RACE_AWARDS_QUERY } from '../graphql/queries';
+import type {
+  DisplayAssignmentSubscription as DisplayAssignmentSubData,
+  DisplayAssignmentSubscriptionVariables,
+  RaceAwardsQuery,
+  RaceAwardsQueryVariables,
+} from '../../../gql/operations';
 import { displayId, startDeviceClaimHeartbeat } from '../../observation/displayIdentity';
 import { usePhoneTier } from '../../observation/useDisplayDensity';
 import { DisplayAssignmentSubscription } from '../../observation/graphql/queries';
@@ -39,6 +45,7 @@ import { resolveDisplayTheme } from '../../../theming/applyTheme';
 import type { SurfaceThemeSetting } from '../../../theming/themes';
 import { useTerminology } from '../../../context/TerminologyContext';
 import { useChrome } from '../../../context/ChromeContext';
+import { errorText } from '../../../utils/errors';
 import {
   isSoundEffectEnabled,
   playAwardFanfareSound,
@@ -75,7 +82,11 @@ export default function AwardCeremony() {
   const displayIdParam = searchParams.get('displayId');
   const thisDisplayId = useMemo(() => displayId(displayIdParam), [displayIdParam]);
   useEffect(() => startDeviceClaimHeartbeat(thisDisplayId), [thisDisplayId]);
-  const [assignmentResult] = useSubscription({
+  const [assignmentResult] = useSubscription<
+    DisplayAssignmentSubData,
+    DisplayAssignmentSubData,
+    DisplayAssignmentSubscriptionVariables
+  >({
     query: DisplayAssignmentSubscription,
     variables: { displayId: thisDisplayId, raceId: id },
     pause: !id,
@@ -88,7 +99,7 @@ export default function AwardCeremony() {
   // return value's shape changes.
   const identify = useIdentifyOverlay(assignment);
 
-  const [result, reExecute] = useQuery({
+  const [result, reExecute] = useQuery<RaceAwardsQuery, RaceAwardsQueryVariables>({
     query: RACE_AWARDS_QUERY,
     variables: { raceId: id },
     pause: !id || isNaN(id),
@@ -197,7 +208,7 @@ export default function AwardCeremony() {
     // The value it arrives holding is a reconnection, not an instruction.
     // Obeying it would jump the ceremony a trophy every time the wifi
     // hiccupped — the `seen === null` rule from `roundCompletion.ts`.
-    if (obeyedSeq !== null) {
+    if (obeyedSeq !== null && assignment) {
       if (assignment.slideDelta > 0 && index < awards.length - 1 && isSoundEffectEnabled('awardFanfare', window.localStorage)) {
         playAwardFanfareSound();
       }
@@ -392,9 +403,28 @@ export default function AwardCeremony() {
         ← Back to awards
       </Link>
 
-      {!slide ? (
+      {result.fetching && !slide ? (
+        <p style={{ fontSize: '3vh', opacity: 0.8 }}>Loading…</p>
+      ) : result.error && !slide ? (
+        <div
+          role="alert"
+          onClick={(e) => e.stopPropagation()}
+          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.25rem', maxWidth: '32rem' }}
+        >
+          <p style={{ fontSize: 'clamp(1.1rem, 3vh, 1.75rem)', opacity: 0.9, margin: 0 }}>
+            {errorText(result.error, 'The awards could not be loaded.')}
+          </p>
+          <button
+            type="button"
+            className="primary-btn"
+            onClick={() => reExecute({ requestPolicy: 'network-only' })}
+          >
+            Try again
+          </button>
+        </div>
+      ) : !slide ? (
         <p style={{ fontSize: '3vh', opacity: 0.8 }}>
-          {result.fetching ? 'Loading…' : 'No awards have been set up for this race yet.'}
+          No awards have been set up for this race yet.
         </p>
       ) : (
         <>

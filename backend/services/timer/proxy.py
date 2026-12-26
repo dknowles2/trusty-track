@@ -307,12 +307,23 @@ class ProxySession:
                 self._manager.track_id,
                 self._chosen.name,
             )
-        else:
-            logger.info(
-                "Timer %d: nothing identified over the proxy; assuming %s",
-                self._manager.track_id,
-                self._fallback.name,
-            )
+            if await self._reopen(self._chosen):
+                await self._manager.adopt_profile(
+                    self._chosen,
+                    write_fn=self._transport.send,
+                    on_ready=self._finish_handover,
+                )
+            else:
+                await self._fail_handover(
+                    f"Browser did not open the serial port for {self._chosen.name}"
+                )
+            return
+
+        logger.info(
+            "Timer %d: nothing identified over the proxy; assuming %s",
+            self._manager.track_id,
+            self._fallback.name,
+        )
         if await self._reopen(self._fallback):
             await self._manager.connect_proxy(
                 self._fallback,
@@ -362,12 +373,16 @@ class ProxySession:
             self._drain()
 
             if profile.pre_probe:
-                for command in profile.pre_probe:
+                for i, command in enumerate(profile.pre_probe):
+                    if i > 0 and probe.COMMAND_DELAY_SECONDS > 0:
+                        await asyncio.sleep(probe.COMMAND_DELAY_SECONDS)
                     await self._transport.send(profile.wire(command))
                 await asyncio.sleep(self._settle_seconds)
                 self._drain()
 
-            for command in profile.probe:
+            for i, command in enumerate(profile.probe):
+                if i > 0 and probe.COMMAND_DELAY_SECONDS > 0:
+                    await asyncio.sleep(probe.COMMAND_DELAY_SECONDS)
                 await self._transport.send(profile.wire(command))
 
             banner = await self._collect(matcher)

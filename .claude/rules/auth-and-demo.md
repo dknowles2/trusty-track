@@ -3,7 +3,7 @@ paths:
   - backend/api/auth.py
   - backend/api/demo_policy.py
   - backend/api/race_lock.py
-  - backend/api/schema.py
+  - backend/api/schema/**
   - backend/api/main.py
   - backend/domain/audit.py
   - backend/demo_mode.py
@@ -46,7 +46,7 @@ Two traps, both recorded on #15 and both still true:
 
 **Adding a mutation means classifying it.** `test_auth_policy.py::test_every_mutation_is_classified` compares `CHECKIN_MUTATIONS | OPERATOR_ONLY_MUTATIONS` against the schema **in both directions** — a new mutation nobody bucketed is denied to *every* role including the operator, silently, so this turns that into a red build; and the reverse direction catches an entry outliving the mutation it named.
 
-**The client's half is `api/pin.ts`** — the PIN lives in `localStorage`, per device, which is the point: the operator's laptop holds the operator PIN, the desk's tablet the check-in one, and a wall display holds nothing and stays a viewer. `UnlockButton` is in **both** navigation surfaces, because the header and the mobile drawer are different components and a phone at the desk only ever sees the second.
+**The client's half is `api/pin.ts`** — the PIN lives in `localStorage`, per device, which is the point: the operator's laptop holds the operator PIN, the desk's tablet the check-in one, and a wall display holds nothing and stays a viewer. `UnlockButton` is in **both** the desktop and mobile header bars (#1456), not inside the mobile drawer: placing it in the drawer hid it behind the hamburger menu, rendered the locked icon in `--on-primary-color` on `--surface-color` (invisible in light themes), and trapped its `position: fixed` PIN dialog inside the drawer's `transform` containing block.
 
 **Entering a PIN reloads the page** — but only a PIN the server has already confirmed (#993). Before this, `UnlockButton.tsx` wrote whatever was typed to `localStorage` and reloaded unconditionally: a wrong guess resolves to `VIEWER`, the same role the device already held, so the reload changed nothing and looked exactly like the button doing nothing — while the wrong PIN now rode along on every later request from that device. `frontend/src/api/verifyPin.ts` asks first, with a **raw `fetch`** to `/api/graphql` carrying the candidate PIN — never the urql client, whose fetch exchange always attaches whatever PIN is *already* stored (`pinHeaders()`) and whose normalized cache is keyed on document-plus-variables, not the header, so running `INITIAL_CONFIG_QUERY` through it with a guess would overwrite the cached `role` for the device's real credential. `initialConfig { role }` is an ordinary query, so `RolePolicyExtension` never enters into it and a guess — always a `VIEWER` until this answers — may ask it freely; nothing about asking writes anything, on a hit or a miss. Only once the answer is not `VIEWER` does `UnlockButton` write the PIN and reload — heavy-handed for four digits, and still deliberate for the reason below: the socket carries the PIN in its URL, so a new PIN needs a new socket, and rebuilding the urql client and its normalized cache mid-session to avoid a reload is a great deal more machinery for something that happens once per device per event.
 
@@ -75,7 +75,12 @@ The whole feature exists because two things are one click from ending a public i
 ```python
 schema = strawberry.Schema(
     ...,
-    extensions=[RolePolicyExtension, DemoPolicyExtension, AuditExtension],
+    extensions=[
+        RaceLockExtension,
+        RolePolicyExtension,
+        DemoPolicyExtension,
+        AuditExtension,
+    ],
 )
 ```
 
@@ -143,7 +148,7 @@ The version it stamps is `0.0.0-dev-<short sha>` — `backend/version.py`'s own 
 
 `/health` is polled after the deploy, and that is not decoration: Cloud Run calls a revision healthy as soon as the container answers on `$PORT`, which happens before seeding has finished — and with `--min-instances=0` there is nothing running to ask until somebody asks, so the check doubles as the cold start.
 
-**Cold start was measured, not optimised.** The plan assumed several seconds; it is about 0.7 — 0.41 s of Python import, 0.15 s for all 24 migrations on a fresh database, 0.13 s to seed (an M-series Mac, warm caches). An at-head `alembic upgrade` costs nothing measurable and `pillow_heif` is 7 ms of the import, so all four proposed cuts — skipping the at-head migration, baking a seeded database into the image, lazy-importing `pillow_heif`, and a startup CPU boost — were worthless or invisible. Re-measure before reviving any of them.
+**Cold start was measured, not optimised.** The plan assumed several seconds; when measured it was about 0.7 s — 0.41 s of Python import, 0.15 s for all 24 migrations at the time on a fresh database, 0.13 s to seed (an M-series Mac, warm caches). An at-head `alembic upgrade` costs nothing measurable and `pillow_heif` is 7 ms of the import, so all four proposed cuts — skipping the at-head migration, baking a seeded database into the image, lazy-importing `pillow_heif`, and a startup CPU boost — were worthless or invisible. Re-measure before reviving any of them.
 
 **`TRUSTYTRACK_ALLOWED_ORIGINS` narrows CORS**, defaulting to today's `*`. The wildcard's justification is a LAN — a display or a phone on venue wifi loads the page from this origin, and the PIN is what the server checks. On a public origin it does not hold: `VIEWER` is the no-credential default and a viewer can read a roster.
 

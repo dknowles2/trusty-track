@@ -1046,20 +1046,21 @@ input:checked + .slider:before {
   left: 0;
   right: 0;
   bottom: 0;
+  box-sizing: border-box;
   background-color: var(--display-overlay-bg-color);
   z-index: 9999;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 4vmin;
+  padding: 3vmin 4vmin;
   animation: overlay-fade-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .overlay-title {
-  font-size: 8vmin !important;
+  font-size: 7vmin !important;
   color: var(--display-accent-color) !important;
-  margin-bottom: 4vmin !important;
+  margin: 0 0 3vmin 0 !important;
   text-shadow: 0 0 2vmin rgba(252, 209, 22, 0.3);
   text-align: center;
 }
@@ -1076,8 +1077,8 @@ input:checked + .slider:before {
   background: var(--display-accent-color);
   color: var(--display-bg-color);
   border-radius: 2vmin;
-  padding: 2vmin 4vmin;
-  margin-bottom: 3vmin;
+  padding: 1.5vmin 3.5vmin;
+  margin-bottom: 2vmin;
   text-align: center;
   box-shadow: 0 0 4vmin rgba(252, 209, 22, 0.5);
 }
@@ -1087,24 +1088,24 @@ input:checked + .slider:before {
   align-items: center;
   justify-content: center;
   gap: 1.5vmin;
-  font-size: 5vmin;
+  font-size: 4.2vmin;
   font-weight: bold;
   text-transform: uppercase;
   letter-spacing: 0.3vmin;
 }
 
 .overlay-record-detail {
-  font-size: 2.8vmin;
-  margin-top: 1vmin;
+  font-size: 2.4vmin;
+  margin-top: 0.6vmin;
   font-weight: 600;
 }
 
 .overlay-results-list {
   display: flex;
   flex-direction: column;
-  gap: 2vmin;
+  gap: 1.8vmin;
   width: 100%;
-  max-width: 85vw;
+  max-width: 88vw;
 }
 
 .overlay-result-item {
@@ -1112,9 +1113,10 @@ input:checked + .slider:before {
   align-items: center;
   background: var(--display-surface-color);
   border-radius: 2vmin;
-  padding: 2vmin 3vmin;
+  padding: 1.6vmin 2.5vmin;
   border-left: 1.5vmin solid #ddd;
   box-shadow: 0 0.8vmin 2vmin rgba(0,0,0,0.5);
+  box-sizing: border-box;
   animation: result-slide-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
@@ -1143,26 +1145,27 @@ input:checked + .slider:before {
   gap: 1.5vmin;
 }
 
-/* Icons in overlay rank */
-.overlay-rank svg {
-  width: 5.5vmin !important;
-  height: 5.5vmin !important;
-}
-
 .overlay-racer-info {
   flex: 1;
-  padding-left: 3vmin;
+  min-width: 0;
+  padding: 0 2vmin;
 }
 
 .overlay-racer-name {
-  font-size: 4.5vmin;
+  font-size: 4.2vmin;
   font-weight: 800;
   color: var(--display-text-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .overlay-car-name {
-  font-size: 2.5vmin;
+  font-size: 2.3vmin;
   color: var(--display-text-muted-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* `monospace` and `sans-serif` used to be bare generic keywords here, which
@@ -1173,7 +1176,9 @@ input:checked + .slider:before {
    `ActivityLog.tsx`), so this follows suit instead of asking a Raspberry Pi,
    a laptop and a CI runner to agree on what "monospace" means. */
 .overlay-time {
-  font-size: 7vmin;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 6vmin;
   font-weight: 900;
   font-family: var(--font-body);
   font-variant-numeric: tabular-nums;
@@ -1190,15 +1195,106 @@ input:checked + .slider:before {
   color: var(--display-text-muted-color);
 }
 
-/* Overlay Avatar */
-.overlay-result-item img,
-.overlay-result-item div[style*="border-radius: 50%"] {
-  width: 12vmin !important;
-  height: 12vmin !important;
-  margin: 0 3vmin !important;
-  border-width: 0.4vmin !important;
-  font-size: 5vmin !important; /* Initials size */
+/* Compact results overlay for 5+ lanes or when the track-record banner is
+   visible, so every row and the title stay inside 100vh at 800×600 and
+   1024×768 (#1457). `ProjectorPhotoPair` owns photo sizing and margins. */
+.results-overlay-compact {
+  padding: 2vmin 4vmin;
 }
+
+.results-overlay-compact .overlay-title {
+  font-size: 5.5vmin !important;
+  margin: 0 0 1.6vmin 0 !important;
+}
+
+.results-overlay-compact .overlay-record-banner {
+  padding: 1.1vmin 3vmin;
+  margin-bottom: 1.4vmin;
+}
+
+.results-overlay-compact .overlay-record-headline {
+  font-size: 3.5vmin;
+}
+
+.results-overlay-compact .overlay-record-detail {
+  font-size: 2.1vmin;
+}
+
+.results-overlay-compact .overlay-results-list {
+  gap: 1.1vmin;
+}
+
+.results-overlay-compact .overlay-result-item {
+  padding: 1vmin 2vmin;
+}
+
+.results-overlay-compact .overlay-racer-name {
+  font-size: 3.6vmin;
+}
+
+.results-overlay-compact .overlay-car-name {
+  font-size: 2vmin;
+}
+
+.results-overlay-compact .overlay-rank {
+  font-size: 4.2vmin;
+}
+
+.results-overlay-compact .overlay-time {
+  font-size: 5vmin;
+}
+
+/* Dense results overlay for 7–8 lanes so every row plus a 2-line track-record
+   banner still fits cleanly inside 100vh at 800×600 through 1920×1080 (#1457). */
+.results-overlay-dense {
+  padding: 1.4vmin 3.5vmin;
+}
+
+.results-overlay-dense .overlay-title {
+  font-size: 4.4vmin !important;
+  margin: 0 0 1vmin 0 !important;
+}
+
+.results-overlay-dense .overlay-record-banner {
+  padding: 0.7vmin 2.5vmin;
+  margin-bottom: 1vmin;
+}
+
+.results-overlay-dense .overlay-record-headline {
+  font-size: 3vmin;
+}
+
+.results-overlay-dense .overlay-record-detail {
+  font-size: 1.9vmin;
+  margin-top: 0.3vmin;
+}
+
+.results-overlay-dense .overlay-results-list {
+  gap: 0.7vmin;
+}
+
+.results-overlay-dense .overlay-result-item {
+  padding: 0.65vmin 1.8vmin;
+}
+
+.results-overlay-dense .overlay-rank {
+  font-size: 3.4vmin;
+}
+
+.results-overlay-dense .overlay-racer-name {
+  font-size: 2.9vmin;
+}
+
+.results-overlay-dense .overlay-car-name {
+  font-size: 1.7vmin;
+}
+
+.results-overlay-dense .overlay-time {
+  font-size: 4.2vmin;
+}
+
+/* Overlay Avatar */
+/* `ProjectorPhotoPair` owns overlay photo sizing, spacing, and borders (#1457). */
 
 /* Responsive Projector Standings */
 @media screen and (max-aspect-ratio: 8/5), screen and (max-width: 1200px) {

@@ -41,6 +41,22 @@ import {
   UPDATE_AWARD_MUTATION,
   UPDATE_RACE_VOTING_MUTATION,
 } from '../graphql/queries';
+import type {
+  CreateAwardMutation,
+  CreateAwardMutationVariables,
+  DeleteAwardMutation,
+  DeleteAwardMutationVariables,
+  RaceAwardsQuery,
+  RaceAwardsQueryVariables,
+  ReorderAwardsMutation,
+  ReorderAwardsMutationVariables,
+  SeedChampionshipAwardsMutation,
+  SeedChampionshipAwardsMutationVariables,
+  UpdateAwardMutation,
+  UpdateAwardMutationVariables,
+  UpdateRaceVotingMutation,
+  UpdateRaceVotingMutationVariables,
+} from '../../../gql/operations';
 import { readAppTheme } from '../../../theming/appTheme';
 import { themeByKey } from '../../../theming/themes';
 import DocsLink from '../../../components/ui/DocsLink';
@@ -103,17 +119,22 @@ export default function Awards() {
   // a hardcoded assumption about which theme was active).
   const appIsDark = themeByKey(readAppTheme()).app.isDark;
 
-  const [result, refetch] = useQuery({
+  const [result, refetch] = useQuery<RaceAwardsQuery, RaceAwardsQueryVariables>({
     query: RACE_AWARDS_QUERY,
     variables: { raceId: id },
     pause: !id || isNaN(id),
   });
-  const [, createAward] = useMutation(CREATE_AWARD_MUTATION);
-  const [, updateAward] = useMutation(UPDATE_AWARD_MUTATION);
-  const [, deleteAward] = useMutation(DELETE_AWARD_MUTATION);
-  const [, reorderAwards] = useMutation(REORDER_AWARDS_MUTATION);
-  const [, updateRaceVoting] = useMutation(UPDATE_RACE_VOTING_MUTATION);
-  const [, seedChampionshipAwards] = useMutation(SEED_CHAMPIONSHIP_AWARDS_MUTATION);
+  const [, createAward] = useMutation<CreateAwardMutation, CreateAwardMutationVariables>(CREATE_AWARD_MUTATION);
+  const [, updateAward] = useMutation<UpdateAwardMutation, UpdateAwardMutationVariables>(UPDATE_AWARD_MUTATION);
+  const [, deleteAward] = useMutation<DeleteAwardMutation, DeleteAwardMutationVariables>(DELETE_AWARD_MUTATION);
+  const [, reorderAwards] = useMutation<ReorderAwardsMutation, ReorderAwardsMutationVariables>(REORDER_AWARDS_MUTATION);
+  const [, updateRaceVoting] = useMutation<UpdateRaceVotingMutation, UpdateRaceVotingMutationVariables>(
+    UPDATE_RACE_VOTING_MUTATION,
+  );
+  const [, seedChampionshipAwards] = useMutation<
+    SeedChampionshipAwardsMutation,
+    SeedChampionshipAwardsMutationVariables
+  >(SEED_CHAMPIONSHIP_AWARDS_MUTATION);
 
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<AwardRow | null>(null);
@@ -471,14 +492,21 @@ export default function Awards() {
       )}
 
       {!result.fetching && awards.length === 0 && (
-        <div style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted-color)' }}>
+        <div
+          data-testid="awards-empty"
+          style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted-color)' }}
+        >
           <Icon path={mdiTrophyOutline} size={2} color="var(--input-border-color)" />
           <p style={{ marginTop: '1rem' }}>
             No awards yet. Add the ones your {orgLower} hands out — Best Paint and Most
             Original as well as the fast ones.
           </p>
           {/* The corner button above is the only way forward otherwise —
-              away from the text telling you to use it (#790). */}
+              away from the text telling you to use it (#790). Same
+              accessible name as that corner button, on purpose
+              (Awards.test.tsx pins there being two "Add an award" buttons
+              here) — `awards-empty` is how a caller (an e2e spec, say)
+              tells the two apart without relying on DOM order (#1334). */}
           <button
             type="button"
             className="primary-btn"

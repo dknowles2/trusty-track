@@ -147,11 +147,16 @@ const PROJECTOR_STACK_MAX_ASPECT_RATIO = 1;
  * Racing and On Deck no longer both fit side by side and stack one above
  * the other instead. The same 700px floor `index.css`'s own narrow-screen
  * fallback (a phone held up to preview the projector view) already draws
- * its line at, so both of this issue's own portrait-tablet cases (768 and
- * 820px wide) keep the two heat panels side by side, and only a screen in
- * #1144's own phone tier — deliberately untouched here — stacks them too.
+ * its line at, so portrait tablets (768 and 820px wide) keep the two heat
+ * panels side by side up to `PROJECTOR_HEAT_CARDS_SIDE_BY_SIDE_MAX_LANES`
+ * (5 lanes), and stack them vertically below 700px or at 6+ lanes (#1457).
  */
 const PROJECTOR_HEAT_CARDS_SIDE_BY_SIDE_MIN_WIDTH_PX = 700;
+/** Above 5 lanes on a portrait tablet (768–820px wide), placing Now Racing and
+ * On Deck side by side squeezes 12–16 cards into one row (~32–49px each), which
+ * is too narrow for 3-digit `#101` car numbers and lane badges (#1457). Stack
+ * Now Racing above On Deck at 6+ lanes so every card gets the full width. */
+const PROJECTOR_HEAT_CARDS_SIDE_BY_SIDE_MAX_LANES = 5;
 
 /**
  * The stacked projector layout's own heat-cards ceiling — the same
@@ -302,7 +307,9 @@ export function densityFor(viewportWidth: number, viewportHeight: number, laneCo
         heatCardsMaxHeightVh: HEAT_CARDS_BUDGET_VH,
         heatCardCompactness: compactnessForLaneCount(laneCount),
         projectorStacked: viewportWidth / viewportHeight < PROJECTOR_STACK_MAX_ASPECT_RATIO,
-        projectorHeatCardsSideBySide: viewportWidth >= PROJECTOR_HEAT_CARDS_SIDE_BY_SIDE_MIN_WIDTH_PX,
+        projectorHeatCardsSideBySide:
+            viewportWidth >= PROJECTOR_HEAT_CARDS_SIDE_BY_SIDE_MIN_WIDTH_PX &&
+            laneCount <= PROJECTOR_HEAT_CARDS_SIDE_BY_SIDE_MAX_LANES,
         projectorHeatCardsMaxHeightVh: PROJECTOR_STACKED_HEAT_CARDS_BUDGET_VH,
         phoneTier: isPhoneWidth(viewportWidth),
     };

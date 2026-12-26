@@ -326,15 +326,15 @@ _Click "Launch Projector Mode" to open the audience display in a new tab._
 
 Projector Mode fills the entire screen with a dark background and large, high-visibility text:
 
-- **Left side (65% of screen)**: "Now Racing" section (large racer cards with big names and avatars) above the upcoming heats
-- **Right side (35% of screen)**: Top 5 standings with large rank numbers, racer avatars, and each racer's average time or points
+- **Left side (65% of screen)**: "Now Racing" section (large racer cards with big names and both racer and car photos) above the upcoming heats
+- **Right side (35% of screen)**: Top 5 standings with large rank numbers, racer and car photos, and each racer's average time or points
 
 ![Projector Mode — Full View](assets/screenshots/observation/07-projector-mode-full.png)
 _Projector Mode, caught with the heat-results overlay up — here celebrating a broken track record, with each time's scale speed alongside it. Large text and high contrast make it easy to read from across a room._
 
 ### Heat Results Overlay
 
-After each heat finishes, a brief **results overlay** appears over the full screen for about 5 seconds, showing each racer's name, photo, placement, and finish time — with a scale speed alongside it wherever the track has [that](reference/race-settings.md#scale-speed) turned on. It then fades away automatically, returning to the standing leaderboard view.
+After each heat finishes, a brief **results overlay** appears over the full screen for about 5 seconds, showing each racer's name, photos (racer and car), placement, and finish time — with a scale speed alongside it wherever the track has [that](reference/race-settings.md#scale-speed) turned on. It then fades away automatically, returning to the standing leaderboard view.
 
 If the heat [broke the track record](#when-the-track-record-falls), a gold
 banner tops the overlay with the new time and the record it beat.
@@ -390,7 +390,7 @@ makes the second one its own display rather than a mirror of the first.
 
 ## Tips for a Great Audience Experience
 
-- **Add racer photos** during check-in. The "Now Racing" panel and Projector Mode show photos next to each racer's name — this makes the display much more engaging for parents and families. Even simple smartphone photos work great.
+- **Add racer and car photos** during check-in. The standard "Now Racing" panel shows each racer's portrait, while Projector Mode (heat cards, standings, and the post-heat results overlay) shows both each racer's portrait and their car photo alongside their name — this makes the display much more engaging for parents and families. Even simple smartphone photos work great.
 - **Position the display** at the end or side of the track, where it's visible to the whole crowd.
 - **Leave it running** — the page updates automatically. No one needs to manually refresh or interact with the display during the race.
 - **Use a dedicated display device** — keeping the audience display separate from the race control device prevents accidental interference and lets both run smoothly.
@@ -399,8 +399,8 @@ makes the second one its own display rather than a mirror of the first.
 
 ## Display Without Photos
 
-If racer photos haven't been added, the Observation page still works — each racer
-gets a colored circle with their initials instead. Adding photos during check-in
+If neither a racer photo nor a car photo has been added, the Observation page still works — each racer
+gets a colored circle with their initials instead (on Projector Mode, a car photo still appears on its own even when no racer portrait is uploaded). Adding photos during check-in
 makes the display nicer, but nothing here needs them.
 
 (Every screenshot on this page has photographs in it, so none of them shows the

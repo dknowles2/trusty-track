@@ -139,7 +139,7 @@ describe('QRCodeDisplayView (#614)', () => {
         render(<QRCodeDisplayView raceId={7} target="STANDINGS" />);
 
         const alert = screen.getByRole('alert');
-        expect(alert).toHaveStyle({ color: 'var(--display-warning-color)' });
+        expect(alert.style.color).toBe('var(--display-warning-color)');
         expect(alert.style.color).not.toContain('--warning-color)');
     });
 

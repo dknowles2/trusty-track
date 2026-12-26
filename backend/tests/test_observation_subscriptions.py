@@ -69,7 +69,12 @@ def _seed_race(db_session: Any) -> tuple[int, int, int]:
     db_session.flush()
 
     r1 = Racer(
-        first_name="Alice", last_name="A", race_id=race.id, car_passed_inspection=True
+        first_name="Alice",
+        last_name="A",
+        race_id=race.id,
+        car_passed_inspection=True,
+        racer_image_url="/static/alice.jpg",
+        car_image_url="/static/alice-car.jpg",
     )
     r2 = Racer(
         first_name="Bob", last_name="B", race_id=race.id, car_passed_inspection=True
@@ -380,7 +385,12 @@ async def test_timing_stats_subscription(db_session) -> None:
         record_heat_result(
             db_session,
             h1_id,
-            as_lanes([{"lane": 1, "racer_id": 1, "time": 3.555, "place": 1}]),
+            as_lanes(
+                [
+                    {"lane": 1, "racer_id": 1, "time": 3.555, "place": 1},
+                    {"lane": 2, "racer_id": 2, "time": 3.888, "place": 2},
+                ]
+            ),
             source=audit.ResultSource.OPERATOR,
         )
         from backend.api.schema import _publish_race_state
@@ -397,6 +407,10 @@ async def test_timing_stats_subscription(db_session) -> None:
     assert collected[1] is not None
     assert collected[1].heat_id == h1_id
     assert collected[1].lanes[0].time == 3.555
+    assert collected[1].lanes[0].racer_image_url == "/static/alice.jpg"
+    assert collected[1].lanes[0].car_image_url == "/static/alice-car.jpg"
+    assert collected[1].lanes[1].racer_image_url is None
+    assert collected[1].lanes[1].car_image_url is None
 
 
 @pytest.mark.anyio

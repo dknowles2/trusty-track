@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor, act, within } from '@testing-librar
 import '@testing-library/jest-dom';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useQuery, useMutation, useSubscription } from 'urql';
+import { print } from 'graphql';
 
 // Mock child components to isolate RaceControl logic
 vi.mock('../components/ScheduleManagement', () => ({
@@ -45,7 +46,7 @@ vi.mock('../components/ScheduleManagement', () => ({
 }));
 
 vi.mock('../components/RaceExecution', () => ({
-    RaceExecution: ({ onRunHeat, activeExecutionHeat, timerType, onUpdateResult, roundSummary }: any) => (
+    RaceExecution: ({ onRunHeat, activeExecutionHeat, timerType, onUpdateResult, roundSummary, autoAdvanceHeat, onToggleAutoAdvance }: any) => (
         <div data-testid="race-execution">
             Race Execution
             {activeExecutionHeat && <div data-testid="active-heat-id">{activeExecutionHeat.id}</div>}
@@ -74,6 +75,7 @@ vi.mock('../components/RaceExecution', () => ({
                 ]);
             }}>Save Edit With DNF</button>
             <div data-testid="timer-type">{timerType}</div>
+            <button onClick={() => onToggleAutoAdvance?.(!autoAdvanceHeat)}>Toggle Auto-Advance</button>
         </div>
     )
 }));
@@ -296,7 +298,10 @@ describe('RaceControl Page', () => {
 
         await openRaceTab();
 
-        expect(screen.getByTestId('heat-replay-btn-1')).toBeInTheDocument();
+        const replayBtn = screen.getByTestId('heat-replay-btn-1');
+        expect(replayBtn).toBeInTheDocument();
+        expect(replayBtn).toHaveAttribute('type', 'button');
+        expect(replayBtn).toHaveAttribute('aria-label', 'Play replay');
         expect(screen.queryByTestId('heat-replay-btn-2')).toBeNull();
 
         fireEvent.click(screen.getByTestId('heat-replay-btn-1'));
@@ -324,6 +329,17 @@ describe('RaceControl Page', () => {
 
             // Tapping again collapses it back.
             fireEvent.click(within(summaryRow).getByText('Heat 1'));
+            expect(screen.queryByText('Lane 1')).not.toBeInTheDocument();
+
+            // Keyboard toggle (#1387)
+            const toggleHeader = within(summaryRow).getByRole('button', { name: /Heat 1/i });
+            expect(toggleHeader).toHaveAttribute('tabindex', '0');
+            expect(toggleHeader).toHaveAttribute('aria-expanded', 'false');
+            fireEvent.keyDown(toggleHeader, { key: 'Enter' });
+            expect(toggleHeader).toHaveAttribute('aria-expanded', 'true');
+            expect(within(summaryRow).getByText('Lane 1')).toBeInTheDocument();
+            fireEvent.keyDown(toggleHeader, { key: ' ' });
+            expect(toggleHeader).toHaveAttribute('aria-expanded', 'false');
             expect(screen.queryByText('Lane 1')).not.toBeInTheDocument();
         } finally {
             window.innerWidth = originalWidth;
@@ -746,7 +762,8 @@ describe('RaceControl Page', () => {
         // tree.
         (useSubscription as any).mockImplementation(
             (opts: any, handler: (prev: any, data: any) => any) => {
-                if (typeof opts.query === 'string' && opts.query.includes('RaceStateChanged')) {
+                const queryText = typeof opts.query === 'string' ? opts.query : opts.query ? print(opts.query) : '';
+                if (queryText.includes('RaceStateChanged')) {
                     capturedHandler = handler;
                 }
                 return [{ data: undefined }, vi.fn()];
@@ -798,7 +815,8 @@ describe('RaceControl Page', () => {
         // tree.
         (useSubscription as any).mockImplementation(
             (opts: any, handler: (prev: any, data: any) => any) => {
-                if (typeof opts.query === 'string' && opts.query.includes('RaceStateChanged')) {
+                const queryText = typeof opts.query === 'string' ? opts.query : opts.query ? print(opts.query) : '';
+                if (queryText.includes('RaceStateChanged')) {
                     capturedHandler = handler;
                 }
                 return [{ data: undefined }, vi.fn()];
@@ -1154,6 +1172,95 @@ describe('RaceControl Page', () => {
         );
         const heading = await screen.findByTestId('race-control-header');
         expect(within(heading).queryByText('Locked')).not.toBeInTheDocument();
+    });
+
+    // -----------------------------------------------------------------
+    // Auto-advance toggle mutation (#1385)
+    // -----------------------------------------------------------------
+
+    it('updates auto-advance and refetches when toggling succeeds (#1385)', async () => {
+        const mockReExecute = vi.fn();
+        (useQuery as any).mockReturnValue([
+            { data: mockRaceData, fetching: false, error: null },
+            mockReExecute,
+        ]);
+        const mockUpdateRace = vi.fn().mockResolvedValue({ data: { updateRace: { id: 1, autoAdvanceHeat: true } } });
+        (useMutation as any).mockReturnValue([{ fetching: false }, mockUpdateRace]);
+
+        render(
+            <AlertProvider>
+                <MemoryRouter initialEntries={[`/race/${mockRaceId}/control/race`]}>
+                    <Routes>
+                        <Route path="/race/:raceId/control/:tab?" element={<RaceControl />} />
+                    </Routes>
+                </MemoryRouter>
+            </AlertProvider>
+        );
+
+        const toggleButton = await screen.findByText('Toggle Auto-Advance');
+        mockReExecute.mockClear();
+        fireEvent.click(toggleButton);
+
+        await waitFor(() => {
+            expect(mockUpdateRace).toHaveBeenCalledWith({ id: 1, race: { autoAdvanceHeat: true } });
+            expect(mockReExecute).toHaveBeenCalledWith({ requestPolicy: 'network-only' });
+        });
+    });
+
+    it('shows an alert and skips refetch when auto-advance mutation returns an error (#1385)', async () => {
+        const mockReExecute = vi.fn();
+        (useQuery as any).mockReturnValue([
+            { data: mockRaceData, fetching: false, error: null },
+            mockReExecute,
+        ]);
+        const mockUpdateRace = vi.fn().mockResolvedValue({
+            error: { message: 'Race is locked', graphQLErrors: [{ message: 'Race is locked' }] },
+        });
+        (useMutation as any).mockReturnValue([{ fetching: false }, mockUpdateRace]);
+
+        render(
+            <AlertProvider>
+                <MemoryRouter initialEntries={[`/race/${mockRaceId}/control/race`]}>
+                    <Routes>
+                        <Route path="/race/:raceId/control/:tab?" element={<RaceControl />} />
+                    </Routes>
+                </MemoryRouter>
+            </AlertProvider>
+        );
+
+        const toggleButton = await screen.findByText('Toggle Auto-Advance');
+        mockReExecute.mockClear();
+        fireEvent.click(toggleButton);
+
+        expect(await screen.findByText('Race is locked')).toBeInTheDocument();
+        expect(mockReExecute).not.toHaveBeenCalled();
+    });
+
+    it('shows an alert and skips refetch when auto-advance mutation rejects (#1385)', async () => {
+        const mockReExecute = vi.fn();
+        (useQuery as any).mockReturnValue([
+            { data: mockRaceData, fetching: false, error: null },
+            mockReExecute,
+        ]);
+        const mockUpdateRace = vi.fn().mockRejectedValue(new Error('Network down'));
+        (useMutation as any).mockReturnValue([{ fetching: false }, mockUpdateRace]);
+
+        render(
+            <AlertProvider>
+                <MemoryRouter initialEntries={[`/race/${mockRaceId}/control/race`]}>
+                    <Routes>
+                        <Route path="/race/:raceId/control/:tab?" element={<RaceControl />} />
+                    </Routes>
+                </MemoryRouter>
+            </AlertProvider>
+        );
+
+        const toggleButton = await screen.findByText('Toggle Auto-Advance');
+        mockReExecute.mockClear();
+        fireEvent.click(toggleButton);
+
+        expect(await screen.findByText('Network down')).toBeInTheDocument();
+        expect(mockReExecute).not.toHaveBeenCalled();
     });
 });
 

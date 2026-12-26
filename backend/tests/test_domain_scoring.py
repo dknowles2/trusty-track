@@ -11,6 +11,7 @@ from backend.domain.scoring import (
     TIMED,
     counts_a_disrupted_round,
     drop_worst_status,
+    has_any_recorded_time,
     rank_key,
     score_heats,
     standings_ranks,
@@ -638,3 +639,97 @@ class TestDropWorstStatus:
     def test_true_when_everyone_has_exactly_enough(self):
         heats = [_heat((1, 3.0, 1), (2, 4.0, 1)), _heat((1, 4.0, 1), (2, 5.0, 1))]
         assert drop_worst_status(heats, TIMED, 1) is True
+
+
+class TestHasAnyRecordedTime:
+    """#1329's derived fact: has this race ever recorded a time, over any
+    scope of lanes a caller hands in — plain values, no heats or lanes
+    involved. The table the issue itself asks for."""
+
+    def test_no_heats_at_all(self):
+        # An empty race — nothing scheduled yet.
+        assert has_any_recorded_time([]) is False
+
+    def test_heats_scheduled_but_none_run(self):
+        # Every lane holds a racer but no result has been recorded on any
+        # of them yet — the ordinary "schedule exists, racing has not
+        # started" state.
+        assert has_any_recorded_time([None, None, None, None]) is False
+
+    def test_heats_run_with_places_and_no_times(self):
+        # A pure POINTS race: every heat has a place typed in and no lane
+        # has ever held a time. This is the configuration the issue is
+        # about — fully raced, and still `False` here.
+        assert has_any_recorded_time([None, None, None, None]) is False
+
+    def test_heats_with_times(self):
+        assert has_any_recorded_time([3.1, 3.5, 3.8, 4.1]) is True
+
+    def test_one_time_among_many_blanks(self):
+        # A race WITH recorded times — one hand-typed or timer-recorded
+        # value is enough to flip the whole race, even surrounded by
+        # unraced lanes.
+        assert has_any_recorded_time([None, None, 3.1, None]) is True
+
+    def test_a_dnf_marker_counts_as_recorded(self):
+        # 0.0 is a DNF marker (a start with no finish), not an absent
+        # value — evidence a timer was actually used on this race, unlike
+        # `_compute_lane_stats`'s `t <= 0.0` exclusion, which is asking a
+        # different question (is this a *usable* time for an average).
+        assert has_any_recorded_time([0.0, None, None]) is True
+
+    def test_generator_input_is_consumed_once(self):
+        # The predicate takes an `Iterable`, not a `Sequence` — a caller
+        # streaming lane times through a generator (the loader does) must
+        # not need to materialise a list first.
+        assert has_any_recorded_time(t for t in [None, None, 5.0]) is True
+
+
+class TestSummationOrderTiePrecision:
+    """Identical times summed in different heat orders must still tie (#1378)."""
+
+    def test_standings_ranks_treats_summation_order_noise_as_tied(self):
+        score_a = 3.001 + 3.101 + 3.201
+        score_b = 3.101 + 3.201 + 3.001
+        assert score_a != score_b  # precondition: IEEE-754 summation drift
+
+        score_c = 3.001 + 3.101 + 3.202
+        assert standings_ranks([(score_a, 3), (score_b, 3), (score_c, 3)]) == [1, 1, 3]
+
+    def test_resolve_ties_clusters_summation_order_noise(self):
+        from backend.domain import tiebreak as domain_tiebreak
+        from backend.services.scoring import _resolve_ties
+
+        score_a = 3.001 + 3.101 + 3.201
+        score_b = 3.101 + 3.201 + 3.001
+        assert score_a != score_b
+
+        leaderboard = [
+            {
+                "racer_id": 1,
+                "score": score_a,
+                "heats_completed": 3,
+                "resolved_by": None,
+            },
+            {
+                "racer_id": 2,
+                "score": score_b,
+                "heats_completed": 3,
+                "resolved_by": None,
+            },
+        ]
+        # Racer 2 has the faster single heat (3.050 vs 3.101), so BEST_TIME
+        # separates them if and only if _resolve_ties sees them as tied.
+        heats = [
+            [
+                Lane(lane=1, racer_id=1, time=3.101, place=1),
+                Lane(lane=2, racer_id=2, time=3.050, place=1),
+            ]
+        ]
+        separated = _resolve_ties(leaderboard, heats, domain_tiebreak.BEST_TIME)
+        assert separated == [False, True]
+        assert [entry["racer_id"] for entry in leaderboard] == [2, 1]
+        assert [entry["resolved_by"] for entry in leaderboard] == [
+            "BEST_TIME",
+            "BEST_TIME",
+        ]

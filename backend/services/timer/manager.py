@@ -11,6 +11,7 @@ import logging
 import os
 import re
 import threading
+import time
 import weakref
 from collections import deque
 from collections.abc import Awaitable, Callable, Sequence
@@ -359,6 +360,20 @@ class TimerManager:
         self._gate_watcher_off = False
         #: When the device last said anything, so polling can yield to it.
         self._last_rx: float = 0.0
+        #: Monotonic timestamp of the last command written to the wire, used to
+        #: pace consecutive commands by ``probe.COMMAND_DELAY_SECONDS`` (#1455).
+        self._last_tx: float = 0.0
+        #: True while ``autodetect()`` is actively probing serial ports (#1455).
+        self._detecting: bool = False
+        #: Task scheduled via ``start_autodetect()`` (#1455).
+        self._detect_task: asyncio.Task[str | None] | None = None
+        #: Task currently being cancelled by ``_cancel_detect()`` (#1455).
+        self._detect_cancelling_task: asyncio.Task[str | None] | None = None
+        #: Count of in-flight ``stop()`` / ``set_device()`` / ``connect_direct()``
+        #: calls closing the window before ``_event_lock`` (#1455).
+        self._detect_blocked: int = 0
+        #: Monotonic counter bumped whenever autodetect starts or is cancelled (#1455).
+        self._detect_generation: int = 0
         #: Lanes the device says it has, when it says so at all.
         self._reported_lane_count: int | None = None
         self._running_since: float | None = None
@@ -424,45 +439,113 @@ class TimerManager:
             self._last_error = reason
             await self._publish_state()
 
+    @property
+    def is_detecting(self) -> bool:
+        """Whether ``autodetect()`` is currently probing or queued to probe."""
+        return (
+            self._detecting
+            or (self._detect_task is not None and not self._detect_task.done())
+            or (
+                self._autodetect_enabled
+                and self._connect_task is not None
+                and not self._connect_task.done()
+            )
+        )
+
+    def start_autodetect(
+        self, profiles: Sequence[TimerProfile] | None = None
+    ) -> asyncio.Task[str | None] | None:
+        """Schedule ``autodetect()`` in the background if not already detecting.
+
+        Records ``_detect_task`` synchronously before returning so a second
+        caller on the same event-loop turn immediately observes
+        ``is_detecting == True`` without a TOCTOU gap (#1455).
+        """
+        if self._detect_blocked > 0 or self.is_detecting:
+            logger.info(
+                "Timer %d: detection already in progress or blocked, ignoring request",
+                self._track_id,
+            )
+            return None
+        task: asyncio.Task[str | None] = asyncio.create_task(self.autodetect(profiles))
+        self._detect_task = task
+        return task
+
+    async def _cancel_detect(self) -> None:
+        """Cancel any in-flight ``start_autodetect()`` task and wait for it to unwind.
+
+        Must be called WITHOUT holding ``_event_lock`` so the cancelled task
+        can finish cleanup without deadlocking (#1455).
+        """
+        self._detect_generation += 1
+        task = self._detect_task
+        current = asyncio.current_task()
+        if task is None or task is current:
+            return
+        try:
+            if not task.done() and self._detect_cancelling_task is not task:
+                self._detect_cancelling_task = task
+                task.cancel()
+            await asyncio.wait({task})
+            if task.done() and not task.cancelled():
+                error = task.exception()
+                if error is not None:
+                    logger.debug(
+                        "Timer %d: suppressed error from cancelled autodetect: %s",
+                        self._track_id,
+                        error,
+                    )
+        finally:
+            if task.done():
+                if self._detect_task is task:
+                    self._detect_task = None
+                if self._detect_cancelling_task is task:
+                    self._detect_cancelling_task = None
+
     # ------------------------------------------------------------------ #
     # Configuration                                                        #
     # ------------------------------------------------------------------ #
 
     async def set_device(self, device: TimerProfile) -> None:
         """Update the device and reset state. Stops any active connections."""
-        async with self._event_lock:
-            await self._stop_locked()
-            self._device = device
-            self._buf = b""
-            self._active_heat_id = None
-            self._active_heat_kind = None
-            self._results_heat_id = None
-            self._test_run = False
-            self._lane_mask = 0
-            self._pending_results = {}
-            self._reported_places = {}
-            self._racer_by_lane = {}
-            self._racer_mapping_known = False
-            self._reported_lane_count = None
-            self._running_since = None
-            self._pending_acks.clear()
-            self._recent_tx_commands.clear()
-            self._gate_watcher_off = False
-            self._last_nudge = None
-            self._nudge_window_until = 0.0
-            self._lane_count_window_until = 0.0
-            self._stale_gate_window_until = 0.0
-            self._last_setup_sent_at = 0.0
-            self._gate.reset(closed=False)
-            self._last_error = None
-            self._last_published_fault_error = None
+        self._detect_blocked += 1
+        try:
+            await self._cancel_detect()
+            async with self._event_lock:
+                await self._stop_locked()
+                self._device = device
+                self._buf = b""
+                self._active_heat_id = None
+                self._active_heat_kind = None
+                self._results_heat_id = None
+                self._test_run = False
+                self._lane_mask = 0
+                self._pending_results = {}
+                self._reported_places = {}
+                self._racer_by_lane = {}
+                self._racer_mapping_known = False
+                self._reported_lane_count = None
+                self._running_since = None
+                self._pending_acks.clear()
+                self._recent_tx_commands.clear()
+                self._gate_watcher_off = False
+                self._last_nudge = None
+                self._nudge_window_until = 0.0
+                self._lane_count_window_until = 0.0
+                self._stale_gate_window_until = 0.0
+                self._last_setup_sent_at = 0.0
+                self._gate.reset(closed=False)
+                self._last_error = None
+                self._last_published_fault_error = None
 
-            target = (
-                TimerState.IDLE
-                if not device.requires_serial
-                else TimerState.DISCONNECTED
-            )
-            await self._transition(target, force_publish=True)
+                target = (
+                    TimerState.IDLE
+                    if not device.requires_serial
+                    else TimerState.DISCONNECTED
+                )
+                await self._transition(target, force_publish=True)
+        finally:
+            self._detect_blocked -= 1
 
     async def set_remote_start_installed(self, installed: bool) -> None:
         """The track's gate-release setting changed.
@@ -528,6 +611,16 @@ class TimerManager:
             return True
         sent_any = False
         for cmd in commands:
+            if (
+                self._device.requires_serial
+                and probe.COMMAND_DELAY_SECONDS > 0
+                and self._last_tx > 0.0
+            ):
+                remaining = probe.COMMAND_DELAY_SECONDS - (
+                    time.monotonic() - self._last_tx
+                )
+                if remaining > 0:
+                    await asyncio.sleep(remaining)
             logger.info(
                 "Timer %d sending command: %s",
                 self._track_id,
@@ -548,6 +641,8 @@ class TimerManager:
                 if sent_any:
                     await self._publish_serial_log()
                 return False
+            if self._device.requires_serial and self._write_fn != self._noop_write:
+                self._last_tx = time.monotonic()
             self._serial_log.append(
                 SerialLogEntry(
                     direction="TX",
@@ -2860,8 +2955,7 @@ class TimerManager:
                     await self.connect_direct(serial_port)
                 else:
                     await self.autodetect(
-                        [effective_profile] if effective_profile else None,
-                        _expected_bd_gen=bd_gen,
+                        [effective_profile] if effective_profile else None
                     )
             except asyncio.CancelledError:
                 raise
@@ -2880,9 +2974,14 @@ class TimerManager:
             finally:
                 if self._connect_task is asyncio.current_task():
                     self._connect_task = None
+                if self._detect_task is asyncio.current_task():
+                    self._detect_task = None
 
-        self._connect_task = asyncio.create_task(_runner())
-        return self._connect_task
+        task: asyncio.Task[Any] = asyncio.create_task(_runner())
+        self._connect_task = task
+        if serial_port is None:
+            self._detect_task = task
+        return task
 
     def _available_usb_ports(self, all_ports: Sequence[str]) -> list[str]:
         """Return USB ports from `all_ports` not claimed or pinned by other managers."""
@@ -2903,71 +3002,100 @@ class TimerManager:
         then serialises probing across all tracks under ``_autodetect_lock()``
         and skips ports already claimed or pinned by other managers.
         """
-        # Close any existing serial connection on this manager before probing
-        # so we don't probe our own already-open port.
-        async with self._event_lock:
-            await self._stop_locked(cancel_connect_task=False)
-
-        candidates = ALL_PROFILES if profiles is None else profiles
-        if not any(p.probe and p.identification for p in candidates):
-            names = ", ".join(p.name for p in candidates)
-            await self._detection_failed(
-                f"{names} cannot be auto-detected over USB. "
-                f"Set the serial port by hand in Track Settings.",
-                restart_watchdog=False,
+        if self._detecting:
+            logger.info(
+                "Timer %d: autodetect already in progress, skipping", self._track_id
             )
             return None
-
+        if _expected_bd_gen is None and asyncio.current_task() is self._connect_task:
+            _expected_bd_gen = self._backend_direct_generation
+        self._detecting = True
+        self._detect_generation += 1
+        my_detect_gen = self._detect_generation
         try:
-            async with _autodetect_lock():
-                all_ports = await asyncio.to_thread(probe.usb_ports)
-                ports = self._available_usb_ports(all_ports)
-                if not ports:
-                    self._last_failed_usb_ports = ()
-                    self._autodetect_retry_after = (
-                        asyncio.get_running_loop().time()
-                        + AUTODETECT_RETRY_BACKOFF_SECONDS
-                    )
-                    reason = (
-                        "All USB serial ports are already in use by other tracks"
-                        if all_ports
-                        else "No USB serial ports found"
-                    )
-                    await self._detection_failed(
-                        reason, restart_watchdog=self._autodetect_enabled
-                    )
-                    return None
+            # Close any existing serial connection on this manager before probing
+            # so we don't probe our own already-open port.
+            async with self._event_lock:
+                await self._stop_locked(cancel_connect_task=False)
 
-                logger.info("Timer %d: probing %s", self._track_id, ", ".join(ports))
-                detection = await probe.detect(ports, candidates)
-                if detection is None:
-                    self._last_failed_usb_ports = tuple(sorted(ports))
-                    self._autodetect_retry_after = (
-                        asyncio.get_running_loop().time()
-                        + AUTODETECT_RETRY_BACKOFF_SECONDS
-                    )
-                    named = (
-                        ""
-                        if profiles is None
-                        else f" for {', '.join(p.name for p in candidates)}"
-                    )
-                    await self._detection_failed(
-                        f"No timer answered on {', '.join(ports)}{named}. "
-                        f"Check the cable, or set the serial port by hand.",
-                        restart_watchdog=self._autodetect_enabled,
-                    )
-                    return None
-
-                _CLAIMED_PORTS[self] = detection.port
-
-            ownership_transferred = [False]
-            try:
-                await self.adopt(
-                    detection,
-                    _ownership_flag=ownership_transferred,
-                    _expected_bd_gen=_expected_bd_gen,
+            candidates = ALL_PROFILES if profiles is None else profiles
+            if not any(p.probe and p.identification for p in candidates):
+                names = ", ".join(p.name for p in candidates)
+                await self._detection_failed(
+                    f"{names} cannot be auto-detected over USB. "
+                    f"Set the serial port by hand in Track Settings.",
+                    restart_watchdog=False,
                 )
-            except BaseException:
+                return None
+
+            try:
+                async with _autodetect_lock():
+                    all_ports = await asyncio.to_thread(probe.usb_ports)
+                    ports = self._available_usb_ports(all_ports)
+                    if not ports:
+                        self._last_failed_usb_ports = ()
+                        self._autodetect_retry_after = (
+                            asyncio.get_running_loop().time()
+                            + AUTODETECT_RETRY_BACKOFF_SECONDS
+                        )
+                        reason = (
+                            "All USB serial ports are already in use by other tracks"
+                            if all_ports
+                            else "No USB serial ports found"
+                        )
+                        if self._detect_generation == my_detect_gen:
+                            await self._detection_failed(
+                                reason, restart_watchdog=self._autodetect_enabled
+                            )
+                        return None
+
+                    logger.info(
+                        "Timer %d: probing %s", self._track_id, ", ".join(ports)
+                    )
+                    detection = await probe.detect(ports, candidates)
+                    if detection is None:
+                        self._last_failed_usb_ports = tuple(sorted(ports))
+                        self._autodetect_retry_after = (
+                            asyncio.get_running_loop().time()
+                            + AUTODETECT_RETRY_BACKOFF_SECONDS
+                        )
+                        named = (
+                            ""
+                            if profiles is None
+                            else f" for {', '.join(p.name for p in candidates)}"
+                        )
+                        if self._detect_generation == my_detect_gen:
+                            await self._detection_failed(
+                                f"No timer answered on {', '.join(ports)}{named}. "
+                                f"Check the cable, or set the serial port by hand.",
+                                restart_watchdog=self._autodetect_enabled,
+                            )
+                        return None
+
+                    if self._detect_generation != my_detect_gen:
+                        await self._close_serial(detection.connection)
+                        return None
+
+                    _CLAIMED_PORTS[self] = detection.port
+
+                ownership_transferred = [False]
+                try:
+                    await self.adopt(
+                        detection,
+                        _ownership_flag=ownership_transferred,
+                        _expected_bd_gen=_expected_bd_gen,
+                    )
+                except BaseException:
+                    if not ownership_transferred[0]:
+                        try:
+                            await self._close_serial(detection.connection)
+                        finally:
+                            if (
+                                _CLAIMED_PORTS.get(self) == detection.port
+                                and self._claimed_port != detection.port
+                            ):
+                                _CLAIMED_PORTS.pop(self, None)
+                    raise
                 if not ownership_transferred[0]:
                     try:
                         await self._close_serial(detection.connection)
@@ -2977,29 +3105,24 @@ class TimerManager:
                             and self._claimed_port != detection.port
                         ):
                             _CLAIMED_PORTS.pop(self, None)
+                    return None
+                return detection.port
+            except asyncio.CancelledError:
                 raise
-            if not ownership_transferred[0]:
-                try:
-                    await self._close_serial(detection.connection)
-                finally:
-                    if (
-                        _CLAIMED_PORTS.get(self) == detection.port
-                        and self._claimed_port != detection.port
-                    ):
-                        _CLAIMED_PORTS.pop(self, None)
+            except Exception as exc:
+                self._autodetect_retry_after = (
+                    asyncio.get_running_loop().time() + AUTODETECT_RETRY_BACKOFF_SECONDS
+                )
+                if self._detect_generation == my_detect_gen:
+                    await self._detection_failed(
+                        f"Auto-detection failed: {exc}",
+                        restart_watchdog=self._autodetect_enabled,
+                    )
                 return None
-            return detection.port
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:
-            self._autodetect_retry_after = (
-                asyncio.get_running_loop().time() + AUTODETECT_RETRY_BACKOFF_SECONDS
-            )
-            await self._detection_failed(
-                f"Auto-detection failed: {exc}",
-                restart_watchdog=self._autodetect_enabled,
-            )
-            return None
+        finally:
+            self._detecting = False
+            if self._detect_task is asyncio.current_task():
+                self._detect_task = None
 
     def _extract_lane_count_from_lines(self, lines: Sequence[bytes]) -> None:
         """Extract any volunteered `LaneCount` from probe banner lines."""
@@ -3081,6 +3204,10 @@ class TimerManager:
             self._read_task = asyncio.create_task(self._read_loop(ser))
             if not self._watchdog_task:
                 self._watchdog_task = asyncio.create_task(self._watchdog_loop())
+
+            # The probe just wrote a command to identify the device; seed
+            # `_last_tx` so the first setup command respects `COMMAND_DELAY_SECONDS`.
+            self._last_tx = time.monotonic()
 
             try:
                 init_cmds = self._device.initialization_commands()
@@ -3188,6 +3315,10 @@ class TimerManager:
             # lines for `LaneCount` metadata and arming idle flush for any
             # trailing partial line).
             self._ingest_handover_bytes(tail + b"".join(extra_chunks))
+
+            # The probe just wrote a command to identify the device; seed
+            # `_last_tx` so the first setup command respects `COMMAND_DELAY_SECONDS`.
+            self._last_tx = time.monotonic()
 
             init_cmds = self._device.initialization_commands()
             sent_ok = await self._send_commands(init_cmds)
@@ -3395,7 +3526,18 @@ class TimerManager:
         wedged open immediately, and verifies the connect generation before
         installing the handle.
         """
-        async with self._event_lock:
+        self._detect_blocked += 1
+        unblocked = False
+        try:
+            await self._cancel_detect()
+            await self._event_lock.acquire()
+        except BaseException:
+            if not unblocked:
+                self._detect_blocked -= 1
+            raise
+        self._detect_blocked -= 1
+        unblocked = True
+        try:
             if not self._device.requires_serial:
                 return
             # If called directly (not from `start_backend_direct`'s `_runner`),
@@ -3467,6 +3609,8 @@ class TimerManager:
             open_gen = self._connect_generation
             device = self._device
             self._direct_opening = True
+        finally:
+            self._event_lock.release()
 
         # Open outside `_event_lock` with a lock-guarded handle box so a
         # cancellation at any point — mid-open or while acquiring `_event_lock`
@@ -3641,6 +3785,14 @@ class TimerManager:
                         continue
                     if now - self._last_rx < GATE_QUIET_SECONDS:
                         continue
+                    if (
+                        self._device.requires_serial
+                        and probe.COMMAND_DELAY_SECONDS > 0
+                        and self._last_tx > 0.0
+                        and time.monotonic() - self._last_tx
+                        < probe.COMMAND_DELAY_SECONDS
+                    ):
+                        continue
 
                     try:
                         await self._write_fn(self._device.wire(watcher.command))
@@ -3652,6 +3804,11 @@ class TimerManager:
                             self._last_error = f"Write failed: {e}"
                             await self._handle_transport_write_fault_locked()
                         return
+                    if (
+                        self._device.requires_serial
+                        and self._write_fn != self._noop_write
+                    ):
+                        self._last_tx = time.monotonic()
                     # Open window only after the write actually succeeded.
                     self._gate_window_until = (
                         asyncio.get_running_loop().time() + QUERY_WINDOW_SECONDS
@@ -3800,8 +3957,7 @@ class TimerManager:
                 await asyncio.sleep(WATCHDOG_SECONDS)
 
                 try:
-                    if self._state is TimerState.CONNECTED:
-                        await self.nudge_if_unidentified()
+                    await self.nudge_if_unidentified()
 
                     # Check for device-level result timeout (e.g. MicroWizard
                     # silently discards results if no finish arrives after
@@ -3844,6 +4000,7 @@ class TimerManager:
                         (self._configured_port or self._autodetect_enabled)
                         and self._device.requires_serial
                         and not self._direct_opening
+                        and not self.is_detecting
                         and (not self._serial or not self._serial.is_open)
                         and (self._connect_task is None or self._connect_task.done())
                     ):
@@ -3872,6 +4029,7 @@ class TimerManager:
                             if (
                                 self._device.requires_serial
                                 and not self._direct_opening
+                                and not self.is_detecting
                                 and (not self._serial or not self._serial.is_open)
                                 and (
                                     self._connect_task is None
@@ -4068,6 +4226,7 @@ class TimerManager:
             await _safe_cancel_and_await(child, cancel=False)
 
         self._direct_port = None
+        self._last_tx = 0.0
 
         ser = self._serial
         self._serial = None
@@ -4110,8 +4269,13 @@ class TimerManager:
 
     async def stop(self) -> None:
         """Stop the timer manager and close any active connections."""
-        async with self._event_lock:
-            await self._stop_locked()
+        self._detect_blocked += 1
+        try:
+            await self._cancel_detect()
+            async with self._event_lock:
+                await self._stop_locked()
+        finally:
+            self._detect_blocked -= 1
 
 
 def chosen_profile_for_track(track: Any) -> TimerProfile | None:
@@ -4120,6 +4284,21 @@ def chosen_profile_for_track(track: Any) -> TimerProfile | None:
         return None
     chosen = _profile_by_key(track.timer_profile)
     return chosen if chosen in ALL_PROFILES else None
+
+
+def device_for(
+    timer_type: models.TimerType, timer_profile: str | None = None
+) -> TimerProfile:
+    """Resolve the `TimerProfile` for a `(timer_type, timer_profile)` pair."""
+    if timer_type == models.TimerType.FAKE:
+        return FAKE
+    if timer_type == models.TimerType.NONE:
+        return NO_TIMER
+    if timer_profile:
+        chosen = _profile_by_key(timer_profile)
+        if chosen in ALL_PROFILES:
+            return chosen
+    return DEFAULT_PROFILE
 
 
 def device_for_track(
@@ -4131,12 +4310,7 @@ def device_for_track(
     startup, backup restore, and runtime reconfiguration always agree.
     """
     resolved_type = track.timer_type if timer_type is None else timer_type
-    if resolved_type == models.TimerType.FAKE:
-        return FAKE
-    if resolved_type == models.TimerType.NONE:
-        return NO_TIMER
-    chosen = chosen_profile_for_track(track)
-    return chosen if chosen is not None else DEFAULT_PROFILE
+    return device_for(resolved_type, track.timer_profile)
 
 
 async def initialize_timer_managers(

@@ -2,6 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, type NavigateFunction } from 'react-router-dom';
 import { useQuery, useMutation, gql } from 'urql';
 import { CREATE_PRACTICE_RACE, CREATE_RACE, UPDATE_RACE } from '../graphql/queries';
+import type {
+    CreatePracticeRaceMutation,
+    CreatePracticeRaceMutationVariables,
+    CreateRaceMutation,
+    CreateRaceMutationVariables,
+    GetRacesQuery,
+    GetRacesQueryVariables,
+    UpdateRaceMutation,
+    UpdateRaceMutationVariables,
+} from '../../../gql/operations';
 import Modal from '../../../components/ui/Modal';
 import RaceSetupWizard from '../components/RaceSetupWizard';
 import { buildCreateRaceInput, type RaceSetupData } from '../raceInput';
@@ -15,6 +25,7 @@ import RaceStatusBadge, { type RaceStatus } from '../components/RaceStatusBadge'
 import { raceListSummary } from '../homeRaceList';
 import { useNarrowViewport } from '../../core/hooks/useNarrowViewport';
 import { useRole } from '../../core/hooks/useRole';
+import { NEEDS_OPERATOR_PIN_MESSAGE } from '../../core/roleMessage';
 
 // Below this width the table (950px-plus at full column count, per #1137's
 // own measurement) no longer fits — a phone at 390px and a portrait tablet
@@ -69,8 +80,8 @@ const GET_RACES = gql`
 interface Race {
     id: number;
     name: string;
-    dateTime: string;
-    location: string;
+    dateTime: string | null;
+    location: string | null;
     registeredCount: number;
     checkedInCount: number;
     isLocked: boolean;
@@ -261,6 +272,7 @@ export default function Home() {
     const { showAlert, showConfirm } = useAlert();
     const navigate = useNavigate();
     const { isOperator } = useRole();
+    const operatorTitle = !isOperator ? NEEDS_OPERATOR_PIN_MESSAGE : undefined;
     const [showCreate, setShowCreate] = useState(false);
     // Location state check removed as per user request
 
@@ -279,8 +291,15 @@ export default function Home() {
             if (target.closest('.dropdown')) return;
             setOpenMenuRaceId(null);
         };
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setOpenMenuRaceId(null);
+        };
         document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
     }, [openMenuRaceId]);
 
     // Resume practice race's own split-button chevron (#1238) — the same
@@ -314,13 +333,16 @@ export default function Home() {
         };
     }, [isPracticeMenuOpen]);
 
-    const [{ data, fetching, error }, reexecuteRaces] = useQuery({
+    const [{ data, fetching, error }, reexecuteRaces] = useQuery<GetRacesQuery, GetRacesQueryVariables>({
         query: GET_RACES,
     });
 
-    const [, createRace] = useMutation(CREATE_RACE);
-    const [practiceResult, createPracticeRace] = useMutation(CREATE_PRACTICE_RACE);
-    const [, updateRaceLock] = useMutation(UPDATE_RACE);
+    const [, createRace] = useMutation<CreateRaceMutation, CreateRaceMutationVariables>(CREATE_RACE);
+    const [practiceResult, createPracticeRace] = useMutation<
+        CreatePracticeRaceMutation,
+        CreatePracticeRaceMutationVariables
+    >(CREATE_PRACTICE_RACE);
+    const [, updateRaceLock] = useMutation<UpdateRaceMutation, UpdateRaceMutationVariables>(UPDATE_RACE);
 
     // Lock/unlock from the row's own menu (#1239) — a one-tap toggle asks
     // for a confirm in both directions (a mis-tap on the wrong row is one
@@ -365,17 +387,20 @@ export default function Home() {
     const handleCreate = async (formData: RaceSetupData) => {
         try {
             const raceInput = buildCreateRaceInput(formData);
-            const result = await createRace({ race: raceInput });
+            if (raceInput.trackId === undefined) throw new Error('Track is required');
+            const result = await createRace({ race: { ...raceInput, trackId: raceInput.trackId } });
             if (result.error) {
                 throw result.error;
             }
+            const createdRace = result.data?.createRace;
+            if (!createdRace) throw new Error('Failed to create race');
             setShowCreate(false);
             // Open the race that was just created, as the nav bar's own
             // "New Race…" has always done. Two routes to the same mutation
             // behaved differently: this one dropped you back on a list to find
             // the race you had that moment named, and the next thing anyone
             // wants after creating a race is to set it up.
-            navigate(`/race/${result.data.createRace.id}`);
+            navigate(`/race/${createdRace.id}`);
         } catch (e) {
             console.error("Failed to create race", e);
             // A duplicate name is the one refusal the wizard can actually
@@ -408,7 +433,9 @@ export default function Home() {
         try {
             const result = await createPracticeRace({ startNew });
             if (result.error) throw result.error;
-            navigate(`/race/${result.data.createPracticeRace.id}/control/race`);
+            const practice = result.data?.createPracticeRace;
+            if (!practice) throw new Error('Could not create a practice race');
+            navigate(`/race/${practice.id}/control/race`);
         } catch (e) {
             console.error("Failed to create practice race", e);
             showAlert(errorText(e, "Could not create a practice race"), "Error");
@@ -417,7 +444,10 @@ export default function Home() {
         }
     };
 
-    const races: Race[] = data?.races || [];
+    const races: Race[] = (data?.races || []).map((r) => ({
+        ...r,
+        status: r.status as RaceStatus,
+    }));
     const practiceRace: PracticeRace | null = data?.practiceRace ?? null;
 
     // Below 900px the table can't hold its own columns (#1137) — see
@@ -459,7 +489,8 @@ export default function Home() {
                                     onClick={() => handlePractice(false)}
                                     className="secondary-btn split-btn-main"
                                     data-testid="practice-race"
-                                    disabled={practiceResult.fetching}
+                                    disabled={!isOperator || practiceResult.fetching}
+                                    title={operatorTitle}
                                     style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
                                 >
                                     <Icon path={mdiSchool} size={0.8} />
@@ -471,7 +502,8 @@ export default function Home() {
                                         e.stopPropagation();
                                         setIsPracticeMenuOpen(!isPracticeMenuOpen);
                                     }}
-                                    disabled={practiceResult.fetching}
+                                    disabled={!isOperator || practiceResult.fetching}
+                                    title={operatorTitle}
                                     aria-haspopup="menu"
                                     aria-expanded={isPracticeMenuOpen}
                                     aria-label="More practice race options"
@@ -484,7 +516,8 @@ export default function Home() {
                                 onClick={() => handlePractice(false)}
                                 className="secondary-btn"
                                 data-testid="practice-race"
-                                disabled={practiceResult.fetching}
+                                disabled={!isOperator || practiceResult.fetching}
+                                title={operatorTitle}
                                 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
                             >
                                 <Icon path={mdiSchool} size={0.8} />
@@ -503,8 +536,8 @@ export default function Home() {
                                         setIsPracticeMenuOpen(false);
                                     }}
                                     data-testid="practice-race-start-new"
-                                    disabled={practiceResult.fetching}
-                                    title="Start a new rehearsal instead of resuming this one"
+                                    disabled={!isOperator || practiceResult.fetching}
+                                    title={operatorTitle ?? 'Start a new rehearsal instead of resuming this one'}
                                     style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
                                 >
                                     Start a new practice race
@@ -512,7 +545,13 @@ export default function Home() {
                             </div>
                         )}
                     </div>
-                    <button onClick={() => setShowCreate(true)} className="primary-btn" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                        onClick={() => setShowCreate(true)}
+                        className="primary-btn"
+                        disabled={!isOperator}
+                        title={operatorTitle}
+                        style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+                    >
                         <Icon path={mdiPlus} size={0.8} /> Create New Race
                     </button>
                 </div>
@@ -560,7 +599,8 @@ export default function Home() {
                                 <button
                                     onClick={() => handlePractice(false)}
                                     data-testid="practice-race-empty"
-                                    disabled={practiceResult.fetching}
+                                    disabled={!isOperator || practiceResult.fetching}
+                                    title={operatorTitle}
                                     style={{
                                         background: 'none',
                                         border: 'none',
@@ -568,7 +608,8 @@ export default function Home() {
                                         font: 'inherit',
                                         color: 'var(--scouting-blue)',
                                         textDecoration: 'underline',
-                                        cursor: 'pointer',
+                                        cursor: !isOperator || practiceResult.fetching ? 'not-allowed' : 'pointer',
+                                        opacity: !isOperator ? 0.6 : undefined,
                                     }}
                                 >
                                     try a practice race
