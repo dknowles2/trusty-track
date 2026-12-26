@@ -129,6 +129,8 @@ def test_the_finish_order_digit_is_a_place_not_a_lane():
         b"Times:1-3.2451\t2-3.6782",
         b"Times:1-3.2451,2-3.6782",
         b"Times: 1-3.2451s 2-3.6782",
+        b"\x00 Times: 1-3.2451 2-3.6782",
+        b"1-3.2451 2-3.6782",
     ],
 )
 def test_results_line_tolerates_whitespace_variations(line: bytes):
@@ -137,6 +139,16 @@ def test_results_line_tolerates_whitespace_variations(line: bytes):
     assert len(events) == 2
     assert events[0] == LaneResult(lane=1, time_seconds=pytest.approx(3.2451), place=1)
     assert events[1] == LaneResult(lane=2, time_seconds=pytest.approx(3.6782), place=2)
+
+
+def test_cr_joined_status_before_times_does_not_shift_lanes():
+    """If `FIN\\rTimes: 0-0.0000 1-3.2451` arrives without an intervening `\\n`,
+    `FIN\\rTimes:` must be skipped so lane 1 stays lane 1 and lane 2 stays lane 2."""
+    events = BILL_V.parse_line(b"FIN\rTimes: 0-0.0000 1-3.2451")
+    assert events == [
+        LaneResult(lane=1, time_seconds=0.0, place=0),
+        LaneResult(lane=2, time_seconds=pytest.approx(3.2451), place=1),
+    ]
 
 
 @pytest.mark.parametrize(
