@@ -949,6 +949,52 @@ async def test_derby_magic_place_tiebreak_and_partial_place_fallback(
     await manager.stop()
 
 
+def test_fasttrack_p_series_derbynet_parity():
+    """Pin all FastTrack P-series profile fields against DerbyNet's
+    `FastTrackPSeries.java` (9600 8-N-1, empty EOL, 6 lanes, unknowable gate,
+    setup `RF`, no heat_prep/gate_watcher/remote_start/on_event, and the
+    lettered-lane result matcher with place intentionally uncaptured)."""
+    assert FASTTRACK_P_SERIES.baud_rate == 9600
+    assert FASTTRACK_P_SERIES.data_bits == 8
+    assert FASTTRACK_P_SERIES.stop_bits == 1
+    assert FASTTRACK_P_SERIES.parity == "N"
+    assert FASTTRACK_P_SERIES.command_eol == b""
+    assert FASTTRACK_P_SERIES.delimiter == b"\n"
+    assert FASTTRACK_P_SERIES.immediate_chars == ()
+    assert FASTTRACK_P_SERIES.max_lanes == 6
+    assert FASTTRACK_P_SERIES.gate_state_is_knowable is False
+    assert FASTTRACK_P_SERIES.gate_watcher is None
+    assert FASTTRACK_P_SERIES.polls_the_gate() is False
+    assert FASTTRACK_P_SERIES.pre_probe == ()
+    assert FASTTRACK_P_SERIES.on_connect == ()
+    assert FASTTRACK_P_SERIES.lane_count_query is None
+    assert FASTTRACK_P_SERIES.initialization_commands() == [b"RF"]
+    assert FASTTRACK_P_SERIES.wire(b"RF") == b"RF"
+    assert FASTTRACK_P_SERIES.prepare_heat_commands(0b111111) == []
+    assert FASTTRACK_P_SERIES.prepare_heat_commands(0b000101) == []
+    assert FASTTRACK_P_SERIES.releases_the_gate() is False
+    assert FASTTRACK_P_SERIES.force_results_commands() == []
+    assert FASTTRACK_P_SERIES.abort_commands() == []
+    assert FASTTRACK_P_SERIES.acks == ()
+    assert FASTTRACK_P_SERIES.on_event == {}
+    assert FASTTRACK_P_SERIES.result_timeout_seconds is None
+
+    # Six-lane line with optional trailing place symbols (uncaptured, matching
+    # DerbyNet's `.match(..., Event.LANE_RESULT, 1, 2)`) and a zero-time DNF.
+    events = FASTTRACK_P_SERIES.parse_line(
+        b' A=3.001! B=3.002" C=3.003# D=3.004$ E=3.005% F=0.000'
+    )
+    assert isinstance(events, list)
+    assert [(e.lane, e.time_seconds, e.place) for e in events] == [
+        (1, pytest.approx(3.001), 0),
+        (2, pytest.approx(3.002), 0),
+        (3, pytest.approx(3.003), 0),
+        (4, pytest.approx(3.004), 0),
+        (5, pytest.approx(3.005), 0),
+        (6, pytest.approx(0.0), 0),
+    ]
+
+
 def test_the_champ_srm_is_an_ordinary_probeable_profile():
     """Unlike either judgment call above, this one turned out to need none.
 
