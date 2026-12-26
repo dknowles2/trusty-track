@@ -206,6 +206,22 @@ def test_the_derby_timer_session_reads_end_to_end():
     ]
 
 
+def test_every_line_in_derby_timer_recording_is_accounted_for():
+    """Every line in `derbytimer.playback` is either an identification line,
+    an expected command ack (`C`->`OK`, `M<n>`->`MASKING LANE <n>`), a gate
+    watcher answer, a parsed event, or an explicit `Event.IGNORE` (`FINISH`)."""
+    for trigger, line in device_lines("derbytimer"):
+        if trigger is not None:
+            expected = DERBY_TIMER.expected_response_for(trigger.encode())
+            if expected is not None and expected.search(line) is not None:
+                continue
+        if DERBY_TIMER.is_ignored_line(line):
+            continue
+        assert read(DERBY_TIMER, trigger, line) is not None, (
+            f"Unrecognized line {line!r} for trigger {trigger!r}"
+        )
+
+
 async def test_a_recorded_arm_sequence_confirms_rather_than_faults():
     """#780, checked against the one real recording available for the
     profile it affects most.
