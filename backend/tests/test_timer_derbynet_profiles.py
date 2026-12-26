@@ -210,6 +210,58 @@ async def test_the_bert_drake_starts_a_race_from_its_pushed_gate_open():
     await manager.stop()
 
 
+def test_bert_drake_derbynet_parity():
+    """Verify full BertDrake.java profile parity: framing, prober, heat_prep,
+    scoped gate watcher, result edge cases, and absence of unsupported commands."""
+    # Framing: 9600 8-N-1, empty EOL
+    assert BERT_DRAKE.baud_rate == 9600
+    assert BERT_DRAKE.data_bits == 8
+    assert BERT_DRAKE.stop_bits == 1
+    assert BERT_DRAKE.parity == "N"
+    assert BERT_DRAKE.command_eol == b""
+    assert BERT_DRAKE.wire(b"R") == b"R"
+    assert BERT_DRAKE.wire(b"V") == b"V"
+    assert BERT_DRAKE.wire(b"C") == b"C"
+
+    # Prober: pre_probe="R", probe="V", response="Bert Drake"
+    assert BERT_DRAKE.pre_probe == (b"R",)
+    assert BERT_DRAKE.probe == (b"V",)
+    assert BERT_DRAKE.is_identified_by(b"Bert Drake Race Timer v1.0") is True
+    assert BERT_DRAKE.is_identified_by(b"Unknown Timer") is False
+
+    # No setup, on_connect, lane_count_query, remote_start, or abort
+    assert BERT_DRAKE.setup == ()
+    assert BERT_DRAKE.on_connect == ()
+    assert BERT_DRAKE.lane_count_query is None
+    assert BERT_DRAKE.releases_the_gate() is False
+    assert BERT_DRAKE.abort_commands() == []
+    assert BERT_DRAKE.result_timeout_seconds == 10.0
+
+    # heat_prep("R"): arm only, no lane masking regardless of mask bits
+    assert BERT_DRAKE.prepare_heat_commands(0b1111) == [b"R"]
+    assert BERT_DRAKE.prepare_heat_commands(0b0101) == [b"R"]
+
+    # Gate watcher uses "C" and Gc/Go are scoped, never general matchers
+    assert BERT_DRAKE.gate_watcher is not None
+    assert BERT_DRAKE.gate_watcher.command == b"C"
+    assert BERT_DRAKE.parse_line(b"Gc") is None
+    assert BERT_DRAKE.parse_line(b"Go") is None
+
+    # Lane result without trailing text, and zero-time DNF (trusty-track
+    # represents DNF as 0.0s/place=0 rather than DerbyNet's 9.9999)
+    plain = one(BERT_DRAKE.parse_line(b"1 3.4567"))
+    assert isinstance(plain, LaneResult)
+    assert plain.lane == 1
+    assert plain.time_seconds == pytest.approx(3.4567)
+    assert plain.place == 0
+
+    dnf = one(BERT_DRAKE.parse_line(b"2 0.0000"))
+    assert isinstance(dnf, LaneResult)
+    assert dnf.lane == 2
+    assert dnf.time_seconds == pytest.approx(0.0)
+    assert dnf.place == 0
+
+
 # ---------------------------------------------------------------------------
 # Lane counts
 # ---------------------------------------------------------------------------
