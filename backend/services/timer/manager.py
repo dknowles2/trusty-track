@@ -5,6 +5,8 @@ Owns byte framing, state machine, result recording, and pub/sub publishing.
 Shared by all connectivity modes (fake, backend-direct, frontend-proxy).
 """
 
+from __future__ import annotations
+
 import asyncio
 import contextlib
 import logging
@@ -160,14 +162,14 @@ def _autodetect_lock() -> asyncio.Lock:
 #: Serial ports currently open/claimed by any `TimerManager` in this process,
 #: keyed by manager instance so GC or overlapping track instances never leak or
 #: clobber each other's claim.
-_CLAIMED_PORTS: weakref.WeakKeyDictionary["TimerManager", str] = (
+_CLAIMED_PORTS: weakref.WeakKeyDictionary[TimerManager, str] = (
     weakref.WeakKeyDictionary()
 )
 
 #: Serial ports explicitly configured (`connect_direct` / `start_backend_direct`)
 #: keyed by manager instance so another track's `autodetect()` never probes a
 #: pinned track's port during simultaneous startup or reconnect.
-_PINNED_PORTS: weakref.WeakKeyDictionary["TimerManager", str] = (
+_PINNED_PORTS: weakref.WeakKeyDictionary[TimerManager, str] = (
     weakref.WeakKeyDictionary()
 )
 
@@ -895,8 +897,8 @@ class TimerManager:
         return mask
 
     def _translate_incoming(
-        self, event_or_list: "TimerEvent | list[TimerEvent] | None"
-    ) -> "TimerEvent | list[TimerEvent] | None":
+        self, event_or_list: TimerEvent | list[TimerEvent] | None
+    ) -> TimerEvent | list[TimerEvent] | None:
         """Mirror every `LaneResult`'s lane in what `parse_line` just returned.
 
         Called once, from `_process_line`, on the value straight out of
@@ -911,7 +913,7 @@ class TimerManager:
             return [self._mirror_lane(e) for e in event_or_list]
         return self._mirror_lane(event_or_list)
 
-    def _mirror_lane(self, event: "TimerEvent") -> "TimerEvent":
+    def _mirror_lane(self, event: TimerEvent) -> TimerEvent:
         if isinstance(event, LaneResult):
             return replace(event, lane=self._translated_lane(event.lane))
         return event
@@ -3151,7 +3153,7 @@ class TimerManager:
 
     async def adopt(
         self,
-        detection: "probe.Detection",
+        detection: probe.Detection,
         *,
         _ownership_flag: list[bool] | None = None,
         _expected_bd_gen: int | None = None,

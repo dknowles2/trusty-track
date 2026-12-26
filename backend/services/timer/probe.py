@@ -23,6 +23,8 @@ reopening would lose the banner the device just sent in response to the probe,
 leaving the manager waiting in CONNECTED for a greeting that already happened.
 """
 
+from __future__ import annotations
+
 import asyncio
 import contextlib
 import logging
