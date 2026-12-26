@@ -393,7 +393,7 @@ THE_JUDGE = TimerProfile(
     gate_state_is_knowable=False,
     probe=(b"*",),
     identification=(re.compile(rb"Checking Valid Lanes"),),
-    heat_prep=HeatPrep(),
+    heat_prep=HeatPrep(unmask=b"om0", mask=b"om", first_lane=b"1"),
     # See DERBY_TIMER's comment: no documented device timeout, just enough to
     # let the watchdog reach RESULTS_OVERDUE (issue #339).
     result_timeout_seconds=10.0,
@@ -412,6 +412,11 @@ THE_JUDGE = TimerProfile(
             lane=Group(1, lane_number),
             time=Group(2, seconds),
         ),
+        # DerbyNet maps `Race Over.*` to `RACE_FINISHED` (noting it is
+        # redundant because DNFs arrive as lane results before `Race Over`).
+        # Results themselves complete the heat here, so recognise `Race Over.*`
+        # as benign informational traffic rather than an unrecognized line.
+        Matcher(re.compile(rb"Race Over.*"), Event.IGNORE),
     ),
 )
 

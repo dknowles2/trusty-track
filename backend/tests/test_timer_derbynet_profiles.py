@@ -1098,8 +1098,39 @@ def test_lane_masking_uses_each_timers_own_lane_naming():
     # Numbered from '1'...
     assert DERBY_TIMER.prepare_heat_commands(0b101)[:1] == [b"C"]
     assert b"M2" in DERBY_TIMER.prepare_heat_commands(0b101)
+    # ...The Judge (`om0` unmask, `om<n>` mask from '1', no arm command)...
+    assert THE_JUDGE.prepare_heat_commands(0b101) == [
+        b"om0",
+        b"om2",
+        b"om4",
+        b"om5",
+        b"om6",
+    ]
+    assert THE_JUDGE.prepare_heat_commands(0b111111) == [b"om0"]
+    assert [THE_JUDGE.wire(c) for c in THE_JUDGE.prepare_heat_commands(0b101111)] == [
+        b"om0\r",
+        b"om5\r",
+    ]
     # ...and the Champ, which also numbers rather than letters its mask.
     assert b"om2" in CHAMP.prepare_heat_commands(0b101)
+
+
+def test_the_judge_recognises_race_over_and_optional_lane_count_colon():
+    """DerbyNet's TheJudge.java matches `Race Over.*` as a redundant
+    `RACE_FINISHED`; here results complete the heat, so `Race Over.*` is
+    recognised as benign informational traffic (`Event.IGNORE`) rather than
+    falling through as an unrecognized line."""
+    assert THE_JUDGE.parse_line(b"Race Over") == []
+    assert THE_JUDGE.parse_line(b"Race Over!") == []
+    assert THE_JUDGE.is_ignored_line(b"Race Over") is True
+    assert THE_JUDGE.is_ignored_line(b"Race Over - Reset") is True
+
+    # Colon is optional in `Number of Lanes:?\s+(\d)`.
+    lane_count = one(THE_JUDGE.parse_line(b"Number of Lanes 6"))
+    assert lane_count == LaneCount(lanes=6)
+
+    # Gate polling remains disabled even though DerbyNet lists `rs`.
+    assert THE_JUDGE.polls_the_gate() is False
 
 
 # ---------------------------------------------------------------------------
