@@ -385,6 +385,43 @@ async def test_malformed_lane_1_does_not_record_lane_2_placeholder_as_lane_1(
 
 
 @pytest.mark.anyio
+async def test_corrupted_prefix_does_not_shift_lane_1_placeholder_onto_lane_2():
+    """With only lane 2 armed (`0b10`), a corrupted prefix (`Timez:`) must NOT
+    consume occurrence 0 and shift lane 1's `0-0.0000` placeholder onto lane 2."""
+    manager = TimerManager(track_id=1, device=BILL_V, lane_count=2)
+    manager._record_results = AsyncMock()
+
+    await manager.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b10)
+    await manager.receive_bytes(b"RAC\n")
+    await manager.receive_bytes(b"Timez: 0-0.0000 1-3.2451\n")
+
+    assert list(manager._pending_results.keys()) == [2]
+    assert manager._pending_results[2].time_seconds == pytest.approx(3.2451)
+    assert manager._pending_results[2].place == 1
+    manager._record_results.assert_awaited_once()
+    await manager.stop()
+
+
+@pytest.mark.anyio
+async def test_corrupted_prefix_without_colon_keeps_both_lanes_in_order():
+    """With both lanes armed (`0b11`), `Times 1-3.2451 2-3.6782` (missing `:`)
+    must keep lane 1 on lane 1 and lane 2 on lane 2."""
+    manager = TimerManager(track_id=1, device=BILL_V, lane_count=2)
+    manager._record_results = AsyncMock()
+
+    await manager.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
+    await manager.receive_bytes(b"RAC\n")
+    await manager.receive_bytes(b"Times 1-3.2451 2-3.6782\n")
+
+    assert manager._pending_results[1].time_seconds == pytest.approx(3.2451)
+    assert manager._pending_results[1].place == 1
+    assert manager._pending_results[2].time_seconds == pytest.approx(3.6782)
+    assert manager._pending_results[2].place == 2
+    manager._record_results.assert_awaited_once()
+    await manager.stop()
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize("status_line", [b"GSW\r\n", b"TRK\r\n", b"TRK, 1\r\n"])
 async def test_staging_status_lines_do_not_fault_or_drop_active_heat(
     status_line: bytes,
