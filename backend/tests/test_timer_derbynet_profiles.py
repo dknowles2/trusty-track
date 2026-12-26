@@ -288,6 +288,7 @@ def test_the_timers_that_need_a_carriage_return_get_one():
     is indistinguishable from a timer that is not there."""
     assert THE_JUDGE.wire(b"*") == b"*\r"
     assert CHAMP.wire(b"rg") == b"rg\r"
+    assert CHAMP_SRM.wire(b"v") == b"v\r"
     # And the ones that do not, do not.
     assert DERBY_TIMER.wire(b"R") == b"R"
     assert PDT.wire(b"G") == b"G"
@@ -391,6 +392,92 @@ def test_the_champ_srm_is_an_ordinary_probeable_profile():
     assert CHAMP_SRM.probe == CHAMP.probe
     assert CHAMP_SRM.identification != CHAMP.identification
     assert CHAMP_SRM.identification[0].pattern != CHAMP.identification[0].pattern
+
+
+def test_the_champ_matches_derbynet_profile_parity():
+    """Verify Champ framing, prober, setup, heat_prep, gate/lane queries, and DNF."""
+    assert (CHAMP.baud_rate, CHAMP.data_bits, CHAMP.stop_bits, CHAMP.parity) == (
+        9600,
+        8,
+        1,
+        "N",
+    )
+    assert CHAMP.command_eol == b"\r"
+    assert CHAMP.max_lanes == 6
+    assert CHAMP.pre_probe == (b"",)
+    assert CHAMP.wire(b"") == b"\r"
+    assert CHAMP.probe == (b"v",)
+    assert CHAMP.is_identified_by(b"eTekGadget SmartLine Timer") is True
+    assert CHAMP.is_identified_by(b"Rev H Copyright SRM Enterprises") is False
+    assert CHAMP.initialization_commands() == [
+        b"r",
+        b"or",
+        b"ol",
+        b"od",
+        b"op",
+        b"rs",
+        b"ol0",
+        b"op3",
+    ]
+    assert CHAMP.lane_count_query is not None
+    assert CHAMP.lane_count_query.command == b"on"
+    assert CHAMP.gate_watcher is not None
+    assert CHAMP.gate_watcher.command == b"rs"
+    assert CHAMP.prepare_heat_commands(0b000101) == [
+        b"om0",
+        b"om2",
+        b"om4",
+        b"om5",
+        b"om6",
+        b"rg",
+    ]
+    assert CHAMP.abort_commands() == []
+    assert CHAMP.releases_the_gate() is False
+
+    dnf = one(CHAMP.parse_line(b"A=0.000"))
+    assert isinstance(dnf, LaneResult)
+    assert dnf.lane == 1
+    assert dnf.time_seconds == pytest.approx(0.0)
+    assert dnf.place == 0
+
+
+def test_the_champ_srm_matches_derbynet_profile_parity():
+    """Verify ChampSRM framing, prober, absent setup/heat_prep, DNF, and ^S$ anchor."""
+    assert (
+        CHAMP_SRM.baud_rate,
+        CHAMP_SRM.data_bits,
+        CHAMP_SRM.stop_bits,
+        CHAMP_SRM.parity,
+    ) == (9600, 8, 1, "N")
+    assert CHAMP_SRM.command_eol == b"\r"
+    assert CHAMP_SRM.max_lanes == 6
+    assert CHAMP_SRM.pre_probe == (b"",)
+    assert CHAMP_SRM.wire(b"") == b"\r"
+    assert CHAMP_SRM.probe == (b"v",)
+    assert CHAMP_SRM.is_identified_by(b"Rev H Copyright SRM Enterprises") is True
+    assert CHAMP_SRM.is_identified_by(b"eTekGadget SmartLine Timer") is False
+    assert CHAMP_SRM.gate_state_is_knowable is False
+    assert CHAMP_SRM.gate_open_starts_race is False
+    assert CHAMP_SRM.gate_watcher is None
+    assert CHAMP_SRM.polls_the_gate() is False
+    assert CHAMP_SRM.lane_count_query is None
+    assert CHAMP_SRM.initialization_commands() == []
+    assert CHAMP_SRM.prepare_heat_commands(0b000101) == []
+    assert CHAMP_SRM.force_results_commands() == []
+    assert CHAMP_SRM.abort_commands() == []
+    assert CHAMP_SRM.releases_the_gate() is False
+    assert CHAMP_SRM.result_timeout_seconds is None
+
+    # Deliberate ^S$ anchor (vs DerbyNet's unanchored "S"): the SRM banner
+    # itself contains "S" in "SRM", and must never falsely emit RaceStarted.
+    assert CHAMP_SRM.parse_line(b"Rev H Copyright SRM Enterprises") is None
+    assert CHAMP_SRM.is_ignored_line(b"Rev H Copyright SRM Enterprises") is True
+
+    dnf = one(CHAMP_SRM.parse_line(b"1=0.000"))
+    assert isinstance(dnf, LaneResult)
+    assert dnf.lane == 1
+    assert dnf.time_seconds == pytest.approx(0.0)
+    assert dnf.place == 0
 
 
 def test_lane_masking_uses_each_timers_own_lane_naming():
