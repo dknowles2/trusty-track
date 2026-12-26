@@ -517,6 +517,394 @@ async def test_probe_detect_distinguishes_derby_magic_19200_and_9600_by_baud(
     found.connection.close()
 
 
+def test_newbold_framing_setup_and_heat_prep():
+    """NewBold DT/TURBO/DerbyStick runs at 1200 7-N-2 with no prober, an
+    unknowable gate, and a bare space (no EOL) for both setup and heat prep."""
+    assert NEWBOLD.baud_rate == 1200
+    assert NEWBOLD.data_bits == 7
+    assert NEWBOLD.stop_bits == 2
+    assert NEWBOLD.parity == "N"
+    assert NEWBOLD.command_eol == b""
+    assert NEWBOLD.wire(b" ") == b" "
+    assert not NEWBOLD.pre_probe
+    assert not NEWBOLD.probe
+    assert not NEWBOLD.identification
+    assert NEWBOLD.gate_state_is_knowable is False
+    assert NEWBOLD.polls_the_gate() is False
+    assert NEWBOLD.releases_the_gate() is False
+    assert NEWBOLD.initialization_commands() == [b" "]
+    assert NEWBOLD.prepare_heat_commands(0b10101) == [b" "]
+    assert NEWBOLD.force_results_commands() == []
+    assert NEWBOLD.abort_commands() == []
+    assert NEWBOLD.result_timeout_seconds is None
+
+
+def test_newbold_parses_results_and_lane_zero_dnf():
+    """Matches DerbyNet's `NewBold.java` pattern verbatim, including the
+    lane-0 `0.000` DNF format exercised by DerbyNet's `testNewBoldDnf`."""
+    res = one(NEWBOLD.parse_line(b"3 1.111"))
+    assert isinstance(res, LaneResult)
+    assert res.lane == 3
+    assert res.time_seconds == pytest.approx(1.111)
+    assert res.place == 0
+
+    res_padded = one(NEWBOLD.parse_line(b" 1   3.333 "))
+    assert isinstance(res_padded, LaneResult)
+    assert res_padded.lane == 1
+    assert res_padded.time_seconds == pytest.approx(3.333)
+
+    dnf = one(NEWBOLD.parse_line(b" 0   0.000"))
+    assert isinstance(dnf, LaneResult)
+    assert dnf.lane == 0
+    assert dnf.time_seconds == pytest.approx(0.0)
+    assert dnf.place == 0
+
+    # Multi-lane single-line output and CR-only bursts match every lane,
+    # mirroring DerbyNet's `applyDetectors` loop (`NewBold.java:22`).
+    multi = NEWBOLD.parse_line(b"1 2.5455 2 2.9831 3 3.7745 4 3.8224")
+    assert isinstance(multi, list)
+    assert [(e.lane, e.time_seconds) for e in multi] == [
+        (1, pytest.approx(2.5455)),
+        (2, pytest.approx(2.9831)),
+        (3, pytest.approx(3.7745)),
+        (4, pytest.approx(3.8224)),
+    ]
+
+    cr_burst = NEWBOLD.parse_line(b"3 1.111\r1 3.333\r0 0.000\r0 0.000\r")
+    assert isinstance(cr_burst, list)
+    assert [(e.lane, e.time_seconds) for e in cr_burst] == [
+        (3, pytest.approx(1.111)),
+        (1, pytest.approx(3.333)),
+        (0, pytest.approx(0.0)),
+        (0, pytest.approx(0.0)),
+    ]
+
+    # Multi-digit lane tokens and glued trailing characters are rejected.
+    assert NEWBOLD.parse_line(b"12 3.456") is None
+    assert NEWBOLD.parse_line(b"1 3.456X") is None
+
+
+async def test_newbold_lane_zero_dnfs_complete_heat_end_to_end():
+    """Mirrors DerbyNet's `TestMain.testNewBoldDnf`: 5-lane heat with lane 2
+    masked out (`lane_mask = 0b11101 = 29`), lanes 3 and 1 finish, and lanes 4
+    and 5 arrive as anonymous `0 0.000` DNFs so the heat finishes instead of
+    hanging forever. Also verifies trailing `0 0.000` in IDLE is ignored."""
+    sent: list[bytes] = []
+
+    async def write_fn(data: bytes) -> None:
+        sent.append(data)
+
+    manager = TimerManager(track_id=1, device=NEWBOLD, lane_count=5)
+    await manager.connect_proxy(NEWBOLD, write_fn)
+    assert manager._state is TimerState.IDLE
+    assert sent == [b" "]
+
+    await manager.prepare_test_heat(5)
+    # Mirror DerbyNet's `laneMask = 29` (lanes 1, 3, 4, 5 armed; lane 2 empty).
+    manager._lane_mask = 0b11101
+    assert manager._state is TimerState.ARMED
+    assert sent == [b" ", b" "]
+
+    # Non-zero time on lane 0 is malformed/unarmed and must be ignored.
+    await manager.receive_bytes(b" 0   2.500\n")
+    assert manager._state is TimerState.ARMED
+    assert not manager._pending_results
+
+    await manager.receive_bytes(b" 3   1.111\n 1   3.333\n")
+    assert manager._state is TimerState.RUNNING
+    assert set(manager._pending_results.keys()) == {1, 3}
+
+    # First anonymous DNF is buffered without prematurely claiming a lane.
+    await manager.receive_bytes(b" 0   0.000\n")
+    assert manager._state is TimerState.RUNNING
+    assert set(manager._pending_results.keys()) == {1, 3}
+    assert manager._anonymous_dnf_count == 1
+
+    await manager.receive_bytes(b" 0   0.000\n")
+    assert manager._state is TimerState.IDLE
+    assert manager._anonymous_dnf_count == 0
+    expected_results = {
+        1: LaneResult(lane=1, time_seconds=pytest.approx(3.333), place=2),
+        3: LaneResult(lane=3, time_seconds=pytest.approx(1.111), place=1),
+        4: LaneResult(lane=4, time_seconds=pytest.approx(0.0), place=0),
+        5: LaneResult(lane=5, time_seconds=pytest.approx(0.0), place=0),
+    }
+    assert manager._pending_results == expected_results
+
+    # Extra trailing `0 0.000` (e.g. bye lane 2) after heat completion is ignored.
+    await manager.receive_bytes(b" 0   0.000\n")
+    assert manager._state is TimerState.IDLE
+    assert manager._pending_results == expected_results
+    await manager.stop()
+
+
+async def test_newbold_out_of_order_lane_zero_dnf_before_real_results():
+    """An anonymous `0 0.000` arriving before real lane results must not be
+    overwritten when lane 1 later reports; the buffered DNF count materializes
+    onto the remaining unreported lanes once all results are in."""
+
+    async def noop_write(_: bytes) -> None:
+        pass
+
+    manager = TimerManager(track_id=1, device=NEWBOLD, lane_count=5)
+    await manager.connect_proxy(NEWBOLD, noop_write)
+    await manager.prepare_test_heat(5)
+    manager._lane_mask = 0b11101
+
+    # DNF arrives first (transitions ARMED -> RUNNING without overwriting lane 1).
+    await manager.receive_bytes(b" 0   0.000\n")
+    assert manager._state is TimerState.RUNNING
+    assert manager._pending_results == {}
+    assert manager._anonymous_dnf_count == 1
+
+    # Real lane results arrive, followed by the second DNF.
+    await manager.receive_bytes(b" 1   3.333\n 3   1.111\n")
+    assert manager._state is TimerState.RUNNING
+    assert set(manager._pending_results.keys()) == {1, 3}
+
+    await manager.receive_bytes(b" 0   0.000\n")
+    assert manager._state is TimerState.IDLE
+    assert manager._pending_results == {
+        1: LaneResult(lane=1, time_seconds=pytest.approx(3.333), place=2),
+        3: LaneResult(lane=3, time_seconds=pytest.approx(1.111), place=1),
+        4: LaneResult(lane=4, time_seconds=pytest.approx(0.0), place=0),
+        5: LaneResult(lane=5, time_seconds=pytest.approx(0.0), place=0),
+    }
+
+    # Also verify a single-line multi-lane burst with DNFs (including an extra
+    # unmasked bye-lane `0 0.000`) ahead of real times: named results in the
+    # same frame must be processed first so lane 3 is never clobbered.
+    await manager.prepare_test_heat(5)
+    manager._lane_mask = 0b11101
+    await manager.receive_bytes(b"0 0.000 0 0.000 0 0.000 1 3.333 3 1.111\n")
+    assert manager._state is TimerState.IDLE
+    assert manager._pending_results == {
+        1: LaneResult(lane=1, time_seconds=pytest.approx(3.333), place=2),
+        3: LaneResult(lane=3, time_seconds=pytest.approx(1.111), place=1),
+        4: LaneResult(lane=4, time_seconds=pytest.approx(0.0), place=0),
+        5: LaneResult(lane=5, time_seconds=pytest.approx(0.0), place=0),
+    }
+
+    # Malformed non-zero lane 0 (`0 2.500`) is rejected even when `_lane_mask == 0`.
+    manager._state = TimerState.ARMED
+    manager._lane_mask = 0
+    manager._pending_results = {}
+    await manager.receive_bytes(b" 0   2.500\n")
+    assert manager._state is TimerState.ARMED
+    assert manager._pending_results == {}
+    await manager.stop()
+
+
+@pytest.mark.parametrize("method_name", ["force_record", "force_results"])
+async def test_newbold_force_record_and_force_results_materialize_buffered_dnfs(
+    db_session, timer_session_factory, method_name: str
+):
+    """Both `force_record()` and `force_results()` materialize buffered
+    anonymous `0 0.000` DNFs for DNF-only heats and mixed partial test runs."""
+    from backend.db import crud, models
+    from backend.domain.lanes import Lane
+
+    org = models.Organization(name=f"Force Org {method_name}")
+    db_session.add(org)
+    db_session.flush()
+    track = models.Track(
+        name=f"Force Track {method_name}",
+        lane_count=3,
+        timer_type=models.TimerType.AUTO_DETECT_PROXY,
+        timer_profile=NEWBOLD.key,
+    )
+    db_session.add(track)
+    db_session.flush()
+    race = models.Race(
+        name=f"Force Race {method_name}", organization_id=org.id, track_id=track.id
+    )
+    db_session.add(race)
+    db_session.flush()
+    r1 = models.Racer(race_id=race.id, first_name="A", last_name="One", car_number=1)
+    r2 = models.Racer(race_id=race.id, first_name="B", last_name="Two", car_number=2)
+    db_session.add_all([r1, r2])
+    db_session.flush()
+    rnd = models.Round(race_id=race.id, round_number=1, name="R1")
+    db_session.add(rnd)
+    db_session.flush()
+    heat = models.Heat(
+        race_id=race.id,
+        round_id=rnd.id,
+        heat_number=1,
+        kind=models.HeatKind.OFFICIAL,
+    )
+    db_session.add(heat)
+    db_session.flush()
+    crud.set_heat_lanes(
+        heat,
+        [Lane(lane=1, racer_id=r1.id), Lane(lane=2, racer_id=r2.id)],
+    )
+    db_session.commit()
+
+    async def noop_write(_: bytes) -> None:
+        pass
+
+    manager = TimerManager(
+        track_id=track.id,
+        device=NEWBOLD,
+        session_factory=timer_session_factory,
+        lane_count=3,
+    )
+    await manager.connect_proxy(NEWBOLD, noop_write)
+
+    # 1) DNF-only partial official heat: 1 of 2 lanes reports `0 0.000`, then
+    # operator triggers force_record / force_results.
+    await manager.prepare_heat(
+        heat.id,
+        models.HeatKind.OFFICIAL,
+        lane_mask=0b11,
+        racer_by_lane={1: r1.id, 2: r2.id},
+    )
+    await manager.receive_bytes(b" 0   0.000\n")
+    assert manager._state is TimerState.RUNNING
+    assert manager._pending_results == {}
+    assert manager._anonymous_dnf_count == 1
+
+    await getattr(manager, method_name)()
+    assert manager._state is TimerState.IDLE
+    assert manager._anonymous_dnf_count == 0
+
+    db_session.expire_all()
+    recorded = db_session.query(models.Heat).filter(models.Heat.id == heat.id).one()
+    assert recorded.recorded_at is not None
+    lanes = crud.heat_lanes_of(db_session, recorded)
+    assert [(lane.lane, lane.time, lane.place) for lane in lanes] == [
+        (1, pytest.approx(0.0), None),
+        (2, None, None),
+    ]
+
+    # 2) Mixed partial bench test run: 1 named finish + 1 buffered `0 0.000`
+    # on a 3-lane run, then operator triggers force_record / force_results.
+    await manager.prepare_test_heat(3)
+    await manager.receive_bytes(b" 2   3.210\n 0   0.000\n")
+    assert manager._state is TimerState.RUNNING
+    assert set(manager._pending_results.keys()) == {2}
+    assert manager._anonymous_dnf_count == 1
+
+    await getattr(manager, method_name)()
+    assert manager._state is TimerState.IDLE
+    assert manager._anonymous_dnf_count == 0
+    assert manager._pending_results == {
+        1: LaneResult(lane=1, time_seconds=pytest.approx(0.0), place=0),
+        2: LaneResult(lane=2, time_seconds=pytest.approx(3.210), place=1),
+    }
+    await manager.stop()
+
+
+async def test_newbold_all_dnf_heat_records_to_db(db_session, timer_session_factory):
+    """An all-DNF NewBold heat transitions ARMED -> RUNNING -> IDLE and
+    persists `time=0.0, place=None` with `recorded_at` stamped."""
+    from backend.db import crud, models
+    from backend.domain.lanes import Lane
+
+    org = models.Organization(name="Test Org")
+    db_session.add(org)
+    db_session.flush()
+    track = models.Track(
+        name="NewBold Track",
+        lane_count=2,
+        timer_type=models.TimerType.AUTO_DETECT_PROXY,
+        timer_profile=NEWBOLD.key,
+    )
+    db_session.add(track)
+    db_session.flush()
+    race = models.Race(name="NewBold Race", organization_id=org.id, track_id=track.id)
+    db_session.add(race)
+    db_session.flush()
+    r1 = models.Racer(race_id=race.id, first_name="A", last_name="One", car_number=1)
+    r2 = models.Racer(race_id=race.id, first_name="B", last_name="Two", car_number=2)
+    db_session.add_all([r1, r2])
+    db_session.flush()
+    rnd = models.Round(race_id=race.id, round_number=1, name="R1")
+    db_session.add(rnd)
+    db_session.flush()
+    heat = models.Heat(
+        race_id=race.id,
+        round_id=rnd.id,
+        heat_number=1,
+        kind=models.HeatKind.OFFICIAL,
+    )
+    db_session.add(heat)
+    db_session.flush()
+    crud.set_heat_lanes(
+        heat,
+        [Lane(lane=1, racer_id=r1.id), Lane(lane=2, racer_id=r2.id)],
+    )
+    db_session.commit()
+
+    async def noop_write(_: bytes) -> None:
+        pass
+
+    manager = TimerManager(
+        track_id=track.id,
+        device=NEWBOLD,
+        session_factory=timer_session_factory,
+        lane_count=2,
+    )
+    await manager.connect_proxy(NEWBOLD, noop_write)
+    await manager.prepare_heat(
+        heat.id,
+        models.HeatKind.OFFICIAL,
+        lane_mask=0b11,
+        racer_by_lane={1: r1.id, 2: r2.id},
+    )
+    assert manager._state is TimerState.ARMED
+
+    await manager.receive_bytes(b" 0   0.000\n")
+    assert manager._state is TimerState.RUNNING
+
+    await manager.receive_bytes(b" 0   0.000\n")
+    assert manager._state is TimerState.IDLE
+
+    db_session.expire_all()
+    recorded = db_session.query(models.Heat).filter(models.Heat.id == heat.id).one()
+    assert recorded.recorded_at is not None
+    lanes = crud.heat_lanes_of(db_session, recorded)
+    assert [(lane.lane, lane.time, lane.place) for lane in lanes] == [
+        (1, pytest.approx(0.0), None),
+        (2, pytest.approx(0.0), None),
+    ]
+    await manager.stop()
+
+
+async def test_newbold_lane_zero_dnfs_work_with_reverse_lanes():
+    """With `reverse_lanes=True`, `_translate_incoming` must leave anonymous
+    DNF `lane=0` as `0` (not `lane_count + 1`) so remaining track lanes are
+    filled as DNFs and the heat finishes cleanly."""
+
+    async def noop_write(_: bytes) -> None:
+        pass
+
+    manager = TimerManager(track_id=1, device=NEWBOLD, lane_count=5, reverse_lanes=True)
+    await manager.connect_proxy(NEWBOLD, noop_write)
+    # Track lanes 1, 3, 4, 5 armed (track lane 2 masked out).
+    await manager.prepare_test_heat(5)
+    # Mirror DerbyNet's `laneMask = 29` (lanes 1, 3, 4, 5 armed; lane 2 empty).
+    manager._lane_mask = 0b11101
+    assert manager._state is TimerState.ARMED
+
+    # Device lanes 3 and 1 mirror to track lanes 3 and 5 on a 5-lane track;
+    # remaining unreported track lanes are 1 and 4.
+    await manager.receive_bytes(b" 3   1.111\n 1   3.333\n")
+    assert manager._state is TimerState.RUNNING
+    assert set(manager._pending_results.keys()) == {3, 5}
+
+    await manager.receive_bytes(b" 0   0.000\n 0   0.000\n")
+    assert manager._state is TimerState.IDLE
+    assert manager._pending_results == {
+        1: LaneResult(lane=1, time_seconds=pytest.approx(0.0), place=0),
+        3: LaneResult(lane=3, time_seconds=pytest.approx(1.111), place=1),
+        4: LaneResult(lane=4, time_seconds=pytest.approx(0.0), place=0),
+        5: LaneResult(lane=5, time_seconds=pytest.approx(3.333), place=2),
+    }
+    await manager.stop()
+
+
 def test_the_fasttrack_p_series_has_no_prober_at_all():
     """DerbyNet's own definition never calls `.prober(...)`, so it has to be
     chosen by hand, the same as NEWBOLD."""
@@ -899,6 +1287,7 @@ def test_the_adapted_profiles_are_registered():
         CHAMP,
         CHAMP_SRM,
         JIT_RACEMASTER,
+        NEWBOLD,
         DERBY_MAGIC,
         DERBY_MAGIC_9600,
         FASTTRACK_P_SERIES,

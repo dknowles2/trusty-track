@@ -124,10 +124,11 @@ NEWBOLD = TimerProfile(
     heat_prep=HeatPrep(arm=b" "),
     matchers=(
         Matcher(
-            re.compile(rb"^\s*(\d)\s+(\d\.\d+)(\s|)"),
+            re.compile(rb"(?<!\S)(\d)\s+(\d\.\d+)(?=\s|$)"),
             Event.LANE_RESULT,
             lane=Group(1, lane_number),
             time=Group(2, seconds),
+            repeat=True,
         ),
     ),
 )
