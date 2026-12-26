@@ -2430,6 +2430,24 @@ class TimerManager:
             expected_lanes = {
                 i for i in range(1, 17) if self._lane_mask & (1 << (i - 1))
             }
+            if event.lane == 0 and event.time_seconds <= 0:
+                # NewBold reports DNF lanes as an anonymous `0 0.000` result
+                # (DerbyNet TimerResult.setLane). Assign each one to the lowest
+                # remaining unreported armed lane so the heat still finishes.
+                remaining_lanes = expected_lanes - self._pending_results.keys()
+                if not remaining_lanes:
+                    logger.warning(
+                        "Timer %d: LaneResult for anonymous DNF lane 0 with no "
+                        "remaining armed lanes, ignoring",
+                        self._track_id,
+                    )
+                    return
+                event = LaneResult(
+                    lane=min(remaining_lanes),
+                    time_seconds=0.0,
+                    place=0,
+                )
+
             # Filter unarmed lanes BEFORE transitioning ARMED/READY -> RUNNING
             # so a phantom unarmed lane never moves the timer into RUNNING.
             if expected_lanes and event.lane not in expected_lanes:

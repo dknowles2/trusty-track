@@ -560,6 +560,84 @@ def test_newbold_parses_results_and_lane_zero_dnf():
     assert dnf.place == 0
 
 
+async def test_newbold_lane_zero_dnfs_complete_heat_end_to_end():
+    """Mirrors DerbyNet's `TestMain.testNewBoldDnf`: 5-lane heat with lane 2
+    masked out (`lane_mask = 0b11101 = 29`), lanes 3 and 1 finish, and lanes 4
+    and 5 arrive as anonymous `0 0.000` DNFs so the heat finishes instead of
+    hanging forever."""
+    sent: list[bytes] = []
+
+    async def write_fn(data: bytes) -> None:
+        sent.append(data)
+
+    manager = TimerManager(track_id=1, device=NEWBOLD, lane_count=5)
+    await manager.connect_proxy(NEWBOLD, write_fn)
+    assert manager._state is TimerState.IDLE
+    assert sent == [b" "]
+
+    await manager.prepare_test_heat(5)
+    # Mirror DerbyNet's `laneMask = 29` (lanes 1, 3, 4, 5 armed; lane 2 empty).
+    manager._lane_mask = 0b11101
+    assert manager._state is TimerState.ARMED
+    assert sent == [b" ", b" "]
+
+    # Non-zero time on lane 0 is malformed/unarmed and must be ignored.
+    await manager.receive_bytes(b" 0   2.500\n")
+    assert manager._state is TimerState.ARMED
+    assert not manager._pending_results
+
+    await manager.receive_bytes(b" 3   1.111\n 1   3.333\n")
+    assert manager._state is TimerState.RUNNING
+    assert set(manager._pending_results.keys()) == {1, 3}
+
+    await manager.receive_bytes(b" 0   0.000\n")
+    assert manager._state is TimerState.RUNNING
+    assert set(manager._pending_results.keys()) == {1, 3, 4}
+
+    await manager.receive_bytes(b" 0   0.000\n")
+    assert manager._state is TimerState.IDLE
+    assert manager._pending_results == {
+        1: LaneResult(lane=1, time_seconds=pytest.approx(3.333), place=2),
+        3: LaneResult(lane=3, time_seconds=pytest.approx(1.111), place=1),
+        4: LaneResult(lane=4, time_seconds=pytest.approx(0.0), place=0),
+        5: LaneResult(lane=5, time_seconds=pytest.approx(0.0), place=0),
+    }
+    await manager.stop()
+
+
+async def test_newbold_lane_zero_dnfs_work_with_reverse_lanes():
+    """With `reverse_lanes=True`, `_translate_incoming` must leave anonymous
+    DNF `lane=0` as `0` (not `lane_count + 1`) so remaining track lanes are
+    filled as DNFs and the heat finishes cleanly."""
+
+    async def noop_write(_: bytes) -> None:
+        pass
+
+    manager = TimerManager(track_id=1, device=NEWBOLD, lane_count=5, reverse_lanes=True)
+    await manager.connect_proxy(NEWBOLD, noop_write)
+    # Track lanes 1, 3, 4, 5 armed (track lane 2 masked out).
+    await manager.prepare_test_heat(5)
+    # Mirror DerbyNet's `laneMask = 29` (lanes 1, 3, 4, 5 armed; lane 2 empty).
+    manager._lane_mask = 0b11101
+    assert manager._state is TimerState.ARMED
+
+    # Device lanes 3 and 1 mirror to track lanes 3 and 5 on a 5-lane track;
+    # remaining unreported track lanes are 1 and 4.
+    await manager.receive_bytes(b" 3   1.111\n 1   3.333\n")
+    assert manager._state is TimerState.RUNNING
+    assert set(manager._pending_results.keys()) == {3, 5}
+
+    await manager.receive_bytes(b" 0   0.000\n 0   0.000\n")
+    assert manager._state is TimerState.IDLE
+    assert manager._pending_results == {
+        1: LaneResult(lane=1, time_seconds=pytest.approx(0.0), place=0),
+        3: LaneResult(lane=3, time_seconds=pytest.approx(1.111), place=1),
+        4: LaneResult(lane=4, time_seconds=pytest.approx(0.0), place=0),
+        5: LaneResult(lane=5, time_seconds=pytest.approx(3.333), place=2),
+    }
+    await manager.stop()
+
+
 def test_the_fasttrack_p_series_has_no_prober_at_all():
     """DerbyNet's own definition never calls `.prober(...)`, so it has to be
     chosen by hand, the same as NEWBOLD."""
