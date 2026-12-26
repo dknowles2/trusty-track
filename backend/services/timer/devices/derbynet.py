@@ -17,15 +17,14 @@ One model from DerbyNet is deliberately absent:
   mask as one binary-encoded command, and scales times by 10000. Three
   mechanisms for one device.
 
-The **FastTrack P-series** (issue #634) *is* here now, but it needed the same
-kind of judgment call NewBold and the 9600-baud Derby Magic did. DerbyNet's
-own ``FastTrackPSeries.java`` never calls ``.prober(...)`` at all — by the
-``Profile`` class's own comment, "No prober => not detectable" — so this
-device has no identification banner and no probe command, on any baud rate.
-``FASTTRACK_P_SERIES`` below carries no ``probe``/``identification`` for that
-reason, not because of an ambiguity with a sibling profile the way the two
-Derby Magic variants have one: there simply is nothing to send it that draws
-out an identifying reply. Chosen by hand, the same shape as ``NEWBOLD``.
+The **FastTrack P-series** (issue #634) *is* here now, and shares NewBold's
+unprobeable shape. DerbyNet's own ``FastTrackPSeries.java`` never calls
+``.prober(...)`` at all — by the ``Profile`` class's own comment, "No prober
+=> not detectable" — so this device has no identification banner and no probe
+command, on any baud rate. ``FASTTRACK_P_SERIES`` below carries no
+``probe``/``identification`` for that reason: there simply is nothing to send
+it that draws out an identifying reply. Chosen by hand, the same shape as
+``NEWBOLD``.
 
 Derby Magic (issue #633) carries two baud-rate variants: DerbyNet's
 ``DerbyMagic`` (19200 baud) and ``DerbyMagic9600`` (9600 baud) are, on the
@@ -541,10 +540,9 @@ CHAMP = TimerProfile(
 # letters — ` *(\d)=(\d\.\d+)([^ ]?)`, taken verbatim from ChampSRM.java — so
 # `repeat=True` for the same reason: a line reporting more than one lane at
 # once. The optional third group is an optional place character, left
-# uncaptured for the same reason as the Champ's, Derby Magic's and the
-# FastTrack P-series': nothing documents what the symbol means, and DerbyNet's
-# own `.match(...)` call passes only the lane and time groups through, not
-# this one.
+# uncaptured for the same reason as the Champ's and the FastTrack P-series':
+# DerbyNet's own `.match(...)` call passes only the lane and time groups
+# through, not this one.
 
 CHAMP_SRM = TimerProfile(
     name='"The Champ" (SRM)',
@@ -670,18 +668,17 @@ DERBY_MAGIC_9600 = TimerProfile(
 # DerbyNet's definition is nine lines: baud/framing, six lanes, an unknowable
 # gate, a single setup command `RF`, and one matcher. No `.prober(...)` call
 # at all, which by the Profile class's own comment ("No prober => not
-# detectable") is DerbyNet's own way of saying this device cannot be found —
-# see the module docstring above for why that is not the same situation as
-# the two Derby Magic variants. No heat_prep either: DerbyNet declares none,
+# detectable") is DerbyNet's own way of saying this device cannot be found.
+# No heat_prep either: DerbyNet declares none,
 # the same absence as The Judge's, so lane masking and arming are left to
 # HeatPrep()'s defaults (nothing sent).
 #
 # The lane-result pattern is character-for-character the Champ's own —
 # ` *([A-Z])=(\d\.\d+)([^ ]?)` — lettered lanes, an optional trailing place
-# character. Left uncaptured for the same reason as the Champ's and Derby
-# Magic's: nothing here documents what the symbol means, and a guessed
-# mapping is worse than no place at all. `repeat=True` for the same reason
-# too — a device answering in this shape reports every lane on one line.
+# character. Left uncaptured for the same reason as the Champ's: DerbyNet's
+# own `.match(...)` passes only groups 1 and 2, not group 3. `repeat=True` for
+# the same reason too — a device answering in this shape reports every lane on
+# one line.
 
 FASTTRACK_P_SERIES = TimerProfile(
     name="FastTrack P-series",

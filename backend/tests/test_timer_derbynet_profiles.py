@@ -518,12 +518,47 @@ async def test_probe_detect_distinguishes_derby_magic_19200_and_9600_by_baud(
 
 
 def test_the_fasttrack_p_series_has_no_prober_at_all():
-    """Unlike the Derby Magic pair, this is not a collision with a sibling
-    profile -- DerbyNet's own definition never calls `.prober(...)`, so there
-    is nothing here to weaken a guard against. It has to be chosen by hand,
-    the same as NEWBOLD and DERBY_MAGIC_9600."""
+    """DerbyNet's own definition never calls `.prober(...)`, so it has to be
+    chosen by hand, the same as NEWBOLD."""
     assert not FASTTRACK_P_SERIES.probe
     assert not FASTTRACK_P_SERIES.identification
+
+
+@pytest.mark.parametrize("profile", [DERBY_MAGIC, DERBY_MAGIC_9600])
+async def test_derby_magic_place_tiebreak_and_partial_place_fallback(
+    profile: TimerProfile,
+):
+    """End-to-end check of `_derby_magic_place` with `TimerManager._recalculate_places`:
+    - When every timed lane reports a place symbol, equal displayed times keep
+      the hardware tiebreak (`!` before `"`) while a `0.0000` DNF keeps `place=0`.
+    - When only some timed lanes report a place symbol (e.g. winner-only `!`),
+      places fall back cleanly to ordering by `time_seconds`."""
+    manager = TimerManager(track_id=1, device=profile)
+    manager._state = TimerState.IDLE
+
+    # Case 1: equal displayed times with hardware tiebreak + DNF lane 3
+    await manager.prepare_test_heat(lane_count=3)
+    await manager.receive_bytes(b"B\n")
+    assert manager._state is TimerState.RUNNING
+
+    await manager.receive_bytes(b'1=3.1000" 2=3.1000! 3=0.0000\n')
+    assert manager._state is TimerState.IDLE
+    results = {r["lane"]: r for r in manager.status().pending_results}
+    assert results[2]["place"] == 1
+    assert results[1]["place"] == 2
+    assert results[3]["time"] == pytest.approx(0.0)
+    assert results[3]["place"] is None
+
+    # Case 2: partial place reporting (winner-only `!`) falls back to times
+    await manager.prepare_test_heat(lane_count=2)
+    await manager.receive_bytes(b"B\n")
+    await manager.receive_bytes(b"1=3.2000 2=3.1000!\n")
+    assert manager._state is TimerState.IDLE
+    results = {r["lane"]: r for r in manager.status().pending_results}
+    assert results[2]["place"] == 1
+    assert results[1]["place"] == 2
+
+    await manager.stop()
 
 
 def test_the_champ_srm_is_an_ordinary_probeable_profile():

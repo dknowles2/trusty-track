@@ -31,10 +31,9 @@ lane dies on the morning of the event.
 ## Which timers work
 
 Thirteen models, led by the **Micro Wizard K1 / K2 / K3** — the timer Trusty
-Track has been built against. Ten of the thirteen are found automatically;
-the NewBold family, the Derby Magic at 9600 baud, and the FastTrack
-P-series have to be picked by hand. The full list, and how well each has
-been tested, is in
+Track has been built against. Eleven of the thirteen are found automatically;
+the NewBold family and the FastTrack P-series have to be picked by hand. The
+full list, and how well each has been tested, is in
 [the timer reference](reference/timers.md#which-timers-work).
 
 > [!WARNING]
