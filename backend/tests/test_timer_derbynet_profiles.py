@@ -41,6 +41,7 @@ from backend.services.timer.devices.derbynet import (
     THE_JUDGE,
 )
 from backend.services.timer.manager import TimerManager
+from backend.services.timer.probe import BannerMatcher
 from backend.services.timer.state_machine import TimerState
 
 
@@ -482,6 +483,89 @@ def test_derby_timer_recognises_finish_and_zero_time_dnf():
     assert dnf.lane == 1
     assert dnf.time_seconds == pytest.approx(0.0)
     assert dnf.place == 0
+
+
+# ---------------------------------------------------------------------------
+# JIT Racemaster DerbyNet parity
+# ---------------------------------------------------------------------------
+
+
+def test_jit_racemaster_framing_and_commands_match_derbynet():
+    """Verify framing, probe, setup, heat_prep, and capability flags against
+    DerbyNet's ``JitRacemaster.java``."""
+    assert JIT_RACEMASTER.baud_rate == 9600
+    assert JIT_RACEMASTER.data_bits == 8
+    assert JIT_RACEMASTER.stop_bits == 1
+    assert JIT_RACEMASTER.parity == "N"
+    assert JIT_RACEMASTER.command_eol == b""
+    assert JIT_RACEMASTER.wire(b"V") == b"V"
+    assert JIT_RACEMASTER.wire(b"L") == b"L"
+    assert JIT_RACEMASTER.wire(b"R") == b"R"
+    assert JIT_RACEMASTER.pre_probe == ()
+    assert JIT_RACEMASTER.probe == (b"V",)
+    assert JIT_RACEMASTER.setup == (b"L",)
+    # Heat prep only sends reset `R` (no lane unmask/mask commands).
+    assert JIT_RACEMASTER.prepare_heat_commands(0b101) == [b"R"]
+    assert JIT_RACEMASTER.prepare_heat_commands(0b1111) == [b"R"]
+    assert JIT_RACEMASTER.gate_state_is_knowable is False
+    assert JIT_RACEMASTER.polls_the_gate() is False
+    assert JIT_RACEMASTER.releases_the_gate() is False
+    assert JIT_RACEMASTER.force_results_commands() == []
+    assert JIT_RACEMASTER.abort_commands() == []
+    assert JIT_RACEMASTER.result_timeout_seconds is None
+
+
+def test_jit_racemaster_two_line_banner_with_escape_prefix():
+    """DerbyNet notes the JIT Racemaster prefixes its banner with VT100
+    escape sequences (``\\x1b[H\\x1b[J``) and identifies it across two lines."""
+    matcher = BannerMatcher(JIT_RACEMASTER)
+    line1 = b"\x1b[H\x1b[J JIT, Inc. Racemaster Software Copyright January 2002\r\n"
+    line2 = b"Software Version 0.0 Hardware Version 0.0\r\n"
+
+    # Line 1 alone is not enough to complete the two-line identification.
+    assert matcher.feed(line1) is None
+    banner = matcher.feed(line2)
+    assert banner is not None
+    assert b"JIT, Inc. Racemaster Software" in banner
+    assert b"Software Version 0.0" in banner
+
+    # Live-connection identification checks line 1; secondary banner line is ignored.
+    assert JIT_RACEMASTER.is_identified_by(line1) is True
+    assert JIT_RACEMASTER.is_identified_by(line2) is False
+    assert JIT_RACEMASTER.is_ignored_line(line2) is True
+
+
+@pytest.mark.parametrize(
+    ("line", "lane", "time_seconds"),
+    [
+        (b"1st Place Single Lane Number: 1 Time in Seconds: 3.1234", 1, 3.1234),
+        (b"2nd Place Single Lane Number:4 Time in Seconds:12.34567", 4, 12.34567),
+        (
+            b"\x1b[H3rd Place Single Lane Number:  2  Time in Seconds:  0.0000",
+            2,
+            0.0,
+        ),
+    ],
+)
+def test_jit_racemaster_result_edge_cases(line: bytes, lane: int, time_seconds: float):
+    """Matcher handles variable spacing, 4+ decimal places, escape prefixes,
+    zero-time DNFs, and leaves place unreported (0) like DerbyNet."""
+    event = one(JIT_RACEMASTER.parse_line(line))
+
+    assert isinstance(event, LaneResult)
+    assert event.lane == lane
+    assert event.time_seconds == pytest.approx(time_seconds)
+    assert event.place == 0
+
+
+def test_jit_racemaster_requires_at_least_four_decimal_places():
+    """DerbyNet's pattern requires ``\\d{4,}`` fractional digits."""
+    assert (
+        JIT_RACEMASTER.parse_line(
+            b"1st Place Single Lane Number: 1 Time in Seconds: 3.456"
+        )
+        is None
+    )
 
 
 # ---------------------------------------------------------------------------
