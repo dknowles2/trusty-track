@@ -10,11 +10,16 @@ test would tell us how it actually behaves.
 Three judgment calls, none of them settled by the protocol notes themselves:
 
 * ``GSW`` ("Gate Switch in wrong state") and ``TRK``/``TRK, x, y, ...``
-  ("Track Status" — an obstructed optical lane sensor) are hardware fault
-  conditions and map to ``Event.DEVICE_ERROR``. ``TimerManager`` transitions
-  to ``FAULT`` with the raw fault message as ``last_error`` (and refuses to
-  treat a fault arriving during ``CONNECTED`` as a healthy identification),
-  so the operator sees the obstruction or gate-switch fault immediately.
+  ("Track Status" — an obstructed optical lane sensor) are kept as
+  ``Event.IGNORE`` rather than ``Event.DEVICE_ERROR``. Even though
+  ``Event.DEVICE_ERROR`` exists in ``base.py``, ``TimerManager`` treats a
+  ``DeviceError`` as a sticky ``FAULT`` that clears the active heat and drops
+  every subsequent line until a manual ``reset()``. Routine staging conditions
+  — such as sending ``R`` during setup/abort while the start gate is open, or
+  a car resting over a finish sensor while clearing the track — can plausibly
+  emit ``GSW`` or ``TRK``; ignoring them recognises the traffic without
+  aborting an active heat or discarding the ``RDY`` that follows once the gate
+  closes or the sensor clears.
 * ``FIN`` ("all cars crossed or 10-second timeout") announces that the race
   is over; the actual times arrive on the separate ``Times:`` line below. It
   carries no data of its own, so it is also ``Event.IGNORE`` — the results
@@ -61,8 +66,9 @@ from .base import (
 # second always lane 2) rather than anything captured. Boundary lookarounds
 # prevent malformed/version tokens (e.g. `v1-2.3`, `12-3.456`, `1-3.45.67`,
 # `-1-3.2451`) from being misread as lane results while still allowing
-# `Times:1-3.2451` (no space after colon), tabs, or multiple spaces.
-_RESULT_FRAGMENT = re.compile(rb"(?<![\w.-])(\d)-(\d+\.\d+)(?![\w.])")
+# `Times:1-3.2451` (no space after colon), trailing units (avoiding a
+# positional lane shift on lane 2), tabs, or multiple spaces.
+_RESULT_FRAGMENT = re.compile(rb"(?<![\w.-])(\d)-(\d+\.\d+)(?![\d.])")
 
 # `TRK` alone, or `TRK, 1`, `TRK, 1, 2`, ... naming the obstructed lanes.
 _TRACK_STATUS = re.compile(rb"^TRK(?:\s*,\s*\d+)*$")
@@ -110,11 +116,11 @@ BILL_V = TimerProfile(
         Matcher(re.compile(rb"^RDY$"), Event.GATE_CLOSED),
         Matcher(re.compile(rb"^NRD$"), Event.GATE_OPEN),
         Matcher(re.compile(rb"^RAC$"), Event.RACE_STARTED),
-        # FIN carries no data of its own (the Times: line delivers the results),
-        # so it is recognised and silent; GSW and TRK are hardware faults.
+        # See the module docstring: FIN, GSW, and TRK are recognised status
+        # lines that must not fault or drop an active heat.
         Matcher(re.compile(rb"^FIN$"), Event.IGNORE),
-        Matcher(re.compile(rb"^GSW$"), Event.DEVICE_ERROR),
-        Matcher(_TRACK_STATUS, Event.DEVICE_ERROR),
+        Matcher(re.compile(rb"^GSW$"), Event.IGNORE),
+        Matcher(_TRACK_STATUS, Event.IGNORE),
         Matcher(
             _RESULT_FRAGMENT,
             Event.LANE_RESULT,

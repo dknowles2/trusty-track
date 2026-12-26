@@ -14,7 +14,6 @@ import pytest
 from backend.db import models
 from backend.services.timer.devices import ALL_PROFILES, BILL_V
 from backend.services.timer.devices.base import (
-    DeviceError,
     GateClosed,
     GateOpen,
     LaneResult,
@@ -70,12 +69,13 @@ def test_the_probe_answer_identifies_the_device():
     assert BILL_V.is_identified_by(b"anything else") is False
 
 
-def test_is_ignored_line_recognises_banner_and_fin_only():
+def test_is_ignored_line_recognises_banner_and_status_lines():
     assert BILL_V.is_ignored_line(b"@TM") is True
     assert BILL_V.is_ignored_line(b"FIN") is True
+    assert BILL_V.is_ignored_line(b"GSW") is True
+    assert BILL_V.is_ignored_line(b"TRK") is True
+    assert BILL_V.is_ignored_line(b"TRK, 1") is True
     assert BILL_V.is_ignored_line(b"  \r\n") is True
-    assert BILL_V.is_ignored_line(b"GSW") is False
-    assert BILL_V.is_ignored_line(b"TRK, 1") is False
     assert BILL_V.is_ignored_line(b"RDY") is False
 
 
@@ -127,6 +127,7 @@ def test_the_finish_order_digit_is_a_place_not_a_lane():
     [
         b"  Times:  1-3.2451   2-3.6782 \r\n",
         b"Times:1-3.2451\t2-3.6782",
+        b"Times: 1-3.2451s 2-3.6782",
     ],
 )
 def test_results_line_tolerates_whitespace_variations(line: bytes):
@@ -163,7 +164,6 @@ def test_dnf_and_timeout_result_fragments_parse():
         b"12-3.456",
         b"-1-3.2451",
         b"1-3.45.67",
-        b"1-3.2451s",
         b"TRK, ",
         b"TRK_OTHER",
         b"TRK, a",
@@ -190,25 +190,25 @@ def test_racing_is_the_start_signal():
     assert one(BILL_V.parse_line(b"RAC")) == RaceStarted()
 
 
-def test_fin_is_recognised_and_silent():
-    """FIN carries no data of its own — the Times: line is what reports the
-    result — so it is recognised and produces nothing."""
-    assert BILL_V.parse_line(b"FIN") == []
-
-
 @pytest.mark.parametrize(
-    ("line", "expected_message"),
+    "line",
     [
-        (b"GSW", "GSW"),
-        (b"TRK", "TRK"),
-        (b"TRK, 1", "TRK, 1"),
-        (b"TRK, 1, 2", "TRK, 1, 2"),
-        (b"TRK,1", "TRK,1"),
-        (b"TRK , 1", "TRK , 1"),
+        # FIN carries no data of its own — the Times: line is what reports
+        # the result — so it is recognised and produces nothing.
+        b"FIN",
+        # GSW and TRK are routine staging/status conditions (e.g. R while gate
+        # is open, or a car over a finish sensor) and stay IGNORE so they never
+        # sticky-FAULT or drop an active heat (see bill_v.py docstring).
+        b"GSW",
+        b"TRK",
+        b"TRK, 1",
+        b"TRK, 1, 2",
+        b"TRK,1",
+        b"TRK , 1",
     ],
 )
-def test_hardware_fault_lines_produce_device_error(line: bytes, expected_message: str):
-    assert BILL_V.parse_line(line) == DeviceError(message=expected_message)
+def test_status_lines_with_no_event_are_recognised_and_silent(line: bytes):
+    assert BILL_V.parse_line(line) == []
 
 
 # ---------------------------------------------------------------------------
@@ -284,40 +284,40 @@ async def test_masked_lane_result_is_ignored_and_armed_lane_records():
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("fault_line", [b"GSW\r\n", b"TRK, 1\r\n"])
-async def test_hardware_fault_transitions_manager_to_fault_and_recovers_on_reset(
-    fault_line: bytes,
+@pytest.mark.parametrize("status_line", [b"GSW\r\n", b"TRK\r\n", b"TRK, 1\r\n"])
+async def test_staging_status_lines_do_not_fault_or_drop_active_heat(
+    status_line: bytes,
 ):
-    sent: list[bytes] = []
-
-    async def fake_write(data: bytes) -> None:
-        sent.append(data)
-
+    """GSW/TRK during staging must NOT sticky-FAULT or drop the active heat;
+    subsequent RDY -> RAC -> Times: must still complete and record."""
     manager = TimerManager(track_id=1, device=BILL_V, lane_count=2)
-    manager.set_write_fn(fake_write)
+    manager._record_results = AsyncMock()
+
     await manager.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b11)
     assert manager._state == TimerState.ARMED
 
-    await manager.receive_bytes(fault_line)
-    assert manager._state == TimerState.FAULT
-    assert manager._last_error == fault_line.strip().decode("ascii")
-    assert manager._active_heat_id is None
-    assert manager._lane_mask == 0
-
-    await manager.reset()
-    assert manager._state == TimerState.IDLE
+    await manager.receive_bytes(status_line)
+    assert manager._state == TimerState.ARMED
+    assert manager._active_heat_id == 1
     assert manager._last_error is None
+
+    await manager.receive_bytes(b"RDY\r\n")
+    assert manager._state == TimerState.READY
+
+    await manager.receive_bytes(b"RAC\r\n")
+    await manager.receive_bytes(b"Times: 1-3.2451 2-3.6782\r\n")
+    manager._record_results.assert_awaited_once()
     await manager.stop()
 
 
 @pytest.mark.anyio
-async def test_hardware_fault_while_connected_faults_without_marking_idle():
+async def test_gsw_or_trk_while_connected_stays_connected_without_faulting():
     manager = TimerManager(track_id=1, device=BILL_V, lane_count=2)
     manager._state = TimerState.CONNECTED
 
     await manager.receive_bytes(b"TRK, 1, 2\n")
-    assert manager._state == TimerState.FAULT
-    assert manager._last_error == "TRK, 1, 2"
+    assert manager._state == TimerState.CONNECTED
+    assert manager._last_error is None
     await manager.stop()
 
 
