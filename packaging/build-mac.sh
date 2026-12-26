@@ -51,8 +51,14 @@ if command -v uv >/dev/null 2>&1; then
     # would fail where the first succeeded. CI never sees that: it is always a
     # fresh runner.
     uv venv --clear --python python3 "$VENV"
+    LOCKED_REQS="$(mktemp)"
+    trap 'rm -f "${LOCKED_REQS:-}"' EXIT
+    uv export --frozen --no-dev --no-emit-project --no-hashes -o "$LOCKED_REQS"
+    uv pip install --python "$VENV/bin/python" -r "$LOCKED_REQS"
+    rm -f "$LOCKED_REQS"
+    uv pip install --python "$VENV/bin/python" --no-deps "$ROOT"
     uv pip install --python "$VENV/bin/python" \
-        "$ROOT" pyinstaller pyinstaller-hooks-contrib rumps
+        pyinstaller pyinstaller-hooks-contrib rumps
 else
     python3 -m venv "$VENV"
     "$VENV/bin/pip" install --quiet --upgrade pip
