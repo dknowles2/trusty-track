@@ -10,17 +10,16 @@ test would tell us how it actually behaves.
 Three judgment calls, none of them settled by the protocol notes themselves:
 
 * ``GSW`` ("Gate Switch in wrong state") and ``TRK``/``TRK, x, y, ...``
-  ("Track Status" — an obstructed optical lane sensor) are fault conditions,
-  and the event vocabulary in ``base.py`` has no fault event wired up to any
-  matcher today — ``DeviceError`` exists as a ``TimerEvent`` and
-  ``TimerManager`` already knows how to land it in ``FAULT``, but no
-  ``Event`` member reaches it, and adding one is a change to shared,
-  cross-profile machinery that this single profile should not be the reason
-  for. So both are read as ``Event.IGNORE`` — recognised, so they do not read
-  as an unidentified device, but producing nothing, exactly what ``IGNORE``
-  is documented to mean ("traffic we understand and have no event for"). A
-  future profile that needs a real fault event should wire ``DeviceError``
-  up properly rather than each device inventing its own workaround.
+  ("Track Status" — an obstructed optical lane sensor) are kept as
+  ``Event.IGNORE`` rather than ``Event.DEVICE_ERROR``. Even though
+  ``Event.DEVICE_ERROR`` exists in ``base.py``, ``TimerManager`` treats a
+  ``DeviceError`` as a sticky ``FAULT`` that clears the active heat and drops
+  every subsequent line until a manual ``reset()``. Routine staging conditions
+  — such as sending ``R`` during setup/abort while the start gate is open, or
+  a car resting over a finish sensor while clearing the track — can plausibly
+  emit ``GSW`` or ``TRK``; ignoring them recognises the traffic without
+  aborting an active heat or discarding the ``RDY`` that follows once the gate
+  closes or the sensor clears.
 * ``FIN`` ("all cars crossed or 10-second timeout") announces that the race
   is over; the actual times arrive on the separate ``Times:`` line below. It
   carries no data of its own, so it is also ``Event.IGNORE`` — the results
@@ -58,19 +57,56 @@ from .base import (
     Matcher,
     Positional,
     TimerProfile,
-    place_number,
     seconds,
 )
 
 # `Times: h-a.aaaa j-b.bbbb` -- one repeating fragment, `<place>-<time>`, with
 # the lane implied by which occurrence this is (first is always lane 1,
-# second always lane 2) rather than anything captured. No other message in
-# this protocol has a digit-dash-decimal shape, so this cannot be confused
-# with RDY/NRD/RAC/FIN/GSW/TRK.
-_RESULT_FRAGMENT = re.compile(rb"(\d)-(\d+\.\d+)")
+# second always lane 2) rather than anything captured.
+#
+# Because `Positional(base=1)` numbers lanes by `enumerate(finditer)` in
+# `TimerProfile.parse_line`, skipping a malformed lane-1 token in the regex
+# itself would shift lane 2's fragment into occurrence 0 (lane 1). Instead,
+# match every non-separator token once no `Times:` prefix remains ahead
+# (skipping `Times:`, any leading junk / `\r`-joined status line before it,
+# and any digit-free corrupted prefix at line start like `Timez:` or `Times`,
+# while matching line-start tokens that contain a digit via `^(?=[^\s,]*\d)`)
+# as group 1, and split/validate `<place>-<time>` in `_place_from_token` /
+# `_time_from_token`: any corrupted lane-1 token — even one that dropped its
+# `-` (e.g. `13.2451`, `1_3.2451`, `-3.2451`) or glued to a corrupted prefix
+# (`Timez:1-3.2451`, `\x001-3.2451`) — raises `ValueError` in `_event_from`,
+# which drops that event while still consuming occurrence 0 so lane 2 stays
+# lane 2.
+_RESULT_FRAGMENT = re.compile(
+    rb"(?:(?<=Times:)|(?<=[\s,])|^(?=[^\s,]*\d))(?!.*Times:)([^\s,]+)"
+)
+
+_DECIMAL_TIME = re.compile(rb"^\d+\.\d+s?$")
+
+
+def _split_result_token(raw: bytes) -> tuple[bytes, bytes]:
+    lhs, sep, rhs = raw.partition(b"-")
+    if not sep:
+        raise ValueError(f"Missing '-' separator in result token: {raw!r}")
+    return lhs, rhs
+
+
+def _place_from_token(raw: bytes) -> int:
+    lhs, _ = _split_result_token(raw)
+    if len(lhs) != 1 or not lhs.isdigit():
+        raise ValueError(f"Invalid finish order digit: {raw!r}")
+    return int(lhs)
+
+
+def _time_from_token(raw: bytes) -> float:
+    _, rhs = _split_result_token(raw)
+    if _DECIMAL_TIME.match(rhs) is None:
+        raise ValueError(f"Invalid time token: {raw!r}")
+    return seconds(rhs.removesuffix(b"s"))
+
 
 # `TRK` alone, or `TRK, 1`, `TRK, 1, 2`, ... naming the obstructed lanes.
-_TRACK_STATUS = re.compile(rb"^TRK(?:,\s*\d+)*$")
+_TRACK_STATUS = re.compile(rb"^TRK(?:\s*,\s*\d+)*$")
 
 
 BILL_V = TimerProfile(
@@ -115,8 +151,8 @@ BILL_V = TimerProfile(
         Matcher(re.compile(rb"^RDY$"), Event.GATE_CLOSED),
         Matcher(re.compile(rb"^NRD$"), Event.GATE_OPEN),
         Matcher(re.compile(rb"^RAC$"), Event.RACE_STARTED),
-        # See the module docstring: FIN and the two fault lines are
-        # recognised traffic with nothing here to turn them into.
+        # See the module docstring: FIN, GSW, and TRK are recognised status
+        # lines that must not fault or drop an active heat.
         Matcher(re.compile(rb"^FIN$"), Event.IGNORE),
         Matcher(re.compile(rb"^GSW$"), Event.IGNORE),
         Matcher(_TRACK_STATUS, Event.IGNORE),
@@ -124,8 +160,8 @@ BILL_V = TimerProfile(
             _RESULT_FRAGMENT,
             Event.LANE_RESULT,
             lane=Positional(base=1),
-            place=Group(1, place_number),
-            time=Group(2, seconds),
+            place=Group(1, _place_from_token),
+            time=Group(1, _time_from_token),
             repeat=True,
         ),
     ),
