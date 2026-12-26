@@ -67,3 +67,29 @@ def test_piped_execution_runs_main_and_hits_the_root_check():
     )
     assert result.returncode == 1
     assert "must be run as root" in result.stderr
+
+
+def test_setup_tls_includes_subject_alt_names(tmp_path):
+    """Modern browsers ignore CN and require SAN entries; without them Chrome
+    reports ERR_CERT_COMMON_NAME_INVALID instead of an ordinary self-signed
+    warning."""
+    import ipaddress
+
+    from cryptography import x509
+
+    result = _run(
+        [
+            "bash",
+            "-c",
+            f"source {SCRIPT} && CONF_DIR={tmp_path} && chown() {{ :; }} && setup_tls",
+        ]
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    cert = x509.load_pem_x509_certificate((tmp_path / "cert.pem").read_bytes())
+    san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    assert set(san.get_values_for_type(x509.DNSName)) >= {
+        "trustytrack.local",
+        "localhost",
+    }
+    assert ipaddress.IPv4Address("127.0.0.1") in san.get_values_for_type(x509.IPAddress)
