@@ -517,6 +517,49 @@ async def test_probe_detect_distinguishes_derby_magic_19200_and_9600_by_baud(
     found.connection.close()
 
 
+def test_newbold_framing_setup_and_heat_prep():
+    """NewBold DT/TURBO/DerbyStick runs at 1200 7-N-2 with no prober, an
+    unknowable gate, and a bare space (no EOL) for both setup and heat prep."""
+    assert NEWBOLD.baud_rate == 1200
+    assert NEWBOLD.data_bits == 7
+    assert NEWBOLD.stop_bits == 2
+    assert NEWBOLD.parity == "N"
+    assert NEWBOLD.command_eol == b""
+    assert NEWBOLD.wire(b" ") == b" "
+    assert not NEWBOLD.pre_probe
+    assert not NEWBOLD.probe
+    assert not NEWBOLD.identification
+    assert NEWBOLD.gate_state_is_knowable is False
+    assert NEWBOLD.polls_the_gate() is False
+    assert NEWBOLD.releases_the_gate() is False
+    assert NEWBOLD.initialization_commands() == [b" "]
+    assert NEWBOLD.prepare_heat_commands(0b10101) == [b" "]
+    assert NEWBOLD.force_results_commands() == []
+    assert NEWBOLD.abort_commands() == []
+    assert NEWBOLD.result_timeout_seconds is None
+
+
+def test_newbold_parses_results_and_lane_zero_dnf():
+    """Matches DerbyNet's `NewBold.java` pattern verbatim, including the
+    lane-0 `0.000` DNF format exercised by DerbyNet's `testNewBoldDnf`."""
+    res = one(NEWBOLD.parse_line(b"3 1.111"))
+    assert isinstance(res, LaneResult)
+    assert res.lane == 3
+    assert res.time_seconds == pytest.approx(1.111)
+    assert res.place == 0
+
+    res_padded = one(NEWBOLD.parse_line(b" 1   3.333 "))
+    assert isinstance(res_padded, LaneResult)
+    assert res_padded.lane == 1
+    assert res_padded.time_seconds == pytest.approx(3.333)
+
+    dnf = one(NEWBOLD.parse_line(b" 0   0.000"))
+    assert isinstance(dnf, LaneResult)
+    assert dnf.lane == 0
+    assert dnf.time_seconds == pytest.approx(0.0)
+    assert dnf.place == 0
+
+
 def test_the_fasttrack_p_series_has_no_prober_at_all():
     """DerbyNet's own definition never calls `.prober(...)`, so it has to be
     chosen by hand, the same as NEWBOLD."""
@@ -899,6 +942,7 @@ def test_the_adapted_profiles_are_registered():
         CHAMP,
         CHAMP_SRM,
         JIT_RACEMASTER,
+        NEWBOLD,
         DERBY_MAGIC,
         DERBY_MAGIC_9600,
         FASTTRACK_P_SERIES,
