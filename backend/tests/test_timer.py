@@ -187,6 +187,12 @@ class TestMicroWizardIsIdentifiedBy:
                 b"K3 Version 1.05A  Serial Number 15985",
             ),
             (
+                b"Copyright (c) Micro Wizard 2002-2009",
+                b"K2 Ver 2.3A",
+            ),
+            # Synthetic K2F/K3F and Q-series banners based on DerbyNet's
+            # FastTrack.java prober pattern (`^K|Model: Q`), not recordings.
+            (
                 b"Copyright (c) Micro Wizard 2012",
                 b"K2F Version 2.3A  Serial Number 29284",
             ),
@@ -217,7 +223,9 @@ class TestMicroWizardIsIdentifiedBy:
         assert self.device.is_ignored_line(line2) is True
 
     def test_lane_k_result_is_not_swallowed_by_version_matcher(self):
-        """`_VERSION` must not match `K=3.001!` (lane 11) before `_MULTI_LANE`."""
+        """`_VERSION` must not match `K=3.001!` (lane 11) or `K1=3.001!`."""
+        assert self.device.identification[1].search(b"K=3.001!") is None
+        assert self.device.identification[1].search(b"K1=3.001!") is None
         results = self.device.parse_line(b"K=3.001!")
         assert results == [LaneResult(lane=11, time_seconds=3.001, place=1)]
 
@@ -237,6 +245,53 @@ class TestMicroWizardIsIdentifiedBy:
             LaneResult(lane=3, time_seconds=12.345, place=3),
             LaneResult(lane=4, time_seconds=0.0, place=0),
         ]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("re_reply", "mg_reply"),
+    [
+        (b"*\r", b"AC\r"),
+        (b"X\r", b"AC\r"),
+        (b"", b"AC\r"),
+    ],
+    ids=["re-star", "re-disabled-X", "re-silent"],
+)
+async def test_microwizard_re_setup_reply_variants_allow_arm_confirmation(
+    re_reply: bytes, mg_reply: bytes
+):
+    """Manager-level check for `RE` reply variants (`*`, `X`, or silent).
+
+    - `*`: normal ack, all three setup acks (`RE`, `N1`, `N2`) clear cleanly.
+    - `X`: Eliminator option disabled; `RE` pops as failed without faulting,
+      and `N1`/`N2`/`LR` still resolve cleanly.
+    - silent: no reply to `RE`, while `N1`/`N2` answer `*` and `MG` answers
+      `AC`; lookahead recovers and `LR`'s `*` still confirms the arm.
+    """
+    manager = TimerManager(track_id=1, device=MICROWIZARD)
+
+    async def write(_data: bytes) -> None:
+        pass
+
+    manager.set_write_fn(write)
+    await manager.handle_connect()
+    await manager.receive_bytes(
+        b"Copyright (c) Micro Wizard 2002-2009\r" + re_reply + b"*\r*\r"
+    )
+    assert manager._state is TimerState.IDLE
+
+    await manager.prepare_heat(
+        heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b111111
+    )
+    assert manager._state is TimerState.ARMED
+
+    await manager.receive_bytes(b"MG\r" + mg_reply + b"LR\r*\r")
+    if manager._arm_ack_task is not None:
+        await manager._arm_ack_task
+
+    assert manager._state is TimerState.ARMED
+    assert manager._last_error is None
+    await manager.stop()
 
 
 # ---------------------------------------------------------------------------

@@ -6,15 +6,16 @@ been in front of this hardware at real events for years.
 
 DerbyNet ships one class for the whole family — "FastTrack K- or Q-series" —
 and this profile follows that: the K2F, K3F, Q1 and Q2 variants speak the same
-commands and identify with the same banner as a plain K1/K2/K3, so there is no
-way to tell them apart from the wire. That matters for the two capability
-flags below (#553): GPRM's compatibility matrix lists "Indicate Timing
-Started" and "Count Down Clock" only for the F/Q variants, not the plain
-K-series, and this profile cannot make that distinction — a K1 owner could be
-seeing an optimistic claim. DerbyNet's own `setup()` sends the enhanced-format
-command (`N2`) to the whole family unconditionally, which is the closest thing
-to real-world evidence that treating them alike is survivable; the timer check
-page's provenance note is where the caveat lives.
+commands as a plain K1/K2/K3 (with Q-series identifying as ``Model: Q...`` on
+line 2 of the ``RV`` banner) and share this single profile rather than splitting
+capabilities per variant. That matters for the two capability flags below
+(#553): GPRM's compatibility matrix lists "Indicate Timing Started" and "Count
+Down Clock" only for the F/Q variants, not the plain K-series, and this single
+profile does not distinguish them — a K1 owner could be seeing an optimistic
+claim. DerbyNet's own `setup()` sends the enhanced-format command (`N2`) to the
+whole family unconditionally, which is the closest thing to real-world evidence
+that treating them alike is survivable; the timer check page's provenance note
+is where the caveat lives.
 """
 
 import re
@@ -61,11 +62,12 @@ _COPYRIGHT = re.compile(rb"micro\s*wizard", re.IGNORECASE)
 #   "K3 Version 1.05A  Serial Number 15985"    (a space, from a K3 recording)
 #   "K2F Version ..." / "K3F Version ..."      (F variants)
 #   "Model: Q1 ..." / "Model: Q2 ..."          (Q-series, from DerbyNet's `^K|Model: Q`)
-# Requiring `Version` after `K<digit>` (rather than DerbyNet's bare `^K`) keeps
-# this from swallowing a lane-11 result like `K=3.001!` in `parse_line`, since
-# `_VERSION` is also an `Event.IGNORE` matcher ahead of `_MULTI_LANE`.
+# Requiring whitespace after `K<digit>` (rather than DerbyNet's bare `^K`) keeps
+# this from swallowing a lane-11 result like `K=3.001!` (or `K1=3.001!`) in
+# `parse_line`, since `_VERSION` is also an `Event.IGNORE` matcher ahead of
+# `_MULTI_LANE`.
 _VERSION = re.compile(
-    rb"^(?:K\d\w*\s+Version\b.*|Model:\s*Q.*)$",
+    rb"^(?:K\d\w*\s+.*|Model:\s*Q.*)$",
     re.IGNORECASE,
 )
 
@@ -85,7 +87,7 @@ MICROWIZARD = TimerProfile(
         "through it, though; a two-minute timer test would tell us it works. "
         "The Indicate Timing Started and Count Down Clock capabilities below "
         "are documented for the K2F/K3F/Q1/Q2 variants specifically, which "
-        "this profile cannot tell apart from a plain K1/K2/K3 — treat them as "
+        "share this single profile with the plain K1/K2/K3 — treat them as "
         "a claim about the family, not a confirmation for your unit."
     ),
     baud_rate=9600,
