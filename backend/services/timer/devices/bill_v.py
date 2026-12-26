@@ -57,18 +57,36 @@ from .base import (
     Matcher,
     Positional,
     TimerProfile,
-    place_number,
     seconds,
 )
 
 # `Times: h-a.aaaa j-b.bbbb` -- one repeating fragment, `<place>-<time>`, with
 # the lane implied by which occurrence this is (first is always lane 1,
-# second always lane 2) rather than anything captured. Boundary lookarounds
-# prevent malformed/version tokens (e.g. `v1-2.3`, `12-3.456`, `1-3.45.67`,
-# `-1-3.2451`) from being misread as lane results while still allowing
-# `Times:1-3.2451` (no space after colon), trailing units (avoiding a
-# positional lane shift on lane 2), tabs, or multiple spaces.
-_RESULT_FRAGMENT = re.compile(rb"(?<![\w.-])(\d)-(\d+\.\d+)(?![\d.])")
+# second always lane 2) rather than anything captured.
+#
+# Because `Positional(base=1)` numbers lanes by `enumerate(finditer)` in
+# `TimerProfile.parse_line`, rejecting a malformed lane-1 token in the regex
+# itself would shift lane 2's fragment into occurrence 0 (lane 1). Instead,
+# match each `<lhs>-<rhs>` token loosely here and validate both halves in
+# `_place_digit` / `_time_decimal`: a malformed lane-1 token raises
+# `ValueError` in `_event_from`, which drops that event while still consuming
+# occurrence 0 so lane 2 stays lane 2.
+_RESULT_FRAGMENT = re.compile(rb"(?:^|(?<=[\s:,]))([^\s:,]*)-([^\s,:]+)")
+
+_DECIMAL_TIME = re.compile(rb"^\d+\.\d+s?$")
+
+
+def _place_digit(raw: bytes) -> int:
+    if len(raw) != 1 or not raw.isdigit():
+        raise ValueError(f"Invalid finish order digit: {raw!r}")
+    return int(raw)
+
+
+def _time_decimal(raw: bytes) -> float:
+    if _DECIMAL_TIME.match(raw) is None:
+        raise ValueError(f"Invalid time token: {raw!r}")
+    return seconds(raw.removesuffix(b"s"))
+
 
 # `TRK` alone, or `TRK, 1`, `TRK, 1, 2`, ... naming the obstructed lanes.
 _TRACK_STATUS = re.compile(rb"^TRK(?:\s*,\s*\d+)*$")
@@ -125,8 +143,8 @@ BILL_V = TimerProfile(
             _RESULT_FRAGMENT,
             Event.LANE_RESULT,
             lane=Positional(base=1),
-            place=Group(1, place_number),
-            time=Group(2, seconds),
+            place=Group(1, _place_digit),
+            time=Group(2, _time_decimal),
             repeat=True,
         ),
     ),

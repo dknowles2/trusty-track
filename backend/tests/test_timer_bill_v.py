@@ -127,6 +127,7 @@ def test_the_finish_order_digit_is_a_place_not_a_lane():
     [
         b"  Times:  1-3.2451   2-3.6782 \r\n",
         b"Times:1-3.2451\t2-3.6782",
+        b"Times:1-3.2451,2-3.6782",
         b"Times: 1-3.2451s 2-3.6782",
     ],
 )
@@ -136,6 +137,39 @@ def test_results_line_tolerates_whitespace_variations(line: bytes):
     assert len(events) == 2
     assert events[0] == LaneResult(lane=1, time_seconds=pytest.approx(3.2451), place=1)
     assert events[1] == LaneResult(lane=2, time_seconds=pytest.approx(3.6782), place=2)
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        (
+            b"Times: x1-3.2451 2-3.6782",
+            [LaneResult(lane=2, time_seconds=pytest.approx(3.6782), place=2)],
+        ),
+        (
+            b"Times: 1-3.45.67 0-0.0000",
+            [LaneResult(lane=2, time_seconds=0.0, place=0)],
+        ),
+        (
+            b"Times: -1-3.2451 2-3.6782",
+            [LaneResult(lane=2, time_seconds=pytest.approx(3.6782), place=2)],
+        ),
+        (
+            b"Times: 12-3.456 2-3.6782",
+            [LaneResult(lane=2, time_seconds=pytest.approx(3.6782), place=2)],
+        ),
+        (
+            b"Times: 1-3 2-3.6782",
+            [LaneResult(lane=2, time_seconds=pytest.approx(3.6782), place=2)],
+        ),
+    ],
+)
+def test_malformed_lane_1_fragment_does_not_shift_lane_2_onto_lane_1(
+    line: bytes, expected: list[LaneResult]
+):
+    """A malformed token in the lane-1 slot must consume occurrence 0 so the
+    lane-2 fragment still resolves to lane 2 instead of shifting onto lane 1."""
+    assert BILL_V.parse_line(line) == expected
 
 
 def test_dnf_and_timeout_result_fragments_parse():
@@ -280,6 +314,24 @@ async def test_masked_lane_result_is_ignored_and_armed_lane_records():
     assert manager._pending_results[1].time_seconds == pytest.approx(3.2451)
     assert manager._pending_results[1].place == 1
     manager._record_results.assert_awaited_once()
+    await manager.stop()
+
+
+@pytest.mark.anyio
+async def test_malformed_lane_1_does_not_record_lane_2_placeholder_as_lane_1():
+    """With only lane 1 armed (`0b01`), a malformed lane-1 token followed by
+    lane 2's `0-0.0000` placeholder must NOT shift lane 2 onto lane 1 and
+    auto-record a bogus DNF."""
+    manager = TimerManager(track_id=1, device=BILL_V, lane_count=2)
+    manager._record_results = AsyncMock()
+
+    await manager.prepare_heat(heat_id=1, kind=models.HeatKind.OFFICIAL, lane_mask=0b01)
+    await manager.receive_bytes(b"RAC\n")
+    await manager.receive_bytes(b"Times: x1-3.2451 0-0.0000\n")
+
+    assert manager._pending_results == {}
+    assert manager._state == TimerState.RUNNING
+    manager._record_results.assert_not_awaited()
     await manager.stop()
 
 
