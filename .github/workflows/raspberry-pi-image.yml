@@ -95,7 +95,11 @@ permissions:
 jobs:
   build:
     name: Build and boot-test
-    runs-on: ubuntu-latest
+    # Pinned to ubuntu-24.04 rather than ubuntu-latest: Ubuntu 26.04 dropped
+    # the `qemu-user-static` package (replaced by `qemu-user` without the
+    # `-static` binary suffix), whereas the pinned pi-gen's build-docker.sh
+    # requires `qemu-aarch64-static` on the host PATH.
+    runs-on: ubuntu-24.04
     # pi-gen under QEMU/binfmt emulation is tens of minutes even before the
     # image is compressed and boot-tested; see build.sh's own header.
     timeout-minutes: 90
