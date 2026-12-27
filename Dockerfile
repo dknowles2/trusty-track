@@ -21,8 +21,9 @@ RUN npm run build
 # Stage 2 — Runtime image
 FROM python:3.12-slim AS runtime
 
-# Install uv
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+# Install uv (pinned to minor version so a release build cannot break on an
+# unannounced upstream CLI change)
+COPY --from=ghcr.io/astral-sh/uv:0.14 /uv /uvx /bin/
 
 # Create a non-root user
 RUN useradd --system --create-home --home-dir /home/trustytrack --shell /usr/sbin/nologin trustytrack
