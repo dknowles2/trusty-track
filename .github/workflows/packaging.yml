@@ -131,3 +131,4 @@ jobs:
           name: windows-installer-unsigned
           path: dist/TrustyTrack-*-setup.exe
           retention-days: 7
+          if-no-files-found: error

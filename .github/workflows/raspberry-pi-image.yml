@@ -197,3 +197,4 @@ jobs:
         with:
           name: raspberry-pi-image
           path: ${{ steps.image.outputs.path }}
+          if-no-files-found: error
