@@ -4,4 +4,4 @@
 # Keep it in step with the `docs` dependency group in pyproject.toml, which is
 # what CI's "Deploy docs" job and a local `uv run mkdocs` use.
 mkdocs-material
-mkdocs-callouts
+mkdocs-callouts>=1.16.1
