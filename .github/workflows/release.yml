@@ -189,6 +189,7 @@ jobs:
         with:
           name: docker-compose
           path: release-compose/docker-compose.yml
+          if-no-files-found: error
 
   # -------------------------------------------------------------------
   # macOS .dmg
@@ -255,6 +256,7 @@ jobs:
         with:
           name: macos-dmg
           path: dist/TrustyTrack-*-mac.dmg
+          if-no-files-found: error
 
   # -------------------------------------------------------------------
   # Windows .exe installer
@@ -308,6 +310,7 @@ jobs:
         with:
           name: windows-exe
           path: dist/TrustyTrack-*-setup.exe
+          if-no-files-found: error
 
   # -------------------------------------------------------------------
   # Public demo — push the image just published to Cloud Run.
