@@ -104,6 +104,43 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       setupFiles: './src/setupTests.ts',
       exclude: ['**/node_modules/**', '**/dist/**', '**/e2e/**'],
+      // `vmThreads` creates jsdom once per worker while keeping per-file
+      // isolation, cutting environment setup from ~50% of runtime to ~10%.
+      // Five files redefine `window.location`, which is non-configurable in
+      // jsdom's native VM context under `vmThreads`; those run in `forks`.
+      projects: [
+        {
+          extends: true,
+          test: {
+            name: 'unit',
+            pool: 'vmThreads',
+            exclude: [
+              '**/node_modules/**',
+              '**/dist/**',
+              '**/e2e/**',
+              'src/features/awards/components/BallotShare.test.tsx',
+              'src/features/core/components/UnlockButton.test.tsx',
+              'src/features/management/pages/RaceDetails.test.tsx',
+              'src/features/observation/components/ConnectDisplayAddress.test.tsx',
+              'src/features/observation/components/QRCodeDisplayView.test.tsx',
+            ],
+          },
+        },
+        {
+          extends: true,
+          test: {
+            name: 'location-stub',
+            pool: 'forks',
+            include: [
+              'src/features/awards/components/BallotShare.test.tsx',
+              'src/features/core/components/UnlockButton.test.tsx',
+              'src/features/management/pages/RaceDetails.test.tsx',
+              'src/features/observation/components/ConnectDisplayAddress.test.tsx',
+              'src/features/observation/components/QRCodeDisplayView.test.tsx',
+            ],
+          },
+        },
+      ],
     },
   };
 })
