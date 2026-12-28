@@ -2,9 +2,10 @@ name: Release Drafter
 
 on:
   # Every merge to main updates the draft, so the pull requests the next
-  # release will carry are listed as the work lands. The list is overwritten
-  # on every run — write the real notes into the draft after the last merge,
-  # and `release.yml` publishes the draft as it stands.
+  # release will carry are listed as the work lands, and Claude rewrites that
+  # list as readable notes above it. Both are overwritten on every run — make
+  # any edits by hand after the last merge's run has finished, and
+  # `release.yml` publishes the draft as it stands.
   push:
     branches:
       - main
@@ -40,10 +41,27 @@ jobs:
       group: release-drafter
     steps:
       - uses: release-drafter/release-drafter/drafter@v7
+        id: drafter
         with:
           config-name: release-drafter.yml
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/checkout@v7
+
+      - name: Install Claude Code
+        run: npm install --global @anthropic-ai/claude-code@2
+
+      # If this fails the drafter's plain list is still in the draft, and the
+      # next merge tries again. Without the secret (a fork) it only warns.
+      # The token is a Claude subscription's, from `claude setup-token`, and
+      # lasts a year. Don't add ANTHROPIC_API_KEY: that is billed per token.
+      - name: Write the notes with Claude
+        run: python3 scripts/write_release_notes.py "$RELEASE_ID"
+        env:
+          RELEASE_ID: ${{ steps.drafter.outputs.id }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
   # -------------------------------------------------------------------
   # Labels are what put a note in a section, so they are applied when the pull
