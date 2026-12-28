@@ -76,7 +76,7 @@ def test_ordinary_notes_pass():
 @pytest.mark.parametrize(
     ("second_read", "writes"),
     [
-        ({"draft": True, "body": DRAFTED}, True),
+        ({"draft": True, "body": DRAFTED, "tag_name": "v2"}, True),
         ({"draft": False, "body": DRAFTED}, False),
         ({"draft": True, "body": "edited by hand"}, False),
     ],
@@ -88,7 +88,7 @@ def test_a_release_that_moved_meanwhile_is_left_alone(monkeypatch, second_read, 
     def fake_gh(*_, stdin=None):
         if stdin is None:
             return reads.pop(0)
-        written.append(json.loads(stdin)["body"])
+        written.append(json.loads(stdin))
         return {}
 
     monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
@@ -97,6 +97,8 @@ def test_a_release_that_moved_meanwhile_is_left_alone(monkeypatch, second_read, 
     monkeypatch.setattr(notes_script, "ask_claude", lambda _: "Better photos (#1463)")
     notes_script.run("7", dry_run=False)
     assert bool(written) is writes
+    # Left out, GitHub would drop the draft's tag.
+    assert all(update["tag_name"] == "v2" for update in written)
 
 
 def test_without_a_key_the_list_stands(monkeypatch, capsys):
