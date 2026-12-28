@@ -43,7 +43,7 @@ import time
 import uuid
 from collections import deque
 from collections.abc import Iterable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy.orm import Session
@@ -438,7 +438,7 @@ def record_stored_clip(db: Session, key: ReplayKey, clip: ReplayClip) -> None:
             duration_ms=clip.duration_ms,
             t0_offset_ms=clip.t0_offset_ms,
             size_bytes=clip.size_bytes,
-            created_at=datetime.now(timezone.utc).isoformat(),
+            created_at=datetime.now(UTC).isoformat(),
         )
     )
     db.commit()

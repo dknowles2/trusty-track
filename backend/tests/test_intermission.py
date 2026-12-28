@@ -490,7 +490,7 @@ async def _capture(race_id, action, expected=1):
     await action()
     try:
         await asyncio.wait_for(task, timeout=2)
-    except asyncio.TimeoutError:  # pragma: no cover - only on failure
+    except TimeoutError:  # pragma: no cover - only on failure
         task.cancel()
     return received
 

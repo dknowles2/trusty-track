@@ -413,7 +413,7 @@ class ProxySession:
         try:
             await self._transport.configure(profile)
             await asyncio.wait_for(self._ready.wait(), self._ready_seconds)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             logger.warning(
                 "Timer %d: browser did not open the port for %s",
                 self._manager.track_id,
@@ -446,7 +446,7 @@ class ProxySession:
                 return matcher.flush()
             try:
                 chunk = await asyncio.wait_for(self._rx.get(), remaining)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 return matcher.flush()
             banner = matcher.feed(chunk)
             if banner is not None:

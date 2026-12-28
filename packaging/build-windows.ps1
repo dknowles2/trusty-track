@@ -5,7 +5,7 @@
 #   .\packaging\build-windows.ps1 -ExeOnly    # produces packaging\dist\TrustyTrack\ only
 #
 # Prerequisites:
-#   - Python 3.10+
+#   - Python 3.11+
 #   - Node.js 22+
 #   - Inno Setup 6  (https://jrsoftware.org/isinfo.php)  -- not needed with -ExeOnly
 #

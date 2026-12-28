@@ -173,7 +173,7 @@ def _cert_is_valid() -> bool:
         from cryptography.hazmat.backends import default_backend
 
         cert = x509.load_pem_x509_certificate(CERT_PATH.read_bytes(), default_backend())
-        if cert.not_valid_after_utc <= datetime.datetime.now(datetime.timezone.utc):
+        if cert.not_valid_after_utc <= datetime.datetime.now(datetime.UTC):
             return False
         san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName)
         dns_names = san.value.get_values_for_type(x509.DNSName)
@@ -219,9 +219,9 @@ def _ensure_cert() -> None:
         .issuer_name(issuer)
         .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
-        .not_valid_before(datetime.datetime.now(datetime.timezone.utc))
+        .not_valid_before(datetime.datetime.now(datetime.UTC))
         .not_valid_after(
-            datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=3650)
+            datetime.datetime.now(datetime.UTC) + datetime.timedelta(days=3650)
         )
         .add_extension(x509.SubjectAlternativeName(san_entries), critical=False)
         .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)

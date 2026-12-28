@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from backend.domain.display_names import whimsical_name
 from backend.domain.displays import (
@@ -301,7 +301,7 @@ class DisplayRegistry:
         display = self._displays.get(display_id)
         if display is None:
             return None
-        display.last_clip_at = datetime.now(timezone.utc).isoformat()
+        display.last_clip_at = datetime.now(UTC).isoformat()
         return display
 
     def advance(self, display_id: str, delta: int) -> Display | None:

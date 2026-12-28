@@ -1,5 +1,5 @@
 import typing
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import strawberry
@@ -366,7 +366,7 @@ async def _publish_race_state(
         f"race_state:{race_id}",
         RaceStateChangedEvent(
             race_id=race_id,
-            changed_at=datetime.now(timezone.utc).isoformat(),
+            changed_at=datetime.now(UTC).isoformat(),
             kind=kind,
             heat=typing.cast(Any, _HeatSnapshot(heat)) if heat is not None else None,
             racer=typing.cast(Any, _RacerSnapshot(racer))
@@ -374,7 +374,7 @@ async def _publish_race_state(
             else None,
             round_id=round_id,
             intermission=(
-                _intermission_type(intermission_race, datetime.now(timezone.utc))
+                _intermission_type(intermission_race, datetime.now(UTC))
                 if intermission_race is not None
                 else None
             ),

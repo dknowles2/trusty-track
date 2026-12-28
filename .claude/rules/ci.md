@@ -21,7 +21,7 @@ Eight kinds of check on every pull request (`.github/workflows/ci.yml`), three o
 | Job | What it would catch |
 | --- | --- |
 | **Lint & Types** | `ruff check`, `ruff format --check`, `mypy backend` over the whole tree |
-| **Backend Tests** ×2 | The suite on 3.10 *and* 3.12 — 3.10 is the floor a Pi's system interpreter gives you, and it has caught syntax that 3.12 accepts |
+| **Backend Tests** ×2 | The suite on 3.11 *and* 3.12 — 3.11 is the floor a Bookworm Pi's system interpreter gives you, and it catches syntax that 3.12 accepts |
 | **Frontend Tests** | `eslint`, `npm run typecheck` (`src` *and* `e2e`), `vitest` |
 | **GraphQL Codegen** | A backend schema change that was not regenerated into `src/gql` |
 | **Docs Build** | `scripts/build_site.sh` — the landing page and the guides assembled exactly as Cloudflare Pages assembles them, with `mkdocs build --strict` catching a broken link or a missing image before it deploys |

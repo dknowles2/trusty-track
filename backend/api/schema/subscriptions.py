@@ -1,6 +1,6 @@
 import typing
 from collections.abc import AsyncGenerator
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import strawberry
@@ -90,13 +90,13 @@ class Subscription:
                 yield TimerStateChangedEvent(
                     track_id=track_id,
                     status=_timer_status_from_manager(mgr),
-                    changed_at=datetime.now(timezone.utc).isoformat(),
+                    changed_at=datetime.now(UTC).isoformat(),
                 )
             async for status_dc in stream:
                 yield TimerStateChangedEvent(
                     track_id=track_id,
                     status=_timer_status(status_dc),
-                    changed_at=datetime.now(timezone.utc).isoformat(),
+                    changed_at=datetime.now(UTC).isoformat(),
                 )
 
     @strawberry.subscription

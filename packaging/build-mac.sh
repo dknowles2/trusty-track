@@ -6,7 +6,7 @@
 #   ./packaging/build-mac.sh --app-only # produces packaging/dist/TrustyTrack.app only
 #
 # Prerequisites:
-#   - Python 3.10+
+#   - Python 3.11+
 #   - Node.js 22+
 #   - create-dmg (brew install create-dmg)  -- not needed with --app-only
 #

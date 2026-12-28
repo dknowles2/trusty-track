@@ -1,6 +1,6 @@
 import typing
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Optional
 
 import strawberry
@@ -1866,9 +1866,7 @@ class Race:
         a countdown that ran out is simply inactive with no cleanup step
         needed. See `domain/intermission.py`.
         """
-        return _intermission_type(
-            typing.cast(models.Race, self), datetime.now(timezone.utc)
-        )
+        return _intermission_type(typing.cast(models.Race, self), datetime.now(UTC))
 
     @strawberry.field
     def replay_count(self, info: Info) -> int:

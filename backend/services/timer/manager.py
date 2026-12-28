@@ -18,7 +18,7 @@ import weakref
 from collections import deque
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import serial
@@ -653,7 +653,7 @@ class TimerManager:
                 SerialLogEntry(
                     direction="TX",
                     data=_format_serial_bytes(cmd),
-                    timestamp=datetime.now(timezone.utc).isoformat(),
+                    timestamp=datetime.now(UTC).isoformat(),
                 )
             )
             sent_any = True
@@ -1032,7 +1032,7 @@ class TimerManager:
                 ):
                     self._transitions.append(
                         TimerTransitionEntry(
-                            at=datetime.now(timezone.utc).isoformat(),
+                            at=datetime.now(UTC).isoformat(),
                             from_state=self._state.value,
                             to_state=TimerState.IDLE.value,
                         )
@@ -1135,7 +1135,7 @@ class TimerManager:
                 ):
                     self._transitions.append(
                         TimerTransitionEntry(
-                            at=datetime.now(timezone.utc).isoformat(),
+                            at=datetime.now(UTC).isoformat(),
                             from_state=self._state.value,
                             to_state=TimerState.IDLE.value,
                         )
@@ -1253,7 +1253,7 @@ class TimerManager:
                 ):
                     self._transitions.append(
                         TimerTransitionEntry(
-                            at=datetime.now(timezone.utc).isoformat(),
+                            at=datetime.now(UTC).isoformat(),
                             from_state=self._state.value,
                             to_state=TimerState.IDLE.value,
                         )
@@ -1876,7 +1876,7 @@ class TimerManager:
             SerialLogEntry(
                 direction="RX",
                 data=_format_serial_bytes(raw),
-                timestamp=datetime.now(timezone.utc).isoformat(),
+                timestamp=datetime.now(UTC).isoformat(),
             )
         )
         await self._publish_serial_log()
@@ -2387,7 +2387,7 @@ class TimerManager:
         )
         self._transitions.append(
             TimerTransitionEntry(
-                at=datetime.now(timezone.utc).isoformat(),
+                at=datetime.now(UTC).isoformat(),
                 from_state=self._state.value,
                 to_state=new_state.value,
             )
