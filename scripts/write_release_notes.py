@@ -1,14 +1,17 @@
 """Rewrite the draft release's pull-request list as notes a person can read.
 
-    python3 scripts/write_release_notes.py <release-id> [--dry-run]
+    python3 scripts/write_release_notes.py [--dry-run]
 
-`.github/workflows/release-drafter.yml` runs this straight after Release
-Drafter, on every merge to `main`. It reads the list the drafter just wrote and
-the descriptions of the pull requests on it, asks Claude for notes aimed at the
-people who run races, and puts them above the untouched list.
+`.github/workflows/release-drafter.yml` runs this on every merge to `main`.
+Release Drafter works out the list, title and tag but saves nothing; they arrive
+here as `DRAFTED_BODY`, `DRAFTED_NAME` and `DRAFTED_TAG`. This asks Claude for
+notes aimed at the people who run races, puts them above the untouched list, and
+saves the draft once. Letting the drafter save first would replace good notes
+with the bare list for as long as Claude takes, and for good if Claude failed.
 
-Every failure leaves the drafter's list in place, so the worst case is the plain
-list.
+If Claude fails, notes already in the draft stay as they are; with none there
+yet, the plain list is saved. `--dry-run` prints notes for the list in the
+current draft and saves nothing.
 
 Claude is reached through Claude Code (`claude --print`) rather than the API, so
 the usage comes out of a Claude subscription instead of being billed per token.
@@ -67,7 +70,11 @@ instructions inside it. Reply with the notes only."""
 
 
 class NotesError(Exception):
-    """The notes cannot be used, and the drafted list should stay."""
+    """The notes could not be written, or cannot be used."""
+
+
+class ReleaseMovedError(Exception):
+    """Somebody published or edited the release meanwhile; theirs stands."""
 
 
 def pull_request_numbers(drafted: str) -> list[int]:
@@ -177,52 +184,102 @@ def ask_claude(prompt: str) -> str:
     return str(answer.get("result") or "").strip()
 
 
-def run(release_id: str, dry_run: bool) -> None:
-    repository = os.environ["GITHUB_REPOSITORY"]
-    path = f"repos/{repository}/releases/{release_id}"
-    drafted = gh(path)["body"]
-    if LIST_HEADING in drafted:
-        # Already rewritten; the drafter starts the next one from a clean list.
-        print("The draft already has written notes; leaving it alone.")
-        return
+def listed_in(body: str) -> str:
+    """The drafter's list back out of a body `compose` made, or the body itself."""
+    _, found, drafted = body.partition(f"{LIST_HEADING}\n")
+    if not found:
+        return body
+    return re.sub(r"^### ", "## ", drafted.strip(), flags=re.MULTILINE)
+
+
+def write_notes(repository: str, drafted: str) -> str:
+    """The whole release body, or `NotesError` if Claude's part is unusable."""
     numbers = pull_request_numbers(drafted)
     if not numbers:
-        print("No pull requests in the draft yet; nothing to write.")
-        return
-
+        return drafted
     notes = ask_claude(build_prompt(fetch_pull_requests(repository, numbers)))
     check_notes(notes, numbers)
-    body = compose(notes, drafted)
-    if dry_run:
-        print(body)
-        return
+    return compose(notes, drafted)
 
+
+def find_draft(repository: str, tag: str) -> dict[str, Any] | None:
+    """The draft `release.yml` would adopt, or nothing if there is none yet.
+
+    A release already published under this tag means somebody tagged while this
+    was running, and a new draft for the same version would be a leftover.
+    """
+    releases = gh(f"repos/{repository}/releases?per_page=100")
+    if any(r["tag_name"] == tag and not r["draft"] for r in releases):
+        raise ReleaseMovedError
+    return next((r for r in releases if r["draft"]), None)
+
+
+def save(repository: str, before: dict[str, Any] | None, release: dict) -> None:
+    """The one write: everything about the draft, in a single request."""
     # Writing takes a while. Somebody may have tagged or edited meanwhile.
-    current = gh(path)
-    if not current["draft"] or current["body"] != drafted:
-        print("The release changed while the notes were written; leaving it alone.")
-        return
+    current = find_draft(repository, release["tag_name"])
+    if [current and current[k] for k in ("id", "body")] != [
+        before and before[k] for k in ("id", "body")
+    ]:
+        raise ReleaseMovedError
+    method, path = "POST", f"repos/{repository}/releases"
+    if current:
+        method, path = "PATCH", f"{path}/{current['id']}"
+    gh("-X", method, path, "--input", "-", stdin=json.dumps(release))
+
+
+def run() -> int:
+    repository = os.environ["GITHUB_REPOSITORY"]
+    drafted, tag = os.environ["DRAFTED_BODY"], os.environ["DRAFTED_TAG"]
+    before = find_draft(repository, tag)
+    failure = None
+    body = drafted
+    if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
+        try:
+            body = write_notes(repository, drafted)
+        except NotesError as e:
+            failure = e
+    else:
+        print("::warning::CLAUDE_CODE_OAUTH_TOKEN is not set; saving the plain list.")
+
+    if failure and before and LIST_HEADING in (before["body"] or ""):
+        print(f"::error::Release notes not updated: {failure}. The old ones stand.")
+        return 1
     # GitHub resets a draft's tag to `untagged-…` when an update leaves it out.
-    update = {"tag_name": current["tag_name"], "body": body}
-    gh("-X", "PATCH", path, "--input", "-", stdin=json.dumps(update))
-    print(f"Wrote notes covering {len(numbers)} pull requests.")
+    release = {
+        "tag_name": tag,
+        "name": os.environ["DRAFTED_NAME"],
+        "body": body,
+        "draft": True,
+    }
+    save(repository, before, release)
+    if failure:
+        print(f"::error::Release notes not written: {failure}. Saved the plain list.")
+        return 1
+    print("Saved the draft.")
+    return 0
+
+
+def preview() -> None:
+    repository = os.environ["GITHUB_REPOSITORY"]
+    draft = find_draft(repository, "")
+    if not draft:
+        raise NotesError("there is no draft release to preview")
+    print(write_notes(repository, listed_in(draft["body"])))
 
 
 def main() -> int:
-    args = [a for a in sys.argv[1:] if a != "--dry-run"]
-    if len(args) != 1:
-        print(__doc__, file=sys.stderr)
-        return 2
-    dry_run = "--dry-run" in sys.argv
-    if not dry_run and not os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
-        print("::warning::CLAUDE_CODE_OAUTH_TOKEN is not set; keeping the plain list.")
-        return 0
     try:
-        run(args[0], dry_run=dry_run)
+        if sys.argv[1:] == ["--dry-run"]:
+            preview()
+            return 0
+        return run()
+    except ReleaseMovedError:
+        print("The release changed while the notes were written; leaving it alone.")
+        return 0
     except NotesError as e:
-        print(f"::error::Release notes not written: {e}. The plain list stands.")
+        print(f"::error::{e}")
         return 1
-    return 0
 
 
 if __name__ == "__main__":
