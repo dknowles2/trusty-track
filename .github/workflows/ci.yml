@@ -201,38 +201,22 @@ jobs:
         run: ./scripts/build_site.sh
 
   e2e:
-    name: End-to-End Run (${{ matrix.shard }}/2)
+    name: End-to-End Run (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # Sharded *and* parallel within each shard. The two compose: a shard is
-        # a separate runner with its own backend and its own data directory, so
-        # the setup project running once per shard is not duplicated work, it is
-        # the work that shard needs. It costs about two seconds.
+        # Sharded *and* parallel within each shard. Each shard is a separate
+        # runner with its own backend and data directory, so the setup project
+        # running once per shard (~2s) is the work that shard needs. Setup
+        # overhead is ~20s with warm uv/npm/Playwright caches, so 4 shards
+        # (~69 tests each) keeps each runner around ~2.5 minutes.
         #
-        # Both halves are needed because the job is not all test time. Setup —
-        # checkout, `npm ci`, the Playwright browser and its system libraries —
-        # is around fifty seconds whatever else happens, and parallelism alone
-        # cannot touch it.
-        #
-        # `instantReplay.spec.ts` runs on its own single-worker Playwright
-        # project (`playwright.config.ts`'s `replay`), not the shared
-        # `chromium` pool, whichever shard its file lands on (#1205). Its
-        # tests do real WebCodecs capture, encode and a multi-MB `POST
-        # /replay/` upload — on this runner's two cores, that contended for
-        # CPU and for the one Vite dev server every spec's requests share,
-        # and PR #1203's run (35286523323) measured the fallout twice: both
-        # of that file's 90s upload waits stalled their full ceiling, the
-        # dev server logged continuous `ECONNRESET`/`EPIPE` while they did,
-        # and unrelated specs on other workers of the same shard failed on
-        # ordinary clicks and GraphQL posts. Confining the file to one
-        # worker caps how much of that encoding work can ever be in flight
-        # at once, but it does not stop `chromium`'s three other workers on
-        # this same two-core runner from starving the one Vite dev server
-        # `replay`'s own operator page depends on too — see the two-step
-        # run below and `.claude/rules/ci.md`'s "What CI checks" (#1212).
-        shard: [1, 2]
+        # `instantReplay*.spec.ts` runs in its own dedicated `e2e-replay` job
+        # below rather than here, so its WebCodecs capture/encode workload
+        # never contends with `chromium`'s workers or Vite dev server (#1205,
+        # #1212) and doesn't block a `chromium` shard serially.
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
 
@@ -301,63 +285,9 @@ jobs:
 
       # The only test that exercises the served page, the GraphQL round trip and
       # the normalized cache together. The unit suites all stub one of the three.
-      #
-      # Two steps, not one, so `replay` runs only once `chromium`'s own
-      # workers on this runner have gone quiet (#1212) — see
-      # `playwright.config.ts`'s comment on `projects` and
-      # `.claude/rules/ci.md`'s "What CI checks" for why this lives here
-      # rather than as a Playwright `dependencies` edge (that broke `--shard`
-      # outright, measured on #1205's branch) or a config change (a config
-      # can't tell this sharded, multi-runner shape from an unsharded
-      # developer machine, where `replay` starting alongside `chromium` is
-      # fine).
-      #
-      # `--project=chromium` and `--project=replay` each pull in their
-      # `setup` dependency automatically — Playwright includes a matched
-      # project's dependencies without needing `--project=setup` spelled out
-      # too (verified against this tree: `--project=chromium --list` and
-      # `--project=replay --list` each list exactly one `[setup]` test
-      # alongside their own). `--output` gives each step its own
-      # subdirectory under `test-results/`: Playwright clears only the
-      # `outputDir` of the projects *it is running* at the start of a run
-      # (`createRemoveOutputDirsTask` in its own runner), so the second
-      # invocation does not delete the first's artifacts, and the existing
-      # "Upload trace on failure" step below — `path: frontend/test-results/`
-      # — still picks up both.
+      # `--project=chromium` pulls in its `setup` dependency automatically.
       - name: Run functional end-to-end tests (chromium)
-        run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/2 --output=test-results/chromium
-        working-directory: frontend
-
-      # Unsharded: the file is one project, one worker
-      # (`fullyParallel: false` on `replay`), so sharding it is meaningless —
-      # it either all runs here or not at all. `matrix.shard == 2` is pinned
-      # by hand rather than computed, because there is no way to derive "the
-      # shard that carries `instantReplay.spec.ts`" at run time short of a
-      # `--list` step of its own; it was checked against this tree with
-      # `npx playwright test --project=chromium --shard=2/2 --list | grep -c
-      # instantReplay` (0, confirming shard 2's `chromium` half carries none
-      # of it) and `npx playwright test --project=replay --list` (13, all of
-      # it). If a rebalance ever moves the file to the other shard, this
-      # condition has to move with it.
-      #
-      # `if: always()`, not `if: success()`: a `chromium` failure above must
-      # still let `replay` run and report, rather than leaving
-      # `instantReplay.spec.ts` silently unexercised on a red run — the same
-      # reasoning `doc-screenshots`' own steps already use for a comparison
-      # that must run independently of an earlier failure. The job still
-      # fails overall if either step fails; `always()` only decides whether
-      # this step itself gets a chance to run.
-      #
-      # `webServer` starts fresh for this invocation too — both entries are
-      # already `reuseExistingServer: false`, so this was never going to try
-      # to reuse the chromium step's server, whose processes Playwright tears
-      # down as that step's run completes. Measured on this tree: the second
-      # start (backend health check plus Vite ready) costs a few seconds, not
-      # the fifty-second `Install Playwright browser`-sized cost that only
-      # happens once per job.
-      - name: Run functional end-to-end tests (replay, after chromium)
-        if: always() && matrix.shard == 2
-        run: npx playwright test --project=replay --output=test-results/replay
+        run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/4
         working-directory: frontend
 
       - name: Upload trace on failure
@@ -365,6 +295,70 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report-${{ matrix.shard }}
+          path: frontend/test-results/
+          retention-days: 7
+
+  e2e-replay:
+    name: End-to-End Replay (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # `instantReplay*.spec.ts` runs in its own dedicated job, single-worker
+        # per shard (`--workers=1`), so WebCodecs capture/encode never contends
+        # with `chromium` workers or shares a Vite dev server with them (#1205,
+        # #1212), while running in parallel with `e2e` rather than serially
+        # after shard 2. Split across 3 files so each shard finishes in ~2–2.5m.
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: "pyproject.toml"
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Python dependencies
+        run: uv sync
+
+      - name: Install Node dependencies
+        run: npm ci
+        working-directory: frontend
+
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+        working-directory: frontend
+
+      - name: Cache the Playwright browser
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}
+
+      - name: Install Playwright browser
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+
+      - name: Run functional end-to-end tests (replay)
+        run: npx playwright test --project=replay --shard=${{ matrix.shard }}/3 --workers=1
+        working-directory: frontend
+
+      - name: Upload trace on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-replay-report-${{ matrix.shard }}
           path: frontend/test-results/
           retention-days: 7
 
@@ -698,11 +692,11 @@ jobs:
   e2e-gate:
     name: End-to-End
     runs-on: ubuntu-latest
-    needs: e2e
+    needs: [e2e, e2e-replay]
     if: always()
     steps:
       - name: Every shard passed
-        run: '[ "${{ needs.e2e.result }}" = "success" ]'
+        run: '[ "${{ needs.e2e.result }}" = "success" ] && [ "${{ needs.e2e-replay.result }}" = "success" ]'
 
   doc-screenshots-gate:
     name: Doc Screenshots

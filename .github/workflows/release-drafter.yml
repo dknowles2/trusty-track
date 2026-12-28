@@ -77,25 +77,34 @@ jobs:
         if: steps.check.outputs.stale == 'true'
         with:
           config-name: release-drafter.yml
+          # Works out the list and saves nothing. The script below saves the
+          # draft once, so written notes are never replaced by the bare list.
+          dry-run: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/checkout@v7
         if: steps.check.outputs.stale == 'true'
 
+      # A failure here is reported by the script, which still has to save the
+      # plain list when there are no notes yet.
       - name: Install Claude Code
         if: steps.check.outputs.stale == 'true'
+        continue-on-error: true
         run: npm install --global @anthropic-ai/claude-code@2
 
-      # If this fails the drafter's plain list is still in the draft, and the
-      # next merge or daily run tries again. Without the secret (a fork) it only warns.
+      # If Claude fails, the notes already in the draft stay and the next merge
+      # or daily run tries again. Without the secret (a fork) it warns and saves
+      # the plain list.
       # The token is a Claude subscription's, from `claude setup-token`, and
       # lasts a year. Don't add ANTHROPIC_API_KEY: that is billed per token.
-      - name: Write the notes with Claude
+      - name: Write the notes with Claude and save the draft
         if: steps.check.outputs.stale == 'true'
-        run: python3 scripts/write_release_notes.py "$RELEASE_ID"
+        run: python3 scripts/write_release_notes.py
         env:
-          RELEASE_ID: ${{ steps.drafter.outputs.id }}
+          DRAFTED_BODY: ${{ steps.drafter.outputs.body }}
+          DRAFTED_NAME: ${{ steps.drafter.outputs.name }}
+          DRAFTED_TAG: ${{ steps.drafter.outputs.tag_name }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
