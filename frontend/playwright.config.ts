@@ -116,12 +116,12 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      testIgnore: /instantReplay\.spec\.ts/,
+      testIgnore: /instantReplay.*\.spec\.ts/,
       dependencies: ['setup'],
     },
     {
       name: 'replay',
-      testMatch: /instantReplay\.spec\.ts/,
+      testMatch: /instantReplay.*\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
       fullyParallel: false,
       dependencies: ['setup'],
