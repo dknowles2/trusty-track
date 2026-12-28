@@ -21,8 +21,8 @@ cd "$(dirname "$0")/.."
 
 OUT="${1:-dist}"
 
-# `mkdocs` is on PATH in the Cloudflare Pages build image (pip installs it from
-# docs/requirements.txt); locally it lives in the uv environment. Scoped to
+# Use `mkdocs` if it is already on PATH (an activated venv, say). Otherwise,
+# as on Cloudflare Pages, which installs only uv, run it through uv. Scoped to
 # the `docs` dependency group rather than a bare `uv run`, which would sync
 # the default `dev` group back in and hide a plugin missing from `docs`
 # alone — the masking #468 closed. In CI's Docs Build job the venv holds only
