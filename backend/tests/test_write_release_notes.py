@@ -73,37 +73,90 @@ def test_ordinary_notes_pass():
     notes_script.check_notes("## Race day\n\n- **Faster** (#1, #2)", [1, 2])
 
 
-@pytest.mark.parametrize(
-    ("second_read", "writes"),
-    [
-        ({"draft": True, "body": DRAFTED}, True),
-        ({"draft": False, "body": DRAFTED}, False),
-        ({"draft": True, "body": "edited by hand"}, False),
-    ],
-)
-def test_a_release_that_moved_meanwhile_is_left_alone(monkeypatch, second_read, writes):
-    reads = [{"draft": True, "body": DRAFTED}, second_read]
-    written = []
-
-    def fake_gh(*_, stdin=None):
-        if stdin is None:
-            return reads.pop(0)
-        written.append(json.loads(stdin)["body"])
-        return {}
-
-    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
-    monkeypatch.setattr(notes_script, "gh", fake_gh)
-    monkeypatch.setattr(notes_script, "fetch_pull_requests", lambda *_: [])
-    monkeypatch.setattr(notes_script, "ask_claude", lambda _: "Better photos (#1463)")
-    notes_script.run("7", dry_run=False)
-    assert bool(written) is writes
+def test_the_list_survives_a_round_trip():
+    body = notes_script.compose("Hello.", DRAFTED)
+    assert notes_script.listed_in(body) == DRAFTED.strip()
+    assert notes_script.listed_in(DRAFTED) == DRAFTED
 
 
-def test_without_a_key_the_list_stands(monkeypatch, capsys):
-    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
-    monkeypatch.setattr("sys.argv", ["write_release_notes.py", "7"])
-    assert notes_script.main() == 0
+WRITTEN = {"id": 7, "draft": True, "tag_name": "v2", "body": "Old\n\n## All changes\n"}
+PLAIN = {**WRITTEN, "body": DRAFTED}
+PUBLISHED = {**WRITTEN, "draft": False}
+
+
+@pytest.fixture
+def release_run(monkeypatch):
+    """Runs the script against the releases seen before and after Claude."""
+
+    def go(before, after, notes="Better photos (#1463)", token="t"):
+        reads, writes = [before, after], []
+
+        def fake_gh(*args, stdin=None):
+            if stdin is None:
+                return reads.pop(0)
+            writes.append((args[1], args[2], json.loads(stdin)))
+            return {}
+
+        def fake_claude(_):
+            if notes is None:
+                raise notes_script.NotesError("limit reached")
+            return notes
+
+        monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+        monkeypatch.setenv("DRAFTED_BODY", DRAFTED)
+        monkeypatch.setenv("DRAFTED_NAME", "Trusty Track v2")
+        monkeypatch.setenv("DRAFTED_TAG", "v2")
+        monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", token)
+        monkeypatch.setattr("sys.argv", ["write_release_notes.py"])
+        monkeypatch.setattr(notes_script, "gh", fake_gh)
+        monkeypatch.setattr(notes_script, "fetch_pull_requests", lambda *_: [])
+        monkeypatch.setattr(notes_script, "ask_claude", fake_claude)
+        return notes_script.main(), writes
+
+    return go
+
+
+def test_the_draft_is_saved_once_with_its_tag(release_run):
+    code, writes = release_run([WRITTEN], [WRITTEN])
+    assert code == 0
+    [(method, path, sent)] = writes
+    assert (method, path) == ("PATCH", "repos/o/r/releases/7")
+    # Left out, GitHub would drop the draft's tag.
+    assert (sent["tag_name"], sent["name"]) == ("v2", "Trusty Track v2")
+    assert sent["body"].startswith("Better photos (#1463)\n\n## All changes")
+
+
+def test_the_first_draft_after_a_release_is_created(release_run):
+    older = {**PUBLISHED, "tag_name": "v1"}
+    code, writes = release_run([older], [older])
+    assert code == 0
+    [(method, path, sent)] = writes
+    assert (method, path, sent["draft"]) == ("POST", "repos/o/r/releases", True)
+
+
+def test_a_failure_keeps_the_notes_already_there(release_run):
+    assert release_run([WRITTEN], [WRITTEN], notes=None) == (1, [])
+
+
+@pytest.mark.parametrize("before", [[PLAIN], []])
+def test_a_failure_with_no_notes_yet_saves_the_list(release_run, before):
+    code, writes = release_run(before, before, notes=None)
+    assert code == 1
+    assert [sent["body"] for _, _, sent in writes] == [DRAFTED]
+
+
+def test_without_a_token_the_list_is_saved(release_run, capsys):
+    code, writes = release_run([PLAIN], [PLAIN], token="")
+    assert code == 0
+    assert [sent["body"] for _, _, sent in writes] == [DRAFTED]
     assert "::warning::" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "after", [[{**WRITTEN, "body": "edited by hand"}], [PUBLISHED], []]
+)
+def test_a_release_that_moved_meanwhile_is_left_alone(release_run, after):
+    assert release_run([WRITTEN], after) == (0, [])
 
 
 def test_claude_runs_on_the_subscription_with_no_tools(monkeypatch):

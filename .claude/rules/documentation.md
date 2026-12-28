@@ -218,9 +218,11 @@ equivalent under `/docs/`, keeping the query and fragment. Links to the old
 address exist in earlier releases' READMEs and in search results, and neither
 can be edited. `.github/workflows/docs.yml` publishes it and nothing else.
 
-**`docs/requirements.txt` and the `docs` dependency group must agree.**
-Cloudflare Pages builds with pip and reads the file; CI and a local `uv run
-mkdocs` read the group. `mkdocs-callouts` is a plugin `mkdocs.yml` loads and was
+**The `docs` dependency group is the only list of what the site build needs.**
+Cloudflare Pages, CI and a local build all install it from `uv.lock`; Pages'
+build command is `pip install uv && bash scripts/build_site.sh`, set in its
+dashboard rather than here. Don't add a `docs/requirements.txt` back beside it.
+`mkdocs-callouts` is a plugin `mkdocs.yml` loads and was
 in `dev` and only in `dev`, so `uv sync --only-group docs` produced an
 environment that could not build the site — which worked for anybody who had run
 a full sync and for nobody else.

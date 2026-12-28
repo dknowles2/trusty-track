@@ -14,5 +14,5 @@
             ]
         }
     },
-    "postCreateCommand": "pip install -r backend/pyproject.toml"
+    "postCreateCommand": "pip install uv && uv sync"
 }
