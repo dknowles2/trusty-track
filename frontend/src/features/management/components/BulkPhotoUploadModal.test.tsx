@@ -17,11 +17,20 @@
 
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Provider } from 'urql';
 import { fromValue, never } from 'wonka';
 import BulkPhotoUploadModal from './BulkPhotoUploadModal';
 import { AlertProvider } from '../../../context/AlertContext';
+
+beforeEach(() => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
+});
 
 const RACERS = [
     { id: 1, first_name: 'Alex', last_name: 'Rivera', car_number: 3 },
