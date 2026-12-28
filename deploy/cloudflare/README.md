@@ -39,9 +39,13 @@ Pick this repository, and set:
 | Setting | Value |
 | --- | --- |
 | Production branch | `release` |
-| Build command | `pip install -r docs/requirements.txt && bash scripts/build_site.sh` |
+| Build command | `pip install uv && bash scripts/build_site.sh` |
 | Build output directory | `dist` |
 | Root directory | *(leave blank — the repository root)* |
+
+The build command installs only uv. `build_site.sh` finds no `mkdocs` on PATH
+and runs it from the `docs` dependency group in `pyproject.toml`, at the
+versions `uv.lock` pins, so there is no second dependency list to keep in step.
 
 Add one environment variable, **`PYTHON_VERSION` = `3.12`**. Without it the
 build image picks its own, and mkdocs-material's floor moves faster than the

@@ -59,8 +59,8 @@ dev = [
 # only in `dev`, which worked for anybody who had run a full `uv sync` and for
 # nobody else.
 #
-# Keep `docs/requirements.txt` in step: Cloudflare Pages builds
-# trusty-track.com with pip and reads that file rather than this one.
+# Cloudflare Pages builds trusty-track.com from this group too, through
+# `scripts/build_site.sh`, at the versions `uv.lock` pins.
 docs = [
     "mkdocs-material",
     "mkdocs-callouts>=1.16.1",
