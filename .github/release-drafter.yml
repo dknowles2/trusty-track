@@ -8,9 +8,11 @@
 #
 # `release-drafter.yml` keeps a rolling draft up to date on every push to main,
 # so the pull requests the next release will carry are always visible. That
-# list is the starting point for the notes, not the notes: the body is
-# re-rendered from this template on every run, so write the real notes into
-# the draft on GitHub once the last change has merged, and then tag.
+# list is the starting point for the notes, not the notes: in the same run,
+# `scripts/write_release_notes.py` has Claude write readable ones above it. It
+# finds the pull requests by `change-template` below, so keep the two in step.
+# The body is re-rendered from this template on every run, so make any edits by
+# hand once the last change has merged and its run has finished, and then tag.
 # `release.yml` adopts the draft as it stands — it does not run the drafter
 # again, precisely so those notes survive — sets its tag and title, attaches
 # the installers, and publishes it. The drafter only runs at tag time when
