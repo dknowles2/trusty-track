@@ -202,7 +202,9 @@ def run(release_id: str, dry_run: bool) -> None:
     if not current["draft"] or current["body"] != drafted:
         print("The release changed while the notes were written; leaving it alone.")
         return
-    gh("-X", "PATCH", path, "--input", "-", stdin=json.dumps({"body": body}))
+    # GitHub resets a draft's tag to `untagged-…` when an update leaves it out.
+    update = {"tag_name": current["tag_name"], "body": body}
+    gh("-X", "PATCH", path, "--input", "-", stdin=json.dumps(update))
     print(f"Wrote notes covering {len(numbers)} pull requests.")
 
 
