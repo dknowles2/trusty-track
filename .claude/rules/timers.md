@@ -44,7 +44,7 @@ Two things worth knowing before editing a profile:
 
 Three things about the proxy walk:
 
-- **The port is reopened only when the framing changes.** With the profiles we ship that is once, since everything probeable is 9600 8-N-1; the check is on the framing rather than the profile so that a 1200-baud probeable profile would still work. Reopening is the failure-prone half, and it lives in `SerialProxyContext.tsx`: `close()` will not resolve while a reader holds the lock, so the read loop has to be cancelled first — and that ending has to be told apart from the device being unplugged, since one reopens and the other hangs the WebSocket up.
+- **The port is reopened only when the framing changes.** Candidates are grouped by framing, so for the profiles we ship it opens once for the 9600 8-N-1 group and reopens only if it has to try Derby Magic at 19200 8-N-1; checking framing rather than profile means any other probeable framing works the same way. Reopening is the failure-prone half, and it lives in `SerialProxyContext.tsx`: `close()` will not resolve while a reader holds the lock, so the read loop has to be cancelled first — and that ending has to be told apart from the device being unplugged, since one reopens and the other hangs the WebSocket up.
 - **Bytes arriving while probing never reach the manager.** They are answers to *other* profiles' probes, and would go through the wrong matchers and past acknowledgement matching that never asked for them.
 - **An identified device goes straight to IDLE**, through `TimerManager.adopt_profile` — `adopt`'s reasoning with no port to hand over. The fallback path uses the ordinary `handle_connect`, because there nothing has identified itself.
 
