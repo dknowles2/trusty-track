@@ -142,3 +142,15 @@ def test_windows_build_signs_executable_and_installer():
 
     assert 'Invoke-CodeSign "$ExeDir\\trustytrack-server.exe"' in text
     assert 'Invoke-CodeSign "$InstallerSrc"' in text
+
+
+def test_run_server_disables_uvicorn_default_log_config():
+    """Frozen Windows builds (`console=False`) have `sys.stderr is None`.
+
+    Uvicorn's default `LOGGING_CONFIG` instantiates `DefaultFormatter`, which
+    calls `sys.stderr.isatty()` and crashes at startup on every Windows
+    install unless `log_config=None` is passed.
+    """
+    run_server = (PACKAGING / "run_server.py").read_text(encoding="utf-8")
+
+    assert "log_config=None" in run_server

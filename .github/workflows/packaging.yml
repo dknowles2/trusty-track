@@ -89,6 +89,58 @@ jobs:
         env:
           APPLE_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
 
+      # Building and signing proves the bundle is well-formed; starting it
+      # proves PyInstaller did not drop a runtime import, hardened-runtime
+      # entitlements allow Python to run, Alembic migrations succeed on a
+      # fresh DB, and the bundled frontend is actually served.
+      - name: Smoke test the app bundle
+        run: |
+          DATA_DIR="$(mktemp -d)"
+          # TRUSTYTRACK_MDNS=off: CI runners have no LAN to advertise on, and
+          # macOS 15+ blocks mDNS multicast behind an interactive Local Network
+          # privacy prompt that nothing on a headless runner can dismiss.
+          PORT=18080 TRUSTYTRACK_DATA_DIR="$DATA_DIR" TRUSTYTRACK_MDNS=off \
+            packaging/dist/TrustyTrack.app/Contents/MacOS/trustytrack-server &
+          PID=$!
+          cleanup() {
+            kill "$PID" 2>/dev/null || true
+            wait "$PID" 2>/dev/null || true
+            rm -rf "$DATA_DIR"
+          }
+          trap cleanup EXIT
+
+          HEALTH=""
+          for i in $(seq 1 30); do
+            if ! kill -0 "$PID" 2>/dev/null; then
+              echo "ERROR: trustytrack-server exited before becoming healthy" >&2
+              break
+            fi
+            if HEALTH=$(curl -fsSk --max-time 2 https://127.0.0.1:18080/health 2>/dev/null); then
+              echo "Health: $HEALTH"
+              break
+            fi
+            sleep 2
+          done
+
+          if [[ -z "$HEALTH" ]]; then
+            echo "ERROR: macOS app never answered /health" >&2
+            for log in \
+              "$HOME/Library/Application Support/TrustyTrack/server.log" \
+              "/tmp/trustytrack_startup_error.log" \
+              "$HOME/trusty_error.log"; do
+              if [[ -f "$log" ]]; then
+                echo "--- $log ---" >&2
+                cat "$log" >&2
+              fi
+            done
+            exit 1
+          fi
+
+          HTML=$(curl -fsSk --max-time 5 https://127.0.0.1:18080/)
+          grep -qi "<html" <<<"$HTML" \
+            || { echo "ERROR: / did not return HTML (frontend/dist missing?)" >&2; exit 1; }
+          echo "macOS app smoke test passed."
+
   windows:
     name: Windows Installer
     runs-on: windows-latest
@@ -124,6 +176,84 @@ jobs:
         run: |
           ls dist/TrustyTrack-*-setup.exe
           test -f packaging/dist/TrustyTrack/trustytrack-server.exe
+
+      # Run the actual Inno Setup installer silently, then launch the installed
+      # executable and verify /health and / (frontend HTML). This proves the
+      # installer lays down the right binary, PyInstaller did not drop a runtime
+      # import, TLS + migrations succeed, and the bundled frontend is served.
+      - name: Smoke test the installer and installed app
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Installer = Get-ChildItem "dist\TrustyTrack-*-setup.exe" | Select-Object -First 1
+          if (-not $Installer) { throw "Installer not found" }
+
+          $InstallDir = Join-Path $env:RUNNER_TEMP "trustytrack-install"
+          $DataDir = Join-Path $env:RUNNER_TEMP "trustytrack-data"
+          New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
+
+          $inst = Start-Process -FilePath $Installer.FullName `
+            -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=$InstallDir" `
+            -Wait -PassThru
+          if ($inst.ExitCode -ne 0) {
+            throw "Installer failed with exit code $($inst.ExitCode)"
+          }
+
+          $Exe = Join-Path $InstallDir "trustytrack-server.exe"
+          if (-not (Test-Path $Exe)) {
+            throw "Installed executable not found at $Exe"
+          }
+
+          $env:PORT = "18080"
+          $env:TRUSTYTRACK_DATA_DIR = $DataDir
+          $env:TRUSTYTRACK_MDNS = "off"
+          $proc = Start-Process -FilePath $Exe -PassThru
+          try {
+            $health = $null
+            for ($i = 0; $i -lt 30; $i++) {
+              if ($proc.HasExited) {
+                Write-Host "ERROR: trustytrack-server.exe exited early with code $($proc.ExitCode)"
+                break
+              }
+              # Windows PowerShell 5.1 turns native stderr into a terminating
+              # RemoteException when $ErrorActionPreference is "Stop", even with
+              # 2>$null; relax it around the startup probe.
+              $prevPref = $ErrorActionPreference
+              $ErrorActionPreference = "Continue"
+              $out = & curl.exe -fsSk --max-time 2 https://127.0.0.1:18080/health 2>$null
+              $curlExit = $LASTEXITCODE
+              $ErrorActionPreference = $prevPref
+              if ($curlExit -eq 0 -and $out) {
+                $health = $out
+                Write-Host "Health: $health"
+                break
+              }
+              Start-Sleep -Seconds 2
+            }
+
+            if (-not $health) {
+              foreach ($log in @(
+                (Join-Path $env:APPDATA "TrustyTrack\server.log"),
+                (Join-Path $env:USERPROFILE "trusty_error.log")
+              )) {
+                if (Test-Path $log) {
+                  Write-Host "--- $log ---"
+                  Get-Content $log
+                }
+              }
+              throw "Windows installed app never answered /health"
+            }
+
+            $html = & curl.exe -fsSk --max-time 5 https://127.0.0.1:18080/
+            if ($LASTEXITCODE -ne 0 -or ($html -join "`n") -notmatch "(?i)<html") {
+              throw "/ did not return HTML (frontend/dist missing?)"
+            }
+            Write-Host "Windows installer and app smoke test passed."
+          } finally {
+            if ($proc -and -not $proc.HasExited) {
+              Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            }
+          }
 
       - name: Upload installer
         uses: actions/upload-artifact@v7
