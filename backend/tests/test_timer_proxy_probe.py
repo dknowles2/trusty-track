@@ -22,9 +22,10 @@ from backend.services.timer.state_machine import TimerState
 
 BANNER = b"Copyright (c) Micro Wizard 2002-2009\rK2 Version 2.3A  Serial Number29284\r"
 
-# A second model, so "walks the profiles" is testable at all. Nothing about it
-# is real; the framing differs from the MicroWizard's so that reopening the
-# port is exercised, which no profile we ship currently forces.
+# A second model, so "walks the profiles" across distinct framings is testable
+# without depending on a specific real profile's baud rate. Nothing about it
+# is real; its 1200 7-N-2 framing differs from the MicroWizard's so reopening
+# the port is exercised cleanly.
 OTHER = TimerProfile(
     name="Other Timer",
     key="other",
@@ -162,8 +163,8 @@ async def test_the_port_is_reopened_when_the_framing_changes():
 
 
 async def test_the_port_is_not_reopened_when_the_framing_is_already_right():
-    """Reopening is the expensive, failure-prone part, and with the profiles we
-    ship it is needed exactly once — everything probeable is 9600 8-N-1."""
+    """Reopening is the expensive, failure-prone part — profiles sharing a
+    framing group (such as the 9600 8-N-1 candidates) reuse one open port."""
     quiet = replace(MICROWIZARD, key="quiet", probe=(b"XX",))
     browser = FakeBrowser({b"RV": BANNER})
     session, manager = session_for(browser, [quiet, MICROWIZARD])

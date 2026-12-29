@@ -15,10 +15,10 @@ Three decisions worth knowing:
 
 **The port is reopened only when the framing actually changes.** Reopening is
 the expensive, failure-prone part — the browser has to cancel its reader, close,
-reopen and say so — and with the profiles we ship it is needed exactly once,
-because every device we can probe for runs at 9600 8-N-1. The check is on the
-framing rather than on the profile so that the day a 1200-baud profile becomes
-probeable, it still works.
+reopen and say so — so candidates are grouped by framing and the port is only
+reopened when switching groups (for the profiles we ship, 9600 8-N-1 and Derby
+Magic's 19200 8-N-1). The check is on the framing rather than on the profile so
+that any additional baud rate or framing stays covered automatically.
 
 **Bytes received while probing never reach the manager.** They are answers to
 other profiles' probe commands, and feeding them to a manager that is about to
