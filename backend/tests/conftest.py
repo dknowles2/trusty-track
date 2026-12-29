@@ -66,28 +66,61 @@ SQLALCHEMY_DATABASE_URL = "sqlite:///:memory:"
 
 
 @pytest.fixture(scope="session")
-def engine():
-    return create_engine(
+def _schema_template_conn():
+    """An in-memory SQLite database holding only the empty schema, built once
+    per worker process. Restoring from this via ``sqlite3.Connection.backup``
+    resets every table and autoincrement counter in ~0.1 ms instead of running
+    50+ CREATE/DROP TABLE DDL statements on every test."""
+    template_engine = create_engine(
         SQLALCHEMY_DATABASE_URL,
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+    Base.metadata.create_all(bind=template_engine)
+    raw = template_engine.raw_connection()
+    yield raw.driver_connection
+    raw.close()
+    template_engine.dispose()
+
+
+@pytest.fixture(scope="session")
+def engine(_schema_template_conn):
+    eng = create_engine(
+        SQLALCHEMY_DATABASE_URL,
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    yield eng
+    eng.dispose()
 
 
 @pytest.fixture(scope="function")
-def db_session(engine):
-    """
-    Creates a fresh database schema for each test function over the same
-    in-memory engine, destroys it afterwards.
-    """
-    Base.metadata.create_all(bind=engine)
-    testing_session_local = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-    db = testing_session_local()
-    try:
-        yield db
-    finally:
-        db.close()
-        Base.metadata.drop_all(bind=engine)
+def _lazy_db(engine, _schema_template_conn):
+    """Lazily initializes a clean per-test Session only if the test actually
+    uses the database (directly via ``db_session``/``db`` or indirectly via
+    ``get_db``/``SessionLocal``). Pure unit tests pay zero SQLite cost."""
+    state: dict = {"session": None}
+    session_factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+    def get_session():
+        if state["session"] is None:
+            raw = engine.raw_connection()
+            try:
+                _schema_template_conn.backup(raw.driver_connection)
+            finally:
+                raw.close()
+            state["session"] = session_factory()
+        return state["session"]
+
+    yield get_session
+    if state["session"] is not None:
+        state["session"].close()
+
+
+@pytest.fixture(scope="function")
+def db_session(_lazy_db):
+    """Provides a fresh database session for tests that interact with the DB."""
+    return _lazy_db()
 
 
 # `heat_lanes_stay_in_sync` used to live here: an autouse fixture asserting
@@ -104,16 +137,25 @@ def db_session(engine):
 
 
 @pytest.fixture(scope="function", autouse=True)
-def override_get_db(db_session):
+def override_get_db(request, _lazy_db):
     """
     Automatically overrides the 'get_db' dependency for all tests.
+    Resolves `db_session` up front only when the test (or another fixture like
+    `client` / `db`) already requests it — honoring module-level `db_session`
+    overrides such as `test_subscriptions.py` — and otherwise stays lazy so
+    pure unit tests pay zero SQLite setup cost.
     """
+    eager_session = (
+        request.getfixturevalue("db_session")
+        if "db_session" in request.fixturenames
+        else None
+    )
 
     def _get_db_override():
         try:
-            yield db_session
+            yield eager_session if eager_session is not None else _lazy_db()
         finally:
-            # We don't close here because db_session fixture handles it
+            # We don't close here because db_session / _lazy_db handles it
             pass
 
     auth.pin_rate_limiter.clear()
@@ -124,7 +166,7 @@ def override_get_db(db_session):
 
 
 @pytest.fixture(scope="function", autouse=True)
-def timer_session_factory(db_session, monkeypatch):
+def timer_session_factory(request, _lazy_db, monkeypatch):
     """Point TimerManager's result recording at the test database.
 
     TimerManager records from a background task rather than a request, so it
@@ -133,13 +175,19 @@ def timer_session_factory(db_session, monkeypatch):
     these writes went to a separate, file-backed database that had to be
     created up front by its own session-scoped fixture.
 
-    The returned session ignores close(): the db_session fixture owns its
-    lifetime, and the manager closes the session it is handed.
+    The returned session ignores close(): the db_session / _lazy_db fixture
+    owns its lifetime, and the manager closes the session it is handed.
     """
+    eager_session = (
+        request.getfixturevalue("db_session")
+        if "db_session" in request.fixturenames
+        else None
+    )
 
     class _NonClosingSession:
         def __getattr__(self, name):
-            return getattr(db_session, name)
+            session = eager_session if eager_session is not None else _lazy_db()
+            return getattr(session, name)
 
         def close(self):
             pass
