@@ -49,6 +49,7 @@ import TimerDiagnostics from './features/settings/pages/TimerDiagnostics';
 import ActivityLog from './features/settings/pages/ActivityLog';
 
 import { INITIAL_CONFIG_QUERY, RACE_TERMINOLOGY_QUERY } from './features/core/graphql/queries';
+import { DemoBanner } from './features/core/components/DemoBanner';
 import { DemoSessionGate } from './features/core/components/DemoSessionGate';
 import NotFoundPage from './features/core/components/NotFoundPage';
 import QueryError from './features/core/components/QueryError';
@@ -176,7 +177,13 @@ function DemoSession() {
   const [{ data }] = useQuery<GetInitialConfigStatusQuery, GetInitialConfigStatusQueryVariables>({
     query: INITIAL_CONFIG_QUERY,
   });
-  return <DemoSessionGate enabled={data?.initialConfig?.demoMode ?? false} />;
+  const demoMode = data?.initialConfig?.demoMode ?? false;
+  return (
+    <>
+      <DemoBanner enabled={demoMode} />
+      <DemoSessionGate enabled={demoMode} />
+    </>
+  );
 }
 
 function App() {

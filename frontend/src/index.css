@@ -1334,6 +1334,29 @@ input:checked + .slider:before {
   }
 }
 
+/* The shared public demo's top notice (`DemoBanner`). Uses the warning-strong
+   tokens so every theme — including dark mode — renders it legibly. */
+.demo-banner {
+  background: var(--warning-strong-bg-color);
+  color: var(--warning-strong-color);
+  border-bottom: 1px solid var(--warning-strong-border-color);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.demo-banner-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.45rem 1rem;
+  text-align: center;
+}
+
+.demo-banner-icon {
+  flex-shrink: 0;
+}
+
 /* The demo's idle overlay (`DemoSessionGate`).
    Above the award ceremony's 3000, because it has to cover a projector view
    too — those hide the app's chrome, so there is nothing else left on screen
