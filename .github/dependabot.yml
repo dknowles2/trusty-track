@@ -45,6 +45,11 @@ updates:
       # Drop this once the codegen toolchain supports 17.
       - dependency-name: "graphql"
         versions: ["17.x"]
+      # `@typescript-eslint/eslint-plugin` peer-requires typescript < 6.1.0, so
+      # typescript 7 fails `npm ci` with ERESOLVE. Drop this once
+      # typescript-eslint supports 7.
+      - dependency-name: "typescript"
+        versions: ["7.x"]
 
   - package-ecosystem: "uv"
     directory: "/"
