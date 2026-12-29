@@ -22,7 +22,7 @@ INSTALL_MAC = REPO_ROOT / "docs" / "user" / "install-mac.md"
 def _gatekeeper_section() -> str:
     text = INSTALL_MAC.read_text()
     match = re.search(
-        r"### If you see a Gatekeeper security warning\n(.*?)(?=\n## |\n---)",
+        r"### If you see a Gatekeeper security warning\n(.*?)(?=\n### |\n## |\n---|\Z)",
         text,
         re.S,
     )
@@ -32,6 +32,17 @@ def _gatekeeper_section() -> str:
         "than deleting it"
     )
     return match.group(1)
+
+
+def test_step_3_reflects_signed_and_notarized_releases():
+    text = INSTALL_MAC.read_text()
+    match = re.search(
+        r"## Step 3 — Open Trusty Track\n(.*?)(?=\n## |\n---)", text, re.S
+    )
+    assert match, "Step 3 heading missing from docs/user/install-mac.md"
+    step3 = match.group(1)
+    assert "notarized" in step3.lower()
+    assert "hasn't been code-signed" not in step3
 
 
 def test_the_pre_sequoia_right_click_path_is_labelled():
