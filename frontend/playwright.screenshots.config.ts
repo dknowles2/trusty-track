@@ -5,14 +5,12 @@ import {
     SCREENSHOT_BACKEND_PORT,
     SCREENSHOT_BACKEND_URL,
     SCREENSHOT_DATA_DIR,
-    SCREENSHOT_FRONTEND_PORT,
 } from './e2e/environment';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 // Derived from this checkout rather than fixed: see `e2e/environment.ts`.
 const BACKEND_PORT = SCREENSHOT_BACKEND_PORT;
-const FRONTEND_PORT = SCREENSHOT_FRONTEND_PORT;
 const BACKEND_URL = SCREENSHOT_BACKEND_URL;
 const TEST_DATA_DIR = SCREENSHOT_DATA_DIR;
 
@@ -69,7 +67,7 @@ export default defineConfig({
   // still fails twice.
   retries: process.env.CI ? 1 : 0,
   use: {
-    baseURL: `http://localhost:${FRONTEND_PORT}`,
+    baseURL: BACKEND_URL,
     trace: 'off',
     // Playwright's default action timeout is *no* timeout, so a click on a
     // locator that never appears is bounded only by the whole test's five
@@ -122,8 +120,9 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // Clean data dir then start a fresh backend on an isolated port
-      command: `rm -rf ${TEST_DATA_DIR} && mkdir -p ${TEST_DATA_DIR} && .venv/bin/python -m uvicorn backend.api.main:app --host 127.0.0.1 --port ${BACKEND_PORT}`,
+      // Build the production bundle (<1s), clean the data dir, and start a
+      // fresh backend serving `frontend/dist` directly on an isolated port.
+      command: `(cd frontend && npx vite build) && rm -rf ${TEST_DATA_DIR} && mkdir -p ${TEST_DATA_DIR} && .venv/bin/python -m uvicorn backend.api.main:app --host 127.0.0.1 --port ${BACKEND_PORT}`,
       url: `${BACKEND_URL}/health`,
       reuseExistingServer: false,
       cwd: PROJECT_ROOT,
@@ -138,16 +137,6 @@ export default defineConfig({
         // is arbitrary; what matters is that it never changes. See
         // `backend/demo_seed.py`.
         TRUSTYTRACK_DEMO_SEED: 'trusty-track-docs',
-      },
-    },
-    {
-      // Fresh frontend proxying to the test backend
-      command: `npm run dev -- --port ${FRONTEND_PORT}`,
-      url: `http://localhost:${FRONTEND_PORT}`,
-      reuseExistingServer: false,
-      env: {
-        VITE_BACKEND_URL: BACKEND_URL,
-        VITE_BACKEND_SECURE: 'false',
       },
     },
   ],

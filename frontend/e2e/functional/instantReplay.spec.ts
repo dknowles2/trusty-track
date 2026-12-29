@@ -106,7 +106,7 @@ test('a camera uploads through FakeCamera, and a replays-on display plays the cl
     // the subscription's own opening observation.
     await runHeatToStart(page, timingWarmUp.id);
     await finishHeat(page, timingWarmUp.id);
-    await camera.waitForTimeout(2000);
+    await camera.waitForTimeout(750);
 
     // Second warm-up: the camera now captures and uploads normally (its own
     // `seen` is warm), which produces this race's *first* clip — and a
@@ -116,7 +116,7 @@ test('a camera uploads through FakeCamera, and a replays-on display plays the cl
     await runHeatToStart(page, replayWarmUp.id);
     await finishHeat(page, replayWarmUp.id);
     await waitForClipUpload(page, raceId, replayWarmUp.id, 'spec-camera-playback');
-    await display.waitForTimeout(2000);
+    await display.waitForTimeout(750);
 
     // The heat under test.
     await runHeatToStart(page, underTest.id);
@@ -184,12 +184,12 @@ test('the results-flow overlay shows finish-frame markers, and they are not clic
 
     await runHeatToStart(page, timingWarmUp.id);
     await finishHeat(page, timingWarmUp.id);
-    await camera.waitForTimeout(2000);
+    await camera.waitForTimeout(750);
 
     await runHeatToStart(page, replayWarmUp.id);
     await finishHeat(page, replayWarmUp.id);
     await waitForClipUpload(page, raceId, replayWarmUp.id, 'spec-camera-overlay-marks');
-    await display.waitForTimeout(2000);
+    await display.waitForTimeout(750);
 
     await runHeatToStart(page, underTest.id);
     await finishHeat(page, underTest.id);
@@ -241,7 +241,7 @@ test('a display with replays off never shows the clip', async ({ browser, page }
 
     await runHeatToStart(page, warmUp.id);
     await finishHeat(page, warmUp.id);
-    await camera.waitForTimeout(2000);
+    await camera.waitForTimeout(750);
 
     await runHeatToStart(page, underTest.id);
     await finishHeat(page, underTest.id);
@@ -274,7 +274,7 @@ test('a reconnecting display does not replay a result from before it reloaded', 
 
     await runHeatToStart(page, warmUp.id);
     await finishHeat(page, warmUp.id);
-    await camera.waitForTimeout(2000);
+    await camera.waitForTimeout(750);
 
     await runHeatToStart(page, underTest.id);
     await finishHeat(page, underTest.id);
@@ -286,7 +286,7 @@ test('a reconnecting display does not replay a result from before it reloaded', 
     // Let the clip actually finish uploading and the server settle before
     // reloading — the reconnect has to land *after* the clip already exists,
     // which is the case that must not replay.
-    await display.waitForTimeout(2000);
+    await display.waitForTimeout(750);
 
     // A reload is a fresh subscription: `heatReplay`'s opening payload for
     // this new connection already names the clip that exists right now, and
@@ -342,7 +342,7 @@ test('a clip cut long after the ring has evicted its own opening keyframe still 
     // yet.
     await runHeatToStart(page, camWarmUp.id);
     await finishHeat(page, camWarmUp.id);
-    await camera.waitForTimeout(2000);
+    await camera.waitForTimeout(750);
 
     // Warm-up 2: the camera now captures — this race's first clip, which is
     // exactly what the display's own fresh `heatReplay` subscription reads

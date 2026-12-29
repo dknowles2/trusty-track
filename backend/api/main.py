@@ -784,6 +784,7 @@ graphql_app = GraphQLRouter(
     schema,
     context_getter=get_graphql_context,
     graphql_ide=_GRAPHQL_IDE,
+    allowed_origins=ALLOWED_ORIGINS,
 )
 app.include_router(graphql_app, prefix="/graphql")
 # In production the built frontend sends requests to /api/graphql (the Vite dev

@@ -44,9 +44,110 @@ defaults:
     shell: bash -eo pipefail {0}
 
 jobs:
+  # Classify what changed on a pull request so docs-only, frontend-only, or
+  # backend-only PRs skip irrelevant heavy suites while still reporting green
+  # on every required ruleset check (GitHub treats skipped required jobs as
+  # passing, and the gate jobs below explicitly allow skipped shards when the
+  # corresponding output is `false`). On `push` to `main`, `workflow_dispatch`,
+  # or any change to `.github/workflows/ci.yml` / uncategorized root files,
+  # every suite runs.
+  changes:
+    name: Detect Changed Areas
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      lint: ${{ steps.filter.outputs.lint }}
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      codegen: ${{ steps.filter.outputs.codegen }}
+      docs: ${{ steps.filter.outputs.docs }}
+      e2e: ${{ steps.filter.outputs.e2e }}
+      screenshots: ${{ steps.filter.outputs.screenshots }}
+      docker: ${{ steps.filter.outputs.docker }}
+    steps:
+      - name: Classify changed files
+        id: filter
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python3 - <<'PY'
+          import os, subprocess
+
+          out_path = os.environ["GITHUB_OUTPUT"]
+          keys = ["lint", "backend", "frontend", "codegen", "docs", "e2e", "screenshots", "docker"]
+
+          def write_flags(flags: dict[str, bool]) -> None:
+              with open(out_path, "a") as fh:
+                  for k in keys:
+                      v = "true" if flags[k] else "false"
+                      fh.write(f"{k}={v}\n")
+                      print(f"{k}={v}")
+
+          if os.environ.get("EVENT_NAME") != "pull_request":
+              write_flags({k: True for k in keys})
+              raise SystemExit(0)
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          pr = os.environ["PR_NUMBER"]
+          raw = subprocess.check_output(
+              ["gh", "api", f"repos/{repo}/pulls/{pr}/files", "--paginate", "--jq", ".[].filename"],
+              text=True,
+          )
+          files = [line.strip() for line in raw.splitlines() if line.strip()]
+          if not files:
+              write_flags({k: True for k in keys})
+              raise SystemExit(0)
+
+          flags = {k: False for k in keys}
+          for f in files:
+              if f in (".github/workflows/ci.yml", "pyproject.toml", "uv.lock"):
+                  flags = {k: True for k in keys}
+                  break
+              if f.startswith(("docs/", "www/", ".claude/")) or f in ("mkdocs.yml", "README.md", "CLAUDE.md", "scripts/build_site.sh"):
+                  flags["docs"] = True
+                  continue
+              if f.startswith("backend/tests/"):
+                  flags["lint"] = True
+                  flags["backend"] = True
+                  continue
+              if f.startswith("backend/") or f == "alembic.ini":
+                  flags["lint"] = True
+                  flags["backend"] = True
+                  flags["codegen"] = True
+                  flags["e2e"] = True
+                  flags["screenshots"] = True
+                  flags["docker"] = True
+                  continue
+              if f.startswith("frontend/") or f == ".nvmrc":
+                  flags["frontend"] = True
+                  flags["codegen"] = True
+                  flags["e2e"] = True
+                  flags["screenshots"] = True
+                  flags["docker"] = True
+                  continue
+              if f in ("Dockerfile", ".dockerignore"):
+                  flags["docker"] = True
+                  continue
+              if f.startswith(("scripts/", "packaging/")):
+                  flags["lint"] = True
+                  flags["backend"] = True
+                  continue
+              # Unknown / root file: err on the side of running everything.
+              flags = {k: True for k in keys}
+              break
+
+          write_flags(flags)
+          PY
+
   lint:
     name: Lint & Types
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.lint == 'true'
     steps:
       - uses: actions/checkout@v7
 
@@ -79,6 +180,8 @@ jobs:
   backend-test:
     name: Backend Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -109,6 +212,8 @@ jobs:
   frontend-test:
     name: Frontend Tests
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     steps:
       - uses: actions/checkout@v7
 
@@ -146,6 +251,8 @@ jobs:
   codegen-check:
     name: GraphQL Codegen Up To Date
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.codegen == 'true'
     steps:
       - uses: actions/checkout@v7
 
@@ -179,6 +286,8 @@ jobs:
   docs-build:
     name: Docs Build
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
     steps:
       - uses: actions/checkout@v7
 
@@ -203,6 +312,8 @@ jobs:
   e2e:
     name: End-to-End Run (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -301,6 +412,8 @@ jobs:
   e2e-replay:
     name: End-to-End Replay (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -365,6 +478,8 @@ jobs:
   doc-screenshots:
     name: Doc Screenshots Run (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.screenshots == 'true'
     # For the drift comment below, and nothing else; `contents` stays read.
     permissions:
       contents: read
@@ -689,27 +804,47 @@ jobs:
   # repository settings — and the ruleset goes on gating what it meant to. It
   # must be `if: always()`, or a failed shard skips the gate rather than
   # failing it, and a skipped required check is not a failure.
+  backend-test-gate:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+    needs: [changes, backend-test]
+    if: always()
+    steps:
+      - name: Every Python version passed
+        run: |
+          if [ "${{ needs.changes.result }}" != "success" ]; then exit 1; fi
+          if [ "${{ needs.changes.outputs.backend }}" != "true" ]; then exit 0; fi
+          [ "${{ needs.backend-test.result }}" = "success" ]
+
   e2e-gate:
     name: End-to-End
     runs-on: ubuntu-latest
-    needs: [e2e, e2e-replay]
+    needs: [changes, e2e, e2e-replay]
     if: always()
     steps:
       - name: Every shard passed
-        run: '[ "${{ needs.e2e.result }}" = "success" ] && [ "${{ needs.e2e-replay.result }}" = "success" ]'
+        run: |
+          if [ "${{ needs.changes.result }}" != "success" ]; then exit 1; fi
+          if [ "${{ needs.changes.outputs.e2e }}" != "true" ]; then exit 0; fi
+          [ "${{ needs.e2e.result }}" = "success" ] && [ "${{ needs.e2e-replay.result }}" = "success" ]
 
   doc-screenshots-gate:
     name: Doc Screenshots
     runs-on: ubuntu-latest
-    needs: doc-screenshots
+    needs: [changes, doc-screenshots]
     if: always()
     steps:
       - name: Every shard passed
-        run: '[ "${{ needs.doc-screenshots.result }}" = "success" ]'
+        run: |
+          if [ "${{ needs.changes.result }}" != "success" ]; then exit 1; fi
+          if [ "${{ needs.changes.outputs.screenshots }}" != "true" ]; then exit 0; fi
+          [ "${{ needs.doc-screenshots.result }}" = "success" ]
 
   docker-build:
     name: Docker Build
     runs-on: ubuntu-latest
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
     steps:
       - uses: actions/checkout@v7
 
