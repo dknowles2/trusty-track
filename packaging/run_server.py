@@ -296,11 +296,17 @@ class ServerController:
 
     def start(self) -> None:
         self._notify("starting")
+        # `log_config=None`: `trustytrack.spec` builds with `console=False`,
+        # which leaves `sys.stderr` as `None` on Windows. Uvicorn's default
+        # `LOGGING_CONFIG` instantiates `DefaultFormatter`, which calls
+        # `sys.stderr.isatty()` and crashes on startup with `AttributeError`.
+        # Root logging is already configured above to write to `server.log`.
         config = uvicorn.Config(
             _app,
             host="0.0.0.0",
             port=PORT,
             log_level="info",
+            log_config=None,
             **http_mode.uvicorn_ssl_kwargs(HTTP_ONLY, CERT_PATH, KEY_PATH),
         )
         self._server = uvicorn.Server(config)
