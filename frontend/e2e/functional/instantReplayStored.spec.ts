@@ -112,7 +112,7 @@ test.describe.serial('stored retention and intermission highlights, install-wide
             // anything.
             await runHeatToStart(page, camWarmUp.id);
             await finishHeat(page, camWarmUp.id);
-            await camera.waitForTimeout(2000);
+            await camera.waitForTimeout(750);
 
             await runHeatToStart(page, displayWarmUp.id);
             await finishHeat(page, displayWarmUp.id);
@@ -168,7 +168,7 @@ test.describe.serial('stored retention and intermission highlights, install-wide
 
         await runHeatToStart(page, warmUp.id);
         await finishHeat(page, warmUp.id);
-        await camera.waitForTimeout(2000);
+        await camera.waitForTimeout(750);
 
         await runHeatToStart(page, underTest.id);
         await finishHeat(page, underTest.id);
@@ -205,7 +205,7 @@ test.describe.serial('stored retention and intermission highlights, install-wide
 
             await runHeatToStart(page, camWarmUp.id);
             await finishHeat(page, camWarmUp.id);
-            await camera.waitForTimeout(2000);
+            await camera.waitForTimeout(750);
 
             await runHeatToStart(page, first.id);
             await finishHeat(page, first.id);
@@ -271,7 +271,7 @@ test.describe.serial('stored retention and intermission highlights, install-wide
 
             await runHeatToStart(page, camWarmUp.id);
             await finishHeat(page, camWarmUp.id);
-            await camera.waitForTimeout(2000);
+            await camera.waitForTimeout(750);
 
             await runHeatToStart(page, first.id);
             await finishHeat(page, first.id);
@@ -388,7 +388,7 @@ test.describe.serial('stored retention and intermission highlights, install-wide
 
             await runHeatToStart(page, camWarmUp.id);
             await finishHeat(page, camWarmUp.id);
-            await camera.waitForTimeout(2000);
+            await camera.waitForTimeout(750);
 
             await runHeatToStart(page, displayWarmUp.id);
             await finishHeat(page, displayWarmUp.id);
@@ -501,7 +501,7 @@ test.describe.serial('stored retention and intermission highlights, install-wide
 
             await runHeatToStart(page, warmUp.id);
             await finishHeat(page, warmUp.id);
-            await cameraA.waitForTimeout(2000);
+            await cameraA.waitForTimeout(750);
 
             await runHeatToStart(page, displayWarmUp.id);
             await finishHeat(page, displayWarmUp.id);
@@ -574,7 +574,7 @@ test.describe.serial('stored retention and intermission highlights, install-wide
 
             await runHeatToStart(page, camWarmUp.id);
             await finishHeat(page, camWarmUp.id);
-            await camera.waitForTimeout(2000);
+            await camera.waitForTimeout(750);
 
             await runHeatToStart(page, displayWarmUp.id);
             await finishHeat(page, displayWarmUp.id);

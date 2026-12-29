@@ -52,7 +52,7 @@ test('a heat re-run plays its corrected clip; the identical clip does not replay
     // yet.
     await runHeatToStart(page, camWarmUp.id);
     await finishHeat(page, camWarmUp.id);
-    await camera.waitForTimeout(2000);
+    await camera.waitForTimeout(750);
 
     // Warm-up 2: the camera now captures — this race's first clip, which is
     // exactly what the display's own fresh `heatReplay` subscription reads
@@ -164,12 +164,12 @@ test('a camera captures through the canvas fallback when ?noProcessor=1 forces i
 
     await runHeatToStart(page, camWarmUp.id);
     await finishHeat(page, camWarmUp.id);
-    await camera.waitForTimeout(2000);
+    await camera.waitForTimeout(750);
 
     await runHeatToStart(page, displayWarmUp.id);
     await finishHeat(page, displayWarmUp.id);
     await waitForClipUpload(page, raceId, displayWarmUp.id, 'spec-camera-fallback-forced');
-    await display.waitForTimeout(2000);
+    await display.waitForTimeout(750);
 
     await runHeatToStart(page, underTest.id);
     await finishHeat(page, underTest.id);
@@ -240,12 +240,12 @@ test('a camera captures through the canvas fallback when MediaStreamTrackProcess
 
     await runHeatToStart(page, camWarmUp.id);
     await finishHeat(page, camWarmUp.id);
-    await camera.waitForTimeout(2000);
+    await camera.waitForTimeout(750);
 
     await runHeatToStart(page, displayWarmUp.id);
     await finishHeat(page, displayWarmUp.id);
     await waitForClipUpload(page, raceId, displayWarmUp.id, 'spec-camera-fallback-absent');
-    await display.waitForTimeout(2000);
+    await display.waitForTimeout(750);
 
     await runHeatToStart(page, underTest.id);
     await finishHeat(page, underTest.id);

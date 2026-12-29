@@ -136,37 +136,90 @@ export async function waitForClipUpload(
 }
 
 /**
- * `keepReplays` and its two retention bounds (#177 stage 2) — install-wide,
+ * `keepReplays` and its retention bound (#177 stage 2) — install-wide,
  * shared with every other spec in this run, the same `debugAndThemes.spec.ts`
  * exception this file's own header docs don't otherwise take: each caller
- * restores it afterward. Driven through the real System Settings form
- * (Advanced section, beside Debugging Mode — moved there from Appearance by
- * #1298) rather than a hand-built `updateInitialConfig` call — the form
- * already holds this install's full track list in its own state and resends
- * it unchanged, which is what `InitialConfigInput.tracks` being required (an
- * empty list means "delete every track", not "leave alone") would otherwise
- * make a hand-built payload responsible for getting right.
+ * restores it afterward. Reads the current `initialConfig` (including the
+ * full track list so `updateInitialConfig` preserves every track unchanged)
+ * and updates it directly through GraphQL rather than navigating through
+ * `/system-settings` on every test setup and teardown.
  */
 export async function setKeepReplays(
     page: Page,
     { on, retentionHeats }: { on: boolean; retentionHeats?: number },
 ): Promise<void> {
-    await page.goto('/system-settings');
-    await page.getByTestId('settings-nav-advanced').click();
-    const checkbox = page.getByLabel('Keep replay clips');
-    if (on) {
-        if (!(await checkbox.isChecked())) await checkbox.check();
-        // The retention box only renders while the checkbox is on — fill it
-        // (or clear it, for "no bound") while it is actually on screen.
-        await page.getByLabel('Keep the last').fill(retentionHeats !== undefined ? String(retentionHeats) : '');
-    } else if (await checkbox.isChecked()) {
-        // Clear the bound while the field is still visible, before
-        // unchecking hides it — otherwise a stale number lingers in this
-        // install's own saved state with nothing on screen to show it.
-        await page.getByLabel('Keep the last').fill('');
-        await checkbox.uncheck();
-    }
-    await page.getByRole('button', { name: 'Save Settings' }).click();
-    await expect(page.getByText('Settings saved')).toBeVisible();
+    const { initialConfig } = await gql<{
+        initialConfig: {
+            organizationName: string | null;
+            tracks: {
+                id: number;
+                name: string;
+                laneCount: number;
+                lengthFeet: number | null;
+                timerType: string;
+                serialPort: string | null;
+                timerProfile: string | null;
+                remoteStartInstalled: boolean;
+                reverseLanes: boolean;
+                scaleRatio: number;
+                showScaleSpeed: boolean;
+                laneColors: string[];
+            }[];
+        };
+    }>(
+        page,
+        `query IRReadInitialConfig {
+            initialConfig {
+                organizationName
+                tracks {
+                    id
+                    name
+                    laneCount
+                    lengthFeet
+                    timerType
+                    serialPort
+                    timerProfile
+                    remoteStartInstalled
+                    reverseLanes
+                    scaleRatio
+                    showScaleSpeed
+                    laneColors
+                }
+            }
+        }`,
+    );
+
+    const hasRetention = on && retentionHeats !== undefined;
+    await gql(
+        page,
+        `mutation IRSetKeepReplays($config: InitialConfigInput!) {
+            updateInitialConfig(config: $config) {
+                keepReplays
+                replayRetentionHeats
+            }
+        }`,
+        {
+            config: {
+                organizationName: initialConfig.organizationName ?? 'Test Pack',
+                tracks: initialConfig.tracks.map((t) => ({
+                    id: t.id,
+                    name: t.name,
+                    laneCount: t.laneCount,
+                    lengthFeet: t.lengthFeet,
+                    timerType: t.timerType,
+                    serialPort: t.serialPort,
+                    timerProfile: t.timerProfile,
+                    remoteStartInstalled: t.remoteStartInstalled,
+                    reverseLanes: t.reverseLanes,
+                    scaleRatio: t.scaleRatio,
+                    showScaleSpeed: t.showScaleSpeed,
+                    laneColors: t.laneColors,
+                })),
+                keepReplays: on,
+                replayRetentionHeats: hasRetention ? retentionHeats : null,
+                clearReplayRetentionHeats: !hasRetention,
+            },
+        },
+    );
 }
 
