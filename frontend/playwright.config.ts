@@ -5,7 +5,6 @@ import {
     FUNCTIONAL_BACKEND_PORT,
     FUNCTIONAL_BACKEND_URL,
     FUNCTIONAL_DATA_DIR,
-    FUNCTIONAL_FRONTEND_PORT,
 } from './e2e/environment';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -18,7 +17,6 @@ const PROJECT_ROOT = path.resolve(__dirname, '..');
 // start and the other silently deleting its database. See
 // `e2e/environment.ts`.
 const BACKEND_PORT = FUNCTIONAL_BACKEND_PORT;
-const FRONTEND_PORT = FUNCTIONAL_FRONTEND_PORT;
 const BACKEND_URL = FUNCTIONAL_BACKEND_URL;
 const TEST_DATA_DIR = FUNCTIONAL_DATA_DIR;
 
@@ -44,7 +42,7 @@ export default defineConfig({
   // rather than slow.
   timeout: 120000,
   use: {
-    baseURL: `http://localhost:${FRONTEND_PORT}`,
+    baseURL: BACKEND_URL,
     trace: 'on-first-retry',
   },
   // `setup` configures the install and every test waits for it — see
@@ -127,13 +125,16 @@ export default defineConfig({
       dependencies: ['setup'],
     },
   ],
-  // A real backend, not mocked GraphQL. The mocks this replaces were written
-  // before the normalized cache landed (#12) and answered without `__typename`,
-  // which graphcache cannot store — so the page rendered nothing and the only
-  // functional test failed, unnoticed, because nothing ran it.
+  // A real backend serving the built production bundle (`frontend/dist`), not
+  // mocked GraphQL and not Vite's dev server. Building `dist` with Vite 8
+  // takes <1s and eliminates 150+ unbundled ESM module transforms per page
+  // load as well as the Vite dev proxy hop that contended under load (#1205,
+  // #1212). FastAPI mounts `frontend/dist` automatically when it exists at
+  // startup — the same way Docker, desktop installers, and Pi serve the app.
   webServer: [
     {
       command:
+        `(cd frontend && npx vite build) && ` +
         `rm -rf ${TEST_DATA_DIR} && mkdir -p ${TEST_DATA_DIR} && ` +
         `uv run uvicorn backend.api.main:app --host 127.0.0.1 --port ${BACKEND_PORT}`,
       url: `${BACKEND_URL}/health`,
@@ -142,15 +143,6 @@ export default defineConfig({
       env: {
         TRUSTYTRACK_DATA_DIR: TEST_DATA_DIR,
         PYTHONPATH: PROJECT_ROOT,
-      },
-    },
-    {
-      command: `npm run dev -- --port ${FRONTEND_PORT}`,
-      url: `http://localhost:${FRONTEND_PORT}`,
-      reuseExistingServer: false,
-      env: {
-        VITE_BACKEND_URL: BACKEND_URL,
-        VITE_BACKEND_SECURE: 'false',
       },
     },
   ],
