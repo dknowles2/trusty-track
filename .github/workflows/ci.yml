@@ -804,6 +804,18 @@ jobs:
   # repository settings — and the ruleset goes on gating what it meant to. It
   # must be `if: always()`, or a failed shard skips the gate rather than
   # failing it, and a skipped required check is not a failure.
+  backend-test-gate:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+    needs: [changes, backend-test]
+    if: always()
+    steps:
+      - name: Every Python version passed
+        run: |
+          if [ "${{ needs.changes.result }}" != "success" ]; then exit 1; fi
+          if [ "${{ needs.changes.outputs.backend }}" != "true" ]; then exit 0; fi
+          [ "${{ needs.backend-test.result }}" = "success" ]
+
   e2e-gate:
     name: End-to-End
     runs-on: ubuntu-latest
