@@ -19,7 +19,7 @@ updates:
     directory: "/frontend"
     schedule:
       interval: "daily"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
     cooldown:
       default-days: 7
     # A major version arrives on its own, never in the group. Batching them
@@ -28,6 +28,11 @@ updates:
     # TypeScript 7 together, and graphql 17 is rejected outright by the
     # codegen preset — so eleven harmless updates could not land either.
     groups:
+      # Batch security updates into one PR so a wave of advisories does not
+      # open 5+ simultaneous PRs and saturate the 20-runner Actions queue.
+      frontend-security:
+        applies-to: security-updates
+        patterns: ["*"]
       # Everything that is not React or the build tool, in one PR. Those two
       # move the app enough to deserve their own.
       frontend:
@@ -55,10 +60,13 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 3
     cooldown:
       default-days: 7
     groups:
+      backend-security:
+        applies-to: security-updates
+        patterns: ["*"]
       backend:
         patterns: ["*"]
         update-types: ["minor", "patch"]
