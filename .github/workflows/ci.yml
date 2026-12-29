@@ -122,17 +122,22 @@ jobs:
         run: npm ci
         working-directory: frontend
 
-      - name: Lint
-        run: npm run lint
+      # Both trees: `tsconfig.json` covers `src` only, so `typecheck` checks
+      # `tsconfig.e2e.json` as well. Run ESLint and tsc concurrently on this
+      # 4-core runner while buffering output so their logs never interleave.
+      - name: Lint and typecheck
         working-directory: frontend
-
-      # Both trees: `tsconfig.json` covers `src` only, so the end-to-end
-      # specs were never type-checked. That is how a `BACKEND_URL` that no
-      # longer existed reached a run — eslint does not resolve names, and the
-      # only thing that noticed was fifty-six failing browser tests.
-      - name: Typecheck
-        run: npm run typecheck
-        working-directory: frontend
+        run: |
+          npm run lint > /tmp/frontend-lint.log 2>&1 &
+          p_lint=$!
+          npm run typecheck > /tmp/frontend-typecheck.log 2>&1 &
+          p_tsc=$!
+          rc=0
+          wait "$p_lint" || rc=$?
+          cat /tmp/frontend-lint.log
+          wait "$p_tsc" || rc=$?
+          cat /tmp/frontend-typecheck.log
+          exit "$rc"
 
       - name: Run tests
         run: npm test -- --run
