@@ -191,8 +191,8 @@ out of the untested column.
 Most people never touch this. Leave **Timer Model** on *Detect automatically*.
 Pick one yourself only when:
 
-- **Yours is the NewBold family** — it never announces itself, so the picker
-  marks it *must be chosen*.
+- **Yours is the NewBold family or a FastTrack P-series** — neither answers a
+  probe command, so the picker marks them *must be chosen*.
 - **You would rather the app did not send its short "who are you?" question**
   to whatever is plugged in.
 
