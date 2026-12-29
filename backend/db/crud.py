@@ -4190,7 +4190,7 @@ def auto_number_racers(
             models.Racer.car_number.isnot(None),
         )
         .all()
-        if rid not in being_numbered
+        if rid not in being_numbered and num is not None
     }
 
     if race.car_numbering_strategy == models.CarNumberingStrategy.GLOBAL:
