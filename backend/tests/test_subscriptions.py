@@ -159,7 +159,7 @@ async def test_race_state_changed_subscription_emits_event(db_session) -> None:
             asyncio.gather(_subscribe_task(), _publish_task()),
             timeout=2.0,
         )
-    except asyncio.TimeoutError:
+    except TimeoutError:
         pytest.fail("Subscription did not receive an event within 2 seconds")
     finally:
         schema_mod.pubsub = original_pubsub
@@ -257,7 +257,7 @@ async def test_races_changed_subscription_forwards_the_signal() -> None:
             asyncio.gather(_subscribe_task(), _publish_task()),
             timeout=2.0,
         )
-    except asyncio.TimeoutError:
+    except TimeoutError:
         pytest.fail("racesChanged did not receive a signal within 2 seconds")
     finally:
         schema_mod.pubsub = original_pubsub

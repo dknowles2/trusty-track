@@ -82,10 +82,10 @@ install_system_packages() {
     # Check Python version
     PYTHON_VERSION=$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
     info "Python version: $PYTHON_VERSION"
-    if python3 -c 'import sys; exit(0 if sys.version_info >= (3,10) else 1)'; then
+    if python3 -c 'import sys; exit(0 if sys.version_info >= (3,11) else 1)'; then
         success "Python version OK"
     else
-        error "Trusty Track requires Python 3.10 or higher. Found $PYTHON_VERSION"
+        error "Trusty Track requires Python 3.11 or higher. Found $PYTHON_VERSION"
     fi
 
     install_node

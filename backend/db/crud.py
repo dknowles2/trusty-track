@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import random
 from collections.abc import Iterable, Sequence
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import case, func
@@ -47,7 +47,7 @@ def stamp_recorded(heat: models.Heat, heat_lanes: Sequence[lanes.Lane]) -> None:
     deliberately does not.
     """
     if lanes.has_results(heat_lanes):
-        heat.recorded_at = datetime.now(timezone.utc).isoformat()
+        heat.recorded_at = datetime.now(UTC).isoformat()
     else:
         heat.recorded_at = None
 
@@ -766,9 +766,7 @@ def start_intermission(
             raise ValueError("Highlights need at least one stored clip from this race.")
     _write_intermission_state(
         race,
-        intermission.start(
-            duration_seconds, label, datetime.now(timezone.utc), highlights
-        ),
+        intermission.start(duration_seconds, label, datetime.now(UTC), highlights),
     )
     db.commit()
     db.refresh(race)
@@ -782,9 +780,7 @@ def extend_intermission(db: Session, race_id: int, seconds: int) -> models.Race:
         raise ValueError("Race not found")
     _write_intermission_state(
         race,
-        intermission.extend(
-            _intermission_state(race), seconds, datetime.now(timezone.utc)
-        ),
+        intermission.extend(_intermission_state(race), seconds, datetime.now(UTC)),
     )
     db.commit()
     db.refresh(race)
@@ -797,7 +793,7 @@ def pause_intermission(db: Session, race_id: int) -> models.Race:
     if race is None:
         raise ValueError("Race not found")
     _write_intermission_state(
-        race, intermission.pause(_intermission_state(race), datetime.now(timezone.utc))
+        race, intermission.pause(_intermission_state(race), datetime.now(UTC))
     )
     db.commit()
     db.refresh(race)
@@ -811,7 +807,7 @@ def resume_intermission(db: Session, race_id: int) -> models.Race:
         raise ValueError("Race not found")
     _write_intermission_state(
         race,
-        intermission.resume(_intermission_state(race), datetime.now(timezone.utc)),
+        intermission.resume(_intermission_state(race), datetime.now(UTC)),
     )
     db.commit()
     db.refresh(race)
@@ -4661,7 +4657,7 @@ def create_free_race_heat(
     permanently unrecordable, since ``recordFreeRaceResult`` only discovers
     it afterwards through ``validate_lane_replacement``.
     """
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     race = db.query(models.Race).filter(models.Race.id == race_id).first()
     if race is None:
@@ -4705,7 +4701,7 @@ def create_free_race_heat(
         round_id=None,
         kind=models.HeatKind.FREE,
         heat_number=_next_free_heat_number(db, race_id),
-        created_at=datetime.now(timezone.utc).isoformat(),
+        created_at=datetime.now(UTC).isoformat(),
     )
     set_heat_lanes(heat, lane_assignments)
     db.add(heat)
@@ -4887,7 +4883,7 @@ def create_run_off_heat(
         settles_round_id=settles_round_id,
         kind=models.HeatKind.RUN_OFF,
         heat_number=_next_run_off_heat_number(db, race_id),
-        created_at=datetime.now(timezone.utc).isoformat(),
+        created_at=datetime.now(UTC).isoformat(),
     )
     set_heat_lanes(heat, assignments)
     db.add(heat)
@@ -5431,7 +5427,7 @@ def cast_vote(db: Session, award_id: int, racer_id: int, ballot_key: str) -> str
             award_id=award_id,
             racer_id=racer_id,
             ballot_key=ballot_key,
-            cast_at=datetime.now(timezone.utc).isoformat(),
+            cast_at=datetime.now(UTC).isoformat(),
         )
     )
     try:
@@ -5679,7 +5675,7 @@ def record_audit(
     an entry that rolls back with the operation it was describing is missing
     exactly when it is wanted.
     """
-    at = datetime.now(timezone.utc).isoformat()
+    at = datetime.now(UTC).isoformat()
     row = models.AuditEntry(
         at=at,
         action=action,

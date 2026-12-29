@@ -9,7 +9,7 @@ Verifies that:
 4. Races without master_running_order renumber only pending heats.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy.orm import Session
@@ -66,7 +66,7 @@ def _create_heat(
     lane_assignments: list[lanes.Lane],
     recorded: bool = False,
 ) -> models.Heat:
-    recorded_at = datetime.now(timezone.utc).isoformat() if recorded else None
+    recorded_at = datetime.now(UTC).isoformat() if recorded else None
     heat = models.Heat(
         race_id=race.id,
         round_id=round_obj.id,

@@ -15,8 +15,8 @@ elif ! command -v python3 &> /dev/null; then
     exit 1
 else
     PYTHON_VERSION=$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
-    if ! python3 -c 'import sys; exit(0 if sys.version_info >= (3, 10) else 1)'; then
-        echo "Error: Trusty Track requires Python 3.10 or higher. Found $PYTHON_VERSION"
+    if ! python3 -c 'import sys; exit(0 if sys.version_info >= (3, 11) else 1)'; then
+        echo "Error: Trusty Track requires Python 3.11 or higher. Found $PYTHON_VERSION"
         exit 1
     fi
 fi

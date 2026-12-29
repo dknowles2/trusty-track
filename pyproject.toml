@@ -25,7 +25,7 @@ dependencies = [
     "zeroconf>=0.140",
 ]
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 
 [dependency-groups]
 dev = [
@@ -77,11 +77,11 @@ testpaths = ["backend/tests"]
 addopts = "-n auto"
 
 [tool.mypy]
-# No `python_version`. Pinning it to the 3.10 floor makes mypy parse every
-# third-party stub under 3.10 rules, and numpy's use `type` statements, which
+# No `python_version`. Pinning it to the 3.11 floor makes mypy parse every
+# third-party stub under 3.11 rules, and numpy's use `type` statements, which
 # are 3.12 syntax — the check dies before reaching our code. The floor is
 # covered where it belongs anyway: ruff's `target-version` for syntax, and a
-# real 3.10 job in CI that runs the tests.
+# real 3.11 job in CI that runs the tests.
 #
 # SQLAlchemy, Strawberry and Pillow are typed; pyserial and pillow-heif are not.
 ignore_missing_imports = true
@@ -106,14 +106,16 @@ warn_return_any = true
 
 [tool.ruff]
 line-length = 88
-target-version = "py310"
+target-version = "py311"
 # Design notes, not source. `ruff format` reformats Python blocks inside
 # Markdown, which would rewrite records of decisions already taken.
 extend-exclude = ["docs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "UP", "B", "C4", "SIM", "ARG"]
-ignore = []
+# UP042 (`(str, Enum)` -> `StrEnum`) changes `str(member)` from `Cls.NAME` to
+# the value, which is an unsafe runtime behavior change for existing enums.
+ignore = ["UP042"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.params.Depends", "fastapi.Query", "fastapi.params.Query", "fastapi.File", "fastapi.params.File", "fastapi.Form", "fastapi.params.Form", "fastapi.Body", "fastapi.params.Body"]

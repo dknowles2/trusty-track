@@ -4,13 +4,13 @@ Complements `test_intermission.py`, which drives the same rule through
 `crud` and the GraphQL mutations end to end.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from backend.domain import intermission
 
-NOW = datetime(2026, 9, 2, 12, 0, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 9, 2, 12, 0, 0, tzinfo=UTC)
 
 
 def test_no_intermission_resolves_inactive():

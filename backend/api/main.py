@@ -15,7 +15,7 @@ import urllib.parse
 import uuid
 import weakref
 from contextlib import asynccontextmanager, suppress
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -1267,7 +1267,7 @@ async def timer_test_report(
 
     report = {
         "app_version": app_version,
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "track": {
             "id": track_id,
             "name": track.name if track else None,
