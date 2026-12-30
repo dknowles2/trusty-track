@@ -325,6 +325,16 @@ class Organization(Base):
     replay_retention_heats: Mapped[int | None] = mapped_column(Integer, nullable=True)
     replay_retention_mb: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
+    # Anonymous usage statistics (#1540). Enabled by default once first-run
+    # setup completes, with an explicit opt-out in Initial Setup and System
+    # Settings. `telemetry_install_id` is a random local UUIDv4 cleared on
+    # opt-out; `telemetry_last_sent_at` is an ISO 8601 UTC timestamp string.
+    telemetry_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=true()
+    )
+    telemetry_install_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    telemetry_last_sent_at: Mapped[str | None] = mapped_column(String, nullable=True)
+
     races: Mapped[list["Race"]] = relationship("Race", back_populates="organization")
 
 

@@ -2077,6 +2077,7 @@ dependencies = [
     { name = "alembic" },
     { name = "cryptography" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "pillow" },
@@ -2093,7 +2094,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "httpx" },
     { name = "markdown" },
     { name = "mkdocs-callouts" },
     { name = "mkdocs-material" },
@@ -2115,6 +2115,7 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.16.5" },
     { name = "cryptography" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "numpy" },
     { name = "pillow" },
     { name = "pillow-heif" },
@@ -2130,7 +2131,6 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "httpx" },
     { name = "markdown" },
     { name = "mkdocs-callouts", specifier = ">=1.16.1" },
     { name = "mkdocs-material" },

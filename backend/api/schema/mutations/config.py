@@ -13,6 +13,7 @@ from ..common import (
     _apply_name_display,
     _apply_pins,
     _apply_replay_retention,
+    _apply_telemetry,
     _apply_terminology,
     _apply_themes,
     _chosen_profile_for,
@@ -23,6 +24,7 @@ from ..common import (
     _replay_status_kwargs,
     _revalidate_timers,
     _start_backend_direct_pkg,
+    _telemetry_status_kwargs,
     _terminology_status_kwargs,
     _validation_sentence,
 )
@@ -52,6 +54,10 @@ class InitialConfigMutations:
         _apply_terminology(organization, config)
         db.commit()
         db.refresh(organization)
+
+        reporter = info.context.get("telemetry_reporter")
+        if reporter is not None and organization.telemetry_enabled:
+            reporter.trigger_now()
 
         # Register a TimerManager for each newly created track so that
         # prepare_heat works immediately without requiring a server restart.
@@ -93,6 +99,7 @@ class InitialConfigMutations:
             **_terminology_status_kwargs(organization),
             **_name_display_status_kwargs(organization),
             **_replay_status_kwargs(organization),
+            **_telemetry_status_kwargs(organization),
         )
 
 
@@ -226,12 +233,18 @@ class ConfigMutations:
             crud.update_organization(db, organization, config.organization_name)
             db.refresh(organization)
 
+        was_telemetry_enabled = bool(organization and organization.telemetry_enabled)
         if organization:
             _apply_pins(organization, config)
             _apply_terminology(organization, config)
             _apply_name_display(organization, config)
             _apply_replay_retention(organization, config)
+            _apply_telemetry(organization, config)
             db.commit()
+            if config.telemetry_enabled is False:
+                reporter = info.context.get("telemetry_reporter")
+                if reporter is not None:
+                    reporter.cancel_inflight()
 
         # Tracks are matched to database rows by id, not by list position
         # (#318): the form can reorder or remove a track from the middle of
@@ -390,6 +403,15 @@ class ConfigMutations:
         db.commit()
         tracks = crud.get_tracks(db)
 
+        reporter = info.context.get("telemetry_reporter")
+        if (
+            reporter is not None
+            and organization is not None
+            and config.telemetry_enabled is True
+            and not was_telemetry_enabled
+        ):
+            reporter.trigger_now()
+
         # Notify active races
         race = db.query(models.Race).first()
         if race:
@@ -416,6 +438,7 @@ class ConfigMutations:
             **_terminology_status_kwargs(organization),
             **_name_display_status_kwargs(organization),
             **_replay_status_kwargs(organization),
+            **_telemetry_status_kwargs(organization),
         )
 
     @strawberry.mutation
@@ -457,6 +480,7 @@ class ConfigMutations:
             **_terminology_status_kwargs(organization),
             **_name_display_status_kwargs(organization),
             **_replay_status_kwargs(organization),
+            **_telemetry_status_kwargs(organization),
         )
 
     @strawberry.mutation
@@ -504,4 +528,5 @@ class ConfigMutations:
             **_terminology_status_kwargs(organization),
             **_name_display_status_kwargs(organization),
             **_replay_status_kwargs(organization),
+            **_telemetry_status_kwargs(organization),
         )

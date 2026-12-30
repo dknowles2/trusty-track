@@ -34,6 +34,7 @@ from backend.api.main import app, get_db
 from backend.db import crud, schemas
 from backend.db.database import DATA_DIR, UPLOAD_DIR, Base
 from backend.services import discovery
+from backend.services import telemetry as telemetry_service
 from backend.services.timer import probe
 
 #: Read back from the module rather than recomputed, so there is one answer to
@@ -258,6 +259,19 @@ def no_real_mdns(monkeypatch):
         )
 
     monkeypatch.setattr(discovery, "Zeroconf", refuse)
+
+
+@pytest.fixture(scope="function", autouse=True)
+def no_real_telemetry(monkeypatch):
+    """The suite never sends real outbound usage statistics HTTP requests."""
+
+    async def refuse(*_args, **_kwargs):
+        raise AssertionError(
+            "a test tried to send a real telemetry HTTP request; "
+            "pass a fake sender or httpx.MockTransport instead"
+        )
+
+    monkeypatch.setattr(telemetry_service, "send_snapshot", refuse)
 
 
 @pytest.fixture(autouse=True)

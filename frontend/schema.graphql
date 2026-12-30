@@ -396,6 +396,7 @@ input InitialConfigInput {
   replayRetentionMb: Int = null
   clearReplayRetentionHeats: Boolean! = false
   clearReplayRetentionMb: Boolean! = false
+  telemetryEnabled: Boolean = null
 }
 
 type InitialConfigStatus {
@@ -426,6 +427,9 @@ type InitialConfigStatus {
   keepReplays: Boolean!
   replayRetentionHeats: Int
   replayRetentionMb: Int
+  telemetryEnabled: Boolean!
+  telemetryLastSentAt: String
+  telemetryEnvDisabled: Boolean!
 }
 
 type Intermission {
@@ -622,6 +626,7 @@ type Query {
   tracks: [Track!]!
   organizations: [Organization!]!
   initialConfig: InitialConfigStatus!
+  telemetryPreview: String!
   rounds(raceId: Int!): [Round!]!
   advancementStatus(raceId: Int!, roundId: Int!): AdvancementStatus!
   freeRaceHeats(raceId: Int!, limit: Int! = 10): [FreeRaceHeat!]!
