@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import typing
+import uuid
 from typing import Any
 
 import pillow_heif
@@ -15,6 +16,7 @@ from backend.api.loaders import RequestLoaders
 from backend.db import crud, models
 from backend.domain import audit
 from backend.domain import name_display as domain_name_display
+from backend.domain import telemetry as domain_telemetry
 from backend.domain import terminology as domain_terminology
 from backend.services.timer.devices.base import TimerProfile
 from backend.services.timer.manager import TimerManager, device_for
@@ -321,6 +323,19 @@ def _replay_status_kwargs(organization: Any) -> dict[str, Any]:
     }
 
 
+def _telemetry_status_kwargs(organization: Any) -> dict[str, Any]:
+    """Telemetry opt-out state and last-sent timestamp for `InitialConfigStatus`."""
+    return {
+        "telemetry_enabled": (
+            bool(organization.telemetry_enabled) if organization is not None else True
+        ),
+        "telemetry_last_sent_at": (
+            organization.telemetry_last_sent_at if organization is not None else None
+        ),
+        "telemetry_env_disabled": domain_telemetry.env_disabled(),
+    }
+
+
 def _photo_field_updates(
     prefix: str, url: str | None, original: str | None, edit: str | None
 ) -> dict[str, str | None]:
@@ -583,6 +598,23 @@ def _apply_replay_retention(organization: Any, config: "InitialConfigInput") -> 
         organization.replay_retention_mb = None
     elif config.replay_retention_mb is not None:
         organization.replay_retention_mb = config.replay_retention_mb
+
+
+def _apply_telemetry(organization: Any, config: "InitialConfigInput") -> None:
+    """Apply anonymous usage statistics opt-out setting on updates (#1540).
+
+    Opting out clears `telemetry_install_id` so re-enabling later starts with
+    a fresh anonymous identifier. Initial creation is handled atomically in
+    `crud.create_initial_config`.
+    """
+    if config.telemetry_enabled is None:
+        return
+    organization.telemetry_enabled = config.telemetry_enabled
+    if config.telemetry_enabled:
+        if not organization.telemetry_install_id:
+            organization.telemetry_install_id = str(uuid.uuid4())
+    else:
+        organization.telemetry_install_id = None
 
 
 def _apply_terminology(organization: Any, config: "InitialConfigInput") -> None:

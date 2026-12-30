@@ -61,6 +61,7 @@ from backend.domain import replays as domain_replays
 from backend.services import backup, discovery, network, printables
 from backend.services import displays as displays_service
 from backend.services import replays as replays_service
+from backend.services import telemetry as telemetry_service
 from backend.services.image_processing import (
     UnreadableImageError,
     store_uploaded_image,
@@ -223,6 +224,7 @@ async def close_all_timer_ws(
 # follows. Module-level, the same shape as `TIMER_MANAGERS`, so the shutdown
 # half of the lifespan below can find what to unregister.
 MDNS_RESPONDER: discovery.MdnsResponder | None = None
+TELEMETRY_REPORTER: telemetry_service.TelemetryReporter | None = None
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -453,7 +455,25 @@ async def lifespan(_app: FastAPI):
     except Exception as e:
         logger.error("Could not start mDNS advertising: %s", e)
 
+    global TELEMETRY_REPORTER
+    try:
+        TELEMETRY_REPORTER = telemetry_service.TelemetryReporter(
+            SessionLocal,
+            mdns_active_fn=lambda: MDNS_RESPONDER is not None,
+            http_only_fn=lambda: (
+                os.getenv("TRUSTYTRACK_HTTP_ONLY", "").strip().lower()
+                in ("1", "true", "yes", "on")
+            ),
+        )
+        TELEMETRY_REPORTER.start()
+    except Exception as e:
+        logger.error("Could not start telemetry reporter: %s", e)
+
     yield
+
+    if TELEMETRY_REPORTER:
+        await TELEMETRY_REPORTER.stop()
+        TELEMETRY_REPORTER = None
 
     # Snapshot and clear TIMER_MANAGERS before awaiting close/stop so no
     # concurrent WebSocket can attach to a stopping manager.
@@ -768,6 +788,7 @@ async def get_graphql_context(
         # sets it after this function is first defined but before any real
         # request can arrive.
         "mdns_hostname": MDNS_RESPONDER.hostname if MDNS_RESPONDER else None,
+        "telemetry_reporter": TELEMETRY_REPORTER,
         "loaders": RequestLoaders(db),
         # Managers created mid-request (e.g. by createTrack) need a factory for
         # their own background writes; tests override this.

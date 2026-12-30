@@ -103,6 +103,7 @@ export type InitialConfigInput = {
   racingGroupSingular?: string | null | undefined;
   replayRetentionHeats?: number | null | undefined;
   replayRetentionMb?: number | null | undefined;
+  telemetryEnabled?: boolean | null | undefined;
   tracks: Array<TrackInput>;
   vehicleArtworkKey?: string | null | undefined;
   vehiclePlural?: string | null | undefined;

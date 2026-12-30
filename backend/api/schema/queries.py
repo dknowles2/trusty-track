@@ -1,3 +1,5 @@
+import json
+import os
 import typing
 from typing import Any
 
@@ -12,6 +14,7 @@ from backend.domain import scenes as domain_scenes
 from backend.domain.schedulers import SCHEDULERS
 from backend.services import displays as displays_service
 from backend.services import network
+from backend.services import telemetry as telemetry_service
 from backend.services.timer.devices import ALL_PROFILES
 
 from .common import (
@@ -19,6 +22,7 @@ from .common import (
     _name_display_status_kwargs,
     _replay_status_kwargs,
     _require_operator_role,
+    _telemetry_status_kwargs,
     _terminology_status_kwargs,
 )
 from .enums import AuditCategoryEnum
@@ -387,6 +391,7 @@ class Query:
                 **_terminology_status_kwargs(organization),
                 **_name_display_status_kwargs(organization),
                 **_replay_status_kwargs(organization),
+                **_telemetry_status_kwargs(organization),
             )
         # Reported on the unconfigured branch too. A demo seeds itself before
         # it serves, so this is only reachable if seeding failed — and a first
@@ -401,7 +406,31 @@ class Query:
             **_terminology_status_kwargs(None),
             **_name_display_status_kwargs(None),
             **_replay_status_kwargs(None),
+            **_telemetry_status_kwargs(None),
         )
+
+    @strawberry.field
+    def telemetry_preview(self, info: Info) -> str:
+        """Exact JSON snapshot this install sends (or would send) (#1540).
+
+        Operator-only so audience displays cannot query install configuration.
+        During Initial Setup (before any operator PIN exists), callers resolve
+        as OPERATOR so the preview modal works before the first save.
+        """
+        _require_operator_role(info)
+        http_only = os.getenv("TRUSTYTRACK_HTTP_ONLY", "").strip().lower() in (
+            "1",
+            "true",
+            "yes",
+            "on",
+        )
+        snapshot = telemetry_service.build_snapshot(
+            info.context["db"],
+            mdns_active=bool(info.context.get("mdns_hostname")),
+            http_only=http_only,
+            preview_only=True,
+        )
+        return json.dumps(snapshot, indent=2)
 
     @strawberry.field
     def rounds(self, info: Info, race_id: int) -> list[Round]:

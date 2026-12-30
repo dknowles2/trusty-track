@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import random
+import uuid
 from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 from typing import Any
@@ -860,6 +861,13 @@ def create_initial_config(
     # state (#552), so there is no clear flag to carry here.
     if config.name_display is not None:
         organization.name_display = config.name_display
+    # Anonymous usage statistics (#1540): persisted atomically before the
+    # first commit so an explicit opt-out is never committed as True.
+    telemetry_on = (
+        True if config.telemetry_enabled is None else config.telemetry_enabled
+    )
+    organization.telemetry_enabled = telemetry_on
+    organization.telemetry_install_id = str(uuid.uuid4()) if telemetry_on else None
     db.add(organization)
 
     # Create Tracks
