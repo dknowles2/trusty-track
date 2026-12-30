@@ -132,7 +132,7 @@ preview that has a name and drops the rest.
 Two consequences worth knowing:
 
 - **A docs fix waits for the next release.** If one cannot wait — a wrong
-  download link, say — `git push --force origin v1.2.3:release` from any
+  download link, say — `git push --force origin 2026.12.0:release` from any
   checkout moves the site to that tag by hand; the next release's own push
   supersedes it. Do not push `main` there: that is the state this exists to
   keep off the site.

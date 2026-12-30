@@ -1462,7 +1462,7 @@ export default function SystemConfig() {
           {/* Built from the git hash, so it changes on every commit. The
               documentation screenshots hide it by this test id, the same one
               the navigation bar's stamp carries. */}
-          <span data-testid="app-version">Trusty Track v{data?.initialConfig?.version || '0.0.0'}</span> &bull;
+          <span data-testid="app-version">Trusty Track {data?.initialConfig?.version || '0.0.0'}</span> &bull;
           <a
             href="https://github.com/dknowles2/trusty-track"
             target="_blank"

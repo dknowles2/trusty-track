@@ -440,7 +440,7 @@ export default function Navigation() {
               block with nothing else in the header at that size — "GitHub"
               read as a label floating below the header's own baseline in
               every screenshot (#946). Both are still reachable: the System
-              Settings footer carries "Trusty Track v… • GitHub", and the
+              Settings footer carries "Trusty Track … • GitHub", and the
               mobile drawer's own footer keeps its version stamp. */}
           {!isMobile && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexShrink: 0 }}>
@@ -665,7 +665,7 @@ export default function Navigation() {
                   data-testid="app-version"
                   style={{ marginTop: '0.8rem', textAlign: 'center', fontSize: '0.75rem', color: 'var(--text-faint-color)' }}
                 >
-                  v{version}
+                  {version}
                 </div>
               </div>
             </div>

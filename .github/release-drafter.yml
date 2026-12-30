@@ -6,9 +6,10 @@
 # below are the existing repository labels, so a note lands in a section
 # because somebody labelled the PR, not because of anything it says.
 #
-# `release-drafter.yml` keeps a rolling draft up to date on every push to main,
-# so the pull requests the next release will carry are always visible. That
-# list is the starting point for the notes, not the notes: in the same run,
+# `release-drafter.yml` keeps a rolling draft up to date on every push to main
+# and on the daily schedule (picking up Dependabot auto-merges and rolling the
+# CalVer month forward even when no PRs have merged). That list is the starting
+# point for the notes, not the notes: in the same run,
 # `scripts/write_release_notes.py` has Claude write readable ones above it and
 # saves the draft (the drafter itself only does a dry run there). It
 # finds the pull requests by `change-template` below, so keep the two in step.
@@ -19,8 +20,8 @@
 # the installers, and publishes it. The drafter only runs at tag time when
 # there is no draft to adopt.
 
-name-template: "Trusty Track v$RESOLVED_VERSION"
-tag-template: "v$RESOLVED_VERSION"
+name-template: "Trusty Track $RESOLVED_VERSION"
+tag-template: "$RESOLVED_VERSION"
 
 # Uncategorized pull requests are rendered first, with no heading of their own.
 # That is deliberate rather than a gap: an unlabelled PR here is a change to
@@ -31,7 +32,7 @@ template: |
 
   $CHANGES
 
-  **Full changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...v$RESOLVED_VERSION
+  **Full changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_VERSION
 
 categories:
   - title: "Bug fixes"
@@ -74,23 +75,10 @@ change-title-escapes: '\<*_&`@'
 
 no-changes-template: "- No changes"
 
-# Only the label decides the bump. There is no `breaking` label in this
-# repository, so a major version is a deliberate act by whoever cuts the tag —
-# which is what `tag-template` is for; this only suggests the draft's name.
-version-resolver:
-  minor:
-    labels:
-      - enhancement
-      - architecture
-  patch:
-    labels:
-      - bug
-      - documentation
-      - dependencies
-      - performance
-      - security
-      - tech-debt
-  default: patch
+# Version numbers follow CalVer (`YYYY.M.PATCH`, no `v` prefix, no leading zero
+# on the month) and are computed by `scripts/next_calver.py` in
+# `.github/workflows/release-drafter.yml`, which passes the result via the
+# action's `version` input rather than using SemVer label bumps.
 
 # Titles here are prose, not conventional commits, so most PRs match nothing
 # and stay uncategorized — which is the headline list above. These three

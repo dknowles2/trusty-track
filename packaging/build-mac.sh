@@ -70,7 +70,7 @@ fi
 VERSION=$("$VENV/bin/python" -c \
     "from backend.version import __version__; print(__version__)" \
     2>/dev/null || echo "0.0.0")
-echo "Building Trusty Track v$VERSION for macOS..."
+echo "Building Trusty Track $VERSION for macOS..."
 
 # 2. Build the frontend
 echo "Building frontend..."
