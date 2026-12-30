@@ -16,11 +16,17 @@
   "triggers": {
     "crons": ["0 * * * *"]
   },
+  "routes": [
+    {
+      "pattern": "stats.trusty-track.com",
+      "custom_domain": true
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "trusty-track-stats",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+      "database_id": "495c05ae-e244-4b56-824f-584c8991b32d"
     }
   ]
 }
