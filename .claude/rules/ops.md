@@ -153,7 +153,7 @@ Every one of those is the existing "show an IP instead" fallback — exactly
 what stage 3 (below) leans on.
 
 **The suite must never multicast on the real network.** `conftest.py`'s
-autouse `no_real_mdns` replaces the module-level `Zeroconf` name
+autouse `no_real_mdns` replaces the module-level `AsyncZeroconf` name
 `discovery.py` resolves at call time (not a bound default argument — see
 `start()`'s own docstring for why that distinction matters) with something
 that raises, the same shape `no_real_serial_ports` uses for

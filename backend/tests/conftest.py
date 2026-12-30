@@ -252,13 +252,13 @@ def no_real_mdns(monkeypatch):
     ordinary machine on which mDNS declined to register.
     """
 
-    def refuse() -> discovery.Zeroconf:
+    def refuse() -> discovery.AsyncZeroconf:
         raise AssertionError(
-            "a test tried to construct a real Zeroconf(); pass a fake "
+            "a test tried to construct a real AsyncZeroconf(); pass a fake "
             "zeroconf_factory to discovery.start() instead"
         )
 
-    monkeypatch.setattr(discovery, "Zeroconf", refuse)
+    monkeypatch.setattr(discovery, "AsyncZeroconf", refuse)
 
 
 @pytest.fixture(scope="function", autouse=True)
