@@ -123,9 +123,12 @@ class TestDescribe:
         assert audit.describe(_entry(action="deleteRound")) == "Deleted a round"
 
     def test_an_unlisted_action_falls_back_to_its_own_name(self):
-        """Rather than a table of 48 entries that goes stale. The fallback has
-        to be readable, which is what this pins."""
-        assert audit.describe(_entry(action="bulkAutoNumber")) == "Bulk auto number"
+        """A future action not yet in `ACTION_PHRASES` falls back to its own
+        name split into readable words."""
+        assert (
+            audit.describe(_entry(action="someFutureMutation"))
+            == "Some future mutation"
+        )
 
     def test_a_refusal_says_so(self):
         # "The tablet at the check-in desk tried to delete a round" is the most

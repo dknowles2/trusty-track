@@ -293,7 +293,7 @@ export default function AwardCeremony() {
     };
   }, []);
 
-  if (!raceId || isNaN(id)) return <div>Invalid Race ID</div>;
+  if (!raceId || isNaN(id)) return <div>Race not found.</div>;
 
   // The break screen takes this route over exactly like every other display
   // (#592, #1072) — a break is a fact about the race, not about which

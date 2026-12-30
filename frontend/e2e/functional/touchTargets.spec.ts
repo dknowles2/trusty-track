@@ -172,7 +172,7 @@ test.describe('touch targets on a touchscreen (#1146)', () => {
         await page.goto(`/race/${raceId}/control/race`);
         await page.waitForLoadState('networkidle');
 
-        const reRun = page.getByRole('button', { name: /Re-Run/ }).first();
+        const reRun = page.getByRole('button', { name: /Re-run/ }).first();
         await expect(reRun).toBeVisible();
         const reRunBox = await roundedBox(reRun);
         expect(reRunBox).not.toBeNull();

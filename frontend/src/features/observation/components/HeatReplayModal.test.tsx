@@ -61,7 +61,7 @@ describe('HeatReplayModal', () => {
   it('says so plainly when the clip it was showing has since been removed', () => {
     render(<HeatReplayModal isOpen onClose={vi.fn()} heatLabel="Heat 5" clips={[]} />);
 
-    expect(screen.getByText('No clip is available for this heat any more.')).toBeInTheDocument();
+    expect(screen.getByText('No clip is available for this heat anymore.')).toBeInTheDocument();
     expect(screen.queryByTestId('replay-video')).toBeNull();
   });
 

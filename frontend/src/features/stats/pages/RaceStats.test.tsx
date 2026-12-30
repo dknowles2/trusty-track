@@ -188,7 +188,7 @@ describe('loading, error and empty states', () => {
                 </Routes>
             </MemoryRouter>
         );
-        expect(screen.getByText('Invalid Race ID')).toBeInTheDocument();
+        expect(screen.getByText('Race not found.')).toBeInTheDocument();
     });
 
     it('asks the operator to complete heats rather than showing empty sections', () => {
@@ -252,7 +252,7 @@ describe('per-racer stats: sorting', () => {
     // "Std Dev" is unique to this table — the lane-fairness table above it
     // also has a column that starts with "Avg".
     function racerTable() {
-        return screen.getByRole('columnheader', { name: /Std Dev/ }).closest('table')!;
+        return screen.getByRole('columnheader', { name: /Consistency/ }).closest('table')!;
     }
 
     it('sorts by mean time ascending by default', () => {
@@ -346,7 +346,7 @@ describe('CSV exports', () => {
         expect(downloadCsv).toHaveBeenCalledTimes(1);
         const [filename, rows] = (downloadCsv as any).mock.calls[0];
         expect(filename).toBe(filenameFor('This Derby', 'racer-stats'));
-        expect(rows[0]).toEqual(['Car #', 'First Name', 'Last Name', 'Den', 'Heats', 'Min (s)', 'Avg (s)', 'Max (s)', 'Std Dev']);
+        expect(rows[0]).toEqual(['Car #', 'First Name', 'Last Name', 'Den', 'Heats', 'Min (s)', 'Avg (s)', 'Max (s)', 'Consistency']);
         expect(rows[1]).toEqual([3, 'Ada', 'Lovelace', 'Wolves', 4, 3.1, 3.5, 3.9, 0.3]);
     });
 });
@@ -401,7 +401,7 @@ describe('highlights', () => {
         expect(screen.getByText('Round 1, Heat 5')).toBeInTheDocument();
 
         expect(screen.getByText('Closest Race')).toBeInTheDocument();
-        expect(screen.getByText('Δ 0.014s')).toBeInTheDocument();
+        expect(screen.getByText('By 0.014s')).toBeInTheDocument();
         // No globalHeatNumber on this one — falls back to the round-local number.
         expect(screen.getByText('Round 2, Heat 1')).toBeInTheDocument();
     });

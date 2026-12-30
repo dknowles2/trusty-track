@@ -59,7 +59,7 @@ test('the score cell of row 1 is on screen with no scrolling needed, on a 390px 
     // this width, in that order — dropped, not merely scrolled out of
     // reach. `getByRole('columnheader', ...)` excludes anything
     // `display: none`, so these being unreachable here is the assertion.
-    await expect(page.getByRole('columnheader', { name: 'Avatar' })).toHaveCount(0);
+    await expect(page.getByRole('columnheader', { name: 'Photo' })).toHaveCount(0);
     await expect(page.getByRole('columnheader', { name: 'Den' })).toHaveCount(0);
     await expect(page.getByRole('columnheader', { name: 'Heats' })).toHaveCount(0);
 

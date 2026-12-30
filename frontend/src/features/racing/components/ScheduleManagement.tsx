@@ -305,7 +305,7 @@ function computeHeatRowState(
         : !isOperator
           ? NEEDS_OPERATOR_PIN_MESSAGE
           : "";
-  const runLabel = isRunning ? '...' : (isSkipped && !hasRecordedTimes) ? 'Run' : isCompleted ? 'Re-Run' : 'Run';
+  const runLabel = isRunning ? '...' : (isSkipped && !hasRecordedTimes) ? 'Run' : isCompleted ? 'Re-run' : 'Run';
 
   return {
     lanes,
@@ -1236,7 +1236,7 @@ export const ScheduleManagement: React.FC<ScheduleManagementProps> = ({
                 onClick={() => setIsWizardOpen(true)}
                 style={{ background: 'var(--success-accent-color)', display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '12px 24px' }}
             >
-                <Icon path={mdiAutoFix} size={0.9} /> Start Round Creation Wizard
+                <Icon path={mdiAutoFix} size={0.9} /> Start Race Schedule Wizard
             </button>
             <div style={{ marginTop: '15px', fontSize: '0.8rem' }}>
                 or <button onClick={() => setIsModalOpen(true)} style={{ background: 'none', border: 'none', color: 'var(--scouting-blue)', textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>manually add a single round</button>
@@ -1396,7 +1396,7 @@ export const ScheduleManagement: React.FC<ScheduleManagementProps> = ({
                             whiteSpace: 'nowrap',
                           }}
                         >
-                          Line-up out of date
+                          Lineup out of date
                         </span>
                       )}
                       {contestedRoundIds?.has(Number(roundId)) && (
@@ -1439,7 +1439,7 @@ export const ScheduleManagement: React.FC<ScheduleManagementProps> = ({
                         // any tie by picking.
                         <span
                           data-testid={`pinned-field-badge-${roundId}`}
-                          title="This line-up was chosen by hand, not computed from the standings — it will not change as more results come in."
+                          title="This lineup was chosen by hand, not computed from the standings — it will not change as more results come in."
                           style={{
                             fontSize: '0.8rem',
                             fontWeight: 600,
@@ -1470,7 +1470,7 @@ export const ScheduleManagement: React.FC<ScheduleManagementProps> = ({
                               : `Show ${roundHeats[0]?.roundName || `Round ${roundNum}`} as a chart`
                           }
                           data-testid={`chart-toggle-${roundId}`}
-                          title="A record of who beat whom, wave by wave — not a bracket. The next wave isn't drawn until this one is scored."
+                          title="A record of who beat whom, set by set — not a bracket. The next set isn't drawn until this one is scored."
                           style={{
                             padding: '6px 16px',
                             fontSize: '0.85rem',
@@ -1518,7 +1518,7 @@ export const ScheduleManagement: React.FC<ScheduleManagementProps> = ({
                           onClick={() => onUnpinRoundField(Number(roundId))}
                           className="secondary-btn"
                           disabled={generating || reordering || operatorDisabled}
-                          title={operatorTitle || "Let the standings choose this round's line-up again"}
+                          title={operatorTitle || "Let the standings choose this round's lineup again"}
                           data-testid={`unpin-field-btn-${roundId}`}
                           style={{
                             padding: '6px 16px',

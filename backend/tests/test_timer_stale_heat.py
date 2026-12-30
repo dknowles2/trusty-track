@@ -170,7 +170,7 @@ async def test_a_deleted_heat_does_not_wedge_the_timer(db: Session):
     status = mgr.status()
     assert status.state == TimerState.IDLE.value
     assert status.active_heat_id is None
-    assert status.last_error and "no longer exists" in status.last_error
+    assert status.last_error and "active heat was deleted" in status.last_error.lower()
 
 
 @pytest.mark.anyio
@@ -231,7 +231,10 @@ async def test_a_reused_heat_id_does_not_take_the_results(db: Session):
     )
     status = mgr.status()
     assert status.state == TimerState.IDLE.value
-    assert status.last_error and "changed while it was armed" in status.last_error
+    assert (
+        status.last_error
+        and "lane assignments for this heat changed" in status.last_error.lower()
+    )
 
 
 @pytest.mark.anyio
@@ -428,7 +431,7 @@ class TestProactiveDisarm:
         status = mgr.status()
         assert status.state == TimerState.IDLE.value
         assert status.active_heat_id is None
-        assert status.last_error and "disarmed" in status.last_error
+        assert status.last_error and "timer has been cleared" in status.last_error
 
     def test_deleting_the_armed_heat_disarms_it(self, client, db: Session, registry):
         race, r1, _ = _setup(db, "deleted", extra_round=False)
@@ -448,7 +451,9 @@ class TestProactiveDisarm:
 
         status = mgr.status()
         assert status.state == TimerState.IDLE.value
-        assert status.last_error and "no longer exists" in status.last_error
+        assert (
+            status.last_error and "active heat was deleted" in status.last_error.lower()
+        )
 
     def test_deleting_a_racer_disarms_a_stale_heat(self, client, db: Session, registry):
         """`deleteRacer` rebuilds an unraced round's heats through
@@ -535,7 +540,9 @@ class TestProactiveDisarm:
 
         status = mgr.status()
         assert status.state == TimerState.IDLE.value
-        assert status.last_error and "no longer exists" in status.last_error
+        assert (
+            status.last_error and "active heat was deleted" in status.last_error.lower()
+        )
 
     def test_an_untouched_heat_stays_armed(self, client, db: Session, registry):
         """The guard must not disarm the operator mid-race for no reason."""

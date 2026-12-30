@@ -59,7 +59,7 @@ test('populateRace: the alert carries the server\'s own sentence', async ({ page
 
     await page.goto(`/race/${raceId}`);
     await page.locator('.split-btn-arrow').click();
-    await page.getByText(/Populate Test Data/i).click();
+    await page.getByText(/Add Sample Racers/i).click();
     await page.getByRole('button', { name: 'Generate', exact: true }).click();
 
     const alert = page.getByRole('dialog', { name: 'Error' });

@@ -403,6 +403,7 @@ export default function ActivityLog() {
                     );
                 })}
                 <label
+                    title="Show only major changes such as manual result edits, resets, deletes, and refused actions"
                     style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -419,7 +420,7 @@ export default function ActivityLog() {
                         checked={noteworthyOnly}
                         onChange={(e) => handleToggleNoteworthyOnly(e.target.checked)}
                     />
-                    Noteworthy only
+                    Important changes only
                 </label>
             </div>
 
@@ -448,7 +449,7 @@ export default function ActivityLog() {
                         checked={live}
                         onChange={(e) => handleToggleLive(e.target.checked)}
                     />
-                    Live
+                    Auto-update
                 </label>
                 <label
                     style={{

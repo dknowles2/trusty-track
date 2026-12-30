@@ -112,8 +112,8 @@ export default function TrackLanes({ trackId, laneCount, outages, onChange, isOp
         })}
       </div>
       <small style={{ color: 'var(--text-muted-color)' }}>
-        {outageSummary(laneCount, outages)}. Turning a lane off applies straight
-        away, and affects rounds generated from now on.
+        {outageSummary(laneCount, outages)}. Turning a lane off applies
+        immediately, and affects rounds created from now on.
       </small>
     </div>
   );

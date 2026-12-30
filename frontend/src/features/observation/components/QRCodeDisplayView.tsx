@@ -115,7 +115,7 @@ export default function QRCodeDisplayView({ raceId, target, headline, wifiNote }
                     <span style={{ fontSize: '2.4vmin' }}>
                         {reachable
                             ? "Trusty Track could not draw a QR code for this address. Type the address below into a phone's browser instead."
-                            : "Trusty Track could not find this machine's network address. Try typing the address below into a phone's browser to check whether it works from this venue's Wi-Fi."}
+                            : "Trusty Track could not find this computer's network address. Try typing the address below into a phone's browser to check whether it works from this venue's Wi-Fi."}
                     </span>
                 </div>
             )}

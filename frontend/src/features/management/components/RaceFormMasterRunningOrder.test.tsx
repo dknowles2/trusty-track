@@ -33,7 +33,7 @@ describe('creating a race', () => {
     it('offers no master running order control at all', () => {
         render(<RaceForm onSubmit={vi.fn()} onCancel={vi.fn()} submitLabel="Create Race" />);
 
-        expect(screen.queryByLabelText(/Interleave heats/)).toBeNull();
+        expect(screen.queryByLabelText(/Mix heats/)).toBeNull();
     });
 });
 
@@ -49,7 +49,7 @@ describe('editing a race', () => {
             />,
         );
 
-        expect(screen.getByLabelText(/Interleave heats/)).not.toBeChecked();
+        expect(screen.getByLabelText(/Mix heats/)).not.toBeChecked();
         // #304: the description sits on screen whether or not the box is
         // checked, not revealed only once it is.
         expect(screen.getByText(/so the track need not sit/)).toBeInTheDocument();
@@ -66,7 +66,7 @@ describe('editing a race', () => {
             />,
         );
 
-        expect(screen.getByLabelText(/Interleave heats/)).toBeChecked();
+        expect(screen.getByLabelText(/Mix heats/)).toBeChecked();
     });
 
     it('submits the checked state as an ordinary boolean', async () => {
@@ -81,7 +81,7 @@ describe('editing a race', () => {
             />,
         );
 
-        await userEvent.click(screen.getByLabelText(/Interleave heats/));
+        await userEvent.click(screen.getByLabelText(/Mix heats/));
         await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
         expect(onSubmit.mock.calls[0][0].master_running_order).toBe(true);
@@ -103,6 +103,6 @@ describe('editing a race', () => {
             />,
         );
 
-        expect(screen.getByLabelText(/Interleave heats across every den/)).toBeInTheDocument();
+        expect(screen.getByLabelText(/Mix heats across every den/)).toBeInTheDocument();
     });
 });

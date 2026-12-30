@@ -77,7 +77,7 @@ test('screenshot the race settings form', async ({ page }) => {
     // answers, and whether the picture catches that depends on the run.
     await expect(dialog.getByText('Loading tracks...')).toBeHidden();
     await expect(dialog.getByRole('heading', { name: 'Scoring' })).toBeVisible();
-    await expect(dialog.getByLabel('Championship Trophies')).toBeVisible();
+    await expect(dialog.getByLabel('Championship Finalists')).toBeVisible();
     // Asserted, not assumed: the picture's caption says the nav shows Scoring
     // active, so check that it actually does before capturing. This can only
     // fail if `initialSection` itself stops working — there is no click here

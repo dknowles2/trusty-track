@@ -127,7 +127,7 @@ test('screenshot bulk photo upload modal', async ({ page }) => {
 
     // Populate test data so we have racers
     await page.locator('.split-btn-arrow').click();
-    await page.getByText(/Populate Test Data/i).click();
+    await page.getByText(/Add Sample Racers/i).click();
     await page.getByRole('button', { name: 'Generate', exact: true }).click();
     await page.waitForResponse(response => response.url().includes('graphql') && response.status() === 200, { timeout: 30000 });
     await page.waitForTimeout(1000);

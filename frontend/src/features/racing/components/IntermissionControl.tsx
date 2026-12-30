@@ -216,7 +216,7 @@ export default function IntermissionControl({ raceId, compact = false }: Intermi
     </label>
   ) : (
     <span style={{ fontSize: '0.75rem', color: 'var(--muted-text-color)' }}>
-      Turn on stored clips in Settings to show highlights
+      Turn on Keep replay clips in System Settings to show highlights
     </span>
   );
 

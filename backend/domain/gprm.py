@@ -416,8 +416,8 @@ def roster_from_tables(
             ImportProblem(
                 message=(
                     f"{with_photos} {noun} photos in {program_name} that are stored "
-                    "as separate files, not in the database — they will need "
-                    "uploading again after the import."
+                    "as separate files, not in the database — you will need "
+                    "to upload them again after the import."
                 )
             )
         )

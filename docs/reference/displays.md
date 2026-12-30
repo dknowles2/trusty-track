@@ -9,7 +9,7 @@ For the setup walkthrough, see the
 Every screen with the Live page open can be switched between these views from
 **Displays** or by opening its own web address. The dropdown groups them by
 when in the evening each is useful — **During racing** (Standings, Last
-heat's times, Cycle between both, Projector, Broadcast overlay), **Between
+heat's times, Cycle between both, Projector, Livestream overlay), **Between
 heats** (Racer photos, Standings only, QR code), **Before racing** (Check-in
 progress), and **After** (Awards ceremony) — and shows a short description
 under the dropdown:
@@ -24,7 +24,7 @@ under the dropdown:
 | **Standings only** | The leaderboard alone, filling the whole screen — no Now Racing / On Deck panels. For a pack whose standings are too long to share the screen with anything else |
 | **Check-in progress** | Who has checked in and who has not, grouped by den, on a screen at the entrance or the gym wall — see [below](#check-in-progress) |
 | **QR code** | A large, scannable code that opens this race on a phone — see [below](#qr-code) |
-| **Broadcast overlay** | A transparent graphic for streaming this race on OBS Studio — see [below](#broadcast-overlay) |
+| **Livestream overlay** | A transparent graphic for streaming this race on OBS Studio — see [below](#broadcast-overlay) |
 | **Awards ceremony** | The [ceremony](../awards.md#announcing-them), one award at a time. Unlike every other view, it only moves when a person does — either at the screen, or with the **‹** and **›** buttons on its row in the operator's list |
 
 **Phones get their own scrolling layout.** Wall displays are laid out to fit
@@ -81,7 +81,7 @@ entered).
 - **QR code** points a phone at this race's Live page by default, or at the
   [voting ballot](../awards.md#letting-people-vote) if you switch its row to
   **Voting ballot** — see [below](#qr-code).
-- **Broadcast overlay** has a transparent background so it disappears
+- **Livestream overlay** has a transparent background so it disappears
   everywhere it is not drawing a bar or banner — see
   [below](#broadcast-overlay).
 
@@ -90,7 +90,7 @@ entered).
 Set [lane colors](race-settings.md#lane-colors) on the track's card in System
 Settings and a small colored dot appears beside every "Lane N" label on these
 screens (the Standings view's Now Racing / On Deck / After That cards, and
-the Projector view's line-up). The dot always matches the lane number painted
+the Projector view's lineup). The dot always matches the lane number painted
 on the track, even if the timer cable is
 [reversed](timers.md#reverse-lane-numbering).
 
@@ -105,7 +105,7 @@ A break called from Race Control (see
 [Taking a Break](../race-day.md#taking-a-break)) takes over every screen
 showing this race, whichever of the ten views it was on (including the awards
 ceremony). Each screen shows a countdown, the break's name (or "Intermission"
-if left blank), and a faint preview of the next heat's line-up (except on the
+if left blank), and a faint preview of the next heat's lineup (except on the
 ceremony screen).
 
 If [stored clips](../instant-replay.md#keeping-clips-longer) are turned on
@@ -130,7 +130,7 @@ was the only round, or the overall standings otherwise.
 
 Like a break, this clears itself the moment a new heat is scheduled (such as
 a late arrival or another round). The other views — Racer photos, Standings
-only, Check-in progress, QR code, Broadcast overlay, and the ceremony — keep
+only, Check-in progress, QR code, Livestream overlay, and the ceremony — keep
 showing their own view.
 
 ## Check-in progress
@@ -201,7 +201,7 @@ section of the race's edit form (**Edit race** from Home or the Roster page):
 **A shortcut from the Awards page.** The Voting panel's **Project QR code**
 button opens a new display window already pointed at the voting ballot.
 
-## Broadcast overlay
+## Livestream overlay {#broadcast-overlay}
 
 Every other view on this page fills a whole screen. This one sits *on top of*
 live camera video in a streaming program like
@@ -214,12 +214,12 @@ panels, this view leaves the background clear so whatever your streaming
 software is showing underneath — the track, the crowd, or a starting gate
 camera — shows right through.
 
-**A bottom bar names the current heat and its line-up.** It shows the round
+**A bottom bar names the current heat and its lineup.** It shows the round
 and heat number (or what a run-off is deciding), each lane's car number and
 racer name, and a live status badge (*Ready*, *Staged*, *Racing…*). Between
 heats, the bar says **Between heats**.
 
-**A compact standings ticker, on by default.** The top five cars appear along
+**A compact top-5 standings bar, on by default.** The top five cars appear along
 the top of the screen so the gap between heats stays informative. Turn it off
 on the display's row in **Displays** (**Heat only**) if you only want the
 bottom bar.
@@ -310,7 +310,7 @@ current layout as a scene are disabled**, with a short note explaining why.
 
 **Save your own layout as a scene** once your screens are arranged the way
 you like: click **Save current layout as a scene** and give it a name (such
-as "Front of house"). Applying it later restores each screen's view and
+as "Check-in setup" or "Finals"). Applying it later restores each screen's view and
 settings (seconds per page, QR code target, or check-in filter). You can
 rename, edit, or delete saved scenes from the same panel.
 

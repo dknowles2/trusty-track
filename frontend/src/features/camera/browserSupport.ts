@@ -123,8 +123,8 @@ export const WEBCODECS_MESSAGE = 'Use Chrome, Edge or Safari 16.4+ on this devic
  * so a volunteer reading this message and that page's HTTPS section can
  * match the two up. */
 export const INSECURE_CONTEXT_MESSAGE =
-  "Trusty Track can't reach this device's camera over plain HTTP. Open this page on the " +
-  'computer running the server, or turn HTTPS back on (unset TRUSTYTRACK_HTTP_ONLY).';
+  "Trusty Track can't reach this device's camera over an unsecured (HTTP) connection. Open this page on the " +
+  'computer running Trusty Track, or turn HTTPS back on.';
 
 /**
  * The one honest message for this device, or `null` once capture can

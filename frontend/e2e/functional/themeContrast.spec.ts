@@ -41,7 +41,7 @@ test('the Round Wizard reads under Under the Lights: a field label and a step he
 
     // A fresh race has no rounds yet, so the schedule tab offers the
     // wizard's own entry point rather than a list of rounds.
-    await page.getByRole('button', { name: 'Start Round Creation Wizard' }).click();
+    await page.getByRole('button', { name: 'Start Race Schedule Wizard' }).click();
 
     // Step 1 (Qualifying Rounds): "Runs per lane" is an ordinary field
     // label, styled from `labelStyle`'s `--wizard-text-color` — this is

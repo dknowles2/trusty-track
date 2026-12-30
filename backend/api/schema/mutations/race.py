@@ -253,8 +253,7 @@ class RaceSetupMutations:
             if config.count > DEMO_POPULATE_MAX_COUNT:
                 raise ValueError(
                     "The demo allows at most "
-                    f"{DEMO_POPULATE_MAX_COUNT} racers per Populate Test "
-                    "Data call."
+                    f"{DEMO_POPULATE_MAX_COUNT} test racers at a time."
                 )
             if config.add_racer_photos or config.add_car_photos:
                 raise ValueError("Photos can't be generated on the demo.")

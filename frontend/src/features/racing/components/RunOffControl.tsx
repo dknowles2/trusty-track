@@ -182,7 +182,7 @@ export default function RunOffControl({
     const result = await prepareHeat({ heatId: existing.id });
     if (result.error || result.data?.prepareHeat === false) {
       showAlert(
-        errorText(result.error, 'The timer could not be armed for the run-off.'),
+        errorText(result.error, 'The timer could not be prepared for the run-off.'),
         'Error',
       );
     }
@@ -337,7 +337,7 @@ export default function RunOffControl({
               title={raceLocked ? lockedTitle : undefined}
               style={{ padding: '4px 10px', fontSize: '0.8rem', marginRight: '8px' }}
             >
-              {phase === 'RUNNING' ? 'Racing…' : 'Arm timer'}
+              {phase === 'RUNNING' ? 'Racing…' : 'Prepare timer'}
             </button>
           )}
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '8px', flexWrap: 'wrap' }}>

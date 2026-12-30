@@ -105,18 +105,16 @@ const SOURCE_CONFIG: Record<RosterImportSource, SourceConfig> = {
         programName: 'GrandPrix Race Manager',
         fileLocationHint: (
             <>
-                A single SQLite file, usually under Documents &gt; Lisano Enterprises &gt;
+                A single database file, usually in Documents &gt; Lisano Enterprises &gt;
                 GrandPrix Race Manager &gt; Data.
             </>
         ),
         help: (
             <>
-                GrandPrix Race Manager (version 18 or later) keeps its data as a single
-                SQLite file, usually under Documents &gt; Lisano Enterprises &gt; GrandPrix
-                Race Manager &gt; Data. Select it below and check the preview before
-                importing — the mapping from its tables to a roster here is inferred from
-                its schema, not confirmed against a real GPRM install, so it is worth a
-                second look rather than assumed correct.
+                GrandPrix Race Manager (version 18 or later) saves its data in a single
+                database file, usually in Documents &gt; Lisano Enterprises &gt; GrandPrix
+                Race Manager &gt; Data. Choose it below and check the preview before
+                importing so you can make sure names and groups look right.
             </>
         ),
         fileInputId: 'gprm-upload-input',
@@ -131,18 +129,16 @@ const SOURCE_CONFIG: Record<RosterImportSource, SourceConfig> = {
         programName: 'DerbyNet',
         fileLocationHint: (
             <>
-                A single SQLite file — from its Administer Race page&apos;s Backup Database
-                link, or the file in its own data directory.
+                A single database file — from DerbyNet&apos;s Administer Race page (Backup
+                Database), or from its data folder.
             </>
         ),
         help: (
             <>
-                DerbyNet keeps its data as a single SQLite file — from its Administer
-                Race page&apos;s Backup Database link, or the file in its own data
-                directory. Select it below and check the preview before importing — the
-                mapping from its tables to a roster here is inferred from its schema, not
-                confirmed against a real DerbyNet install, so it is worth a second look
-                rather than assumed correct.
+                DerbyNet saves its data in a single database file — download it from
+                DerbyNet&apos;s Administer Race page (Backup Database), or find it in its
+                data folder. Choose it below and check the preview before importing so you
+                can make sure names and groups look right.
             </>
         ),
         fileInputId: 'derbynet-upload-input',

@@ -344,7 +344,7 @@ export const VIEW_OPTIONS: readonly {
     },
     {
         view: 'OVERLAY',
-        label: 'Broadcast overlay (OBS)',
+        label: 'Livestream overlay (OBS)',
         cycles: false,
         group: 'During racing',
         description: () => 'A transparent graphic for streaming this race on OBS Studio.',

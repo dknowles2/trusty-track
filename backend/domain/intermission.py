@@ -187,9 +187,11 @@ def start(
     at least one stored clip), since this module has no database to ask.
     """
     if duration_seconds <= 0:
-        raise ValueError("duration_seconds must be positive")
+        raise ValueError("Intermission length must be greater than 0 seconds.")
     if duration_seconds > MAX_DURATION_SECONDS:
-        raise ValueError(f"duration_seconds must be at most {MAX_DURATION_SECONDS}")
+        raise ValueError(
+            f"Intermission length must be at most {MAX_DURATION_SECONDS // 60} minutes."
+        )
     return State(
         ends_at=(now + timedelta(seconds=duration_seconds)).isoformat(),
         paused_remaining_seconds=None,
@@ -206,20 +208,24 @@ def extend(state: State, seconds: int, now: datetime) -> State:
     past it one "+5 min" click at a time.
     """
     if seconds <= 0:
-        raise ValueError("seconds must be positive")
+        raise ValueError("Extension time must be greater than 0 seconds.")
     if not resolve(state, now).active:
-        raise ValueError("no active intermission to extend")
+        raise ValueError("There is no active intermission to extend.")
     if state.paused_remaining_seconds is not None:
         total = state.paused_remaining_seconds + seconds
         if total > MAX_DURATION_SECONDS:
             raise ValueError(
-                f"remaining seconds must be at most {MAX_DURATION_SECONDS}"
+                f"Total intermission time must be at most "
+                f"{MAX_DURATION_SECONDS // 60} minutes."
             )
         return replace(state, paused_remaining_seconds=total)
     remaining = max(0, _seconds_until(state.ends_at, now)) if state.ends_at else 0
     total = remaining + seconds
     if total > MAX_DURATION_SECONDS:
-        raise ValueError(f"remaining seconds must be at most {MAX_DURATION_SECONDS}")
+        raise ValueError(
+            f"Total intermission time must be at most "
+            f"{MAX_DURATION_SECONDS // 60} minutes."
+        )
     return replace(state, ends_at=(now + timedelta(seconds=total)).isoformat())
 
 
@@ -233,7 +239,7 @@ def pause(state: State, now: datetime) -> State:
     if state.paused_remaining_seconds is not None:
         return state
     if state.ends_at is None or not resolve(state, now).active:
-        raise ValueError("no active intermission to pause")
+        raise ValueError("There is no active intermission to pause.")
     remaining = max(0, _seconds_until(state.ends_at, now))
     return State(
         ends_at=None,
@@ -252,7 +258,7 @@ def resume(state: State, now: datetime) -> State:
     if state.ends_at is not None and resolve(state, now).active:
         return state
     if state.paused_remaining_seconds is None:
-        raise ValueError("no paused intermission to resume")
+        raise ValueError("There is no paused intermission to resume.")
     return State(
         ends_at=(now + timedelta(seconds=state.paused_remaining_seconds)).isoformat(),
         paused_remaining_seconds=None,

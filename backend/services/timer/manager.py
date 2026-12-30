@@ -637,7 +637,10 @@ class TimerManager:
             try:
                 await self._write_fn(self._device.wire(cmd))
             except Exception as exc:
-                self._last_error = f"Write failed: {exc}"
+                self._last_error = (
+                    "Could not send a command to the timer. Check the USB "
+                    "cable and try again."
+                )
                 logger.error(
                     "Timer %d failed writing command %s: %s",
                     self._track_id,
@@ -1344,10 +1347,9 @@ class TimerManager:
             if self._state is TimerState.READY and outcome is not False:
                 return
             reason = (
-                "the timer's answer to the arm command did not match what was "
-                "expected — it may have NAKed, or answered out of order"
+                "the timer returned an unexpected reply when getting ready for the heat"
                 if outcome is False
-                else "the timer never acknowledged the arm command"
+                else "the timer did not reply when getting ready for the heat"
             )
             await self._arm_confirmation_failed(reason)
 
@@ -1369,7 +1371,7 @@ class TimerManager:
             heat_id,
             reason,
         )
-        self._last_error = f"Timer did not confirm arming: {reason}"
+        self._last_error = f"Timer did not confirm it was ready: {reason}."
         self._active_heat_id = None
         self._active_heat_kind = None
         self._results_heat_id = None
@@ -1407,15 +1409,14 @@ class TimerManager:
             if not self._remote_start_installed:
                 return "This track is not set up with a remote start gate"
             if self._state not in (TimerState.ARMED, TimerState.READY):
-                return f"No heat is armed (timer is {self._state.value})"
+                return "No heat is ready at the starting gate."
 
             logger.info("Timer %d: releasing the start gate", self._track_id)
             if not await self._send_commands(list(self._device.remote_start)):
                 await self._handle_transport_write_fault_locked()
                 return (
-                    f"Failed to send start-gate release command: {self._last_error}"
-                    if self._last_error
-                    else "Failed to send start-gate release command"
+                    "Could not release the starting gate. Check the timer "
+                    "connection and try again."
                 )
             return None
 
@@ -2663,14 +2664,24 @@ class TimerManager:
             and self._active_heat_kind is not None
             and heat.kind is not self._active_heat_kind
         ):
-            return (
-                f"Heat {heat_id} kind changed while armed "
-                f"(was {self._active_heat_kind.value}, is now {heat.kind.value})"
+            logger.warning(
+                "Timer %d: heat %s kind changed while armed (was %s, now %s)",
+                self._track_id,
+                heat_id,
+                self._active_heat_kind.value,
+                heat.kind.value,
             )
+            return "The active heat changed type while the timer was ready"
 
         race = db.query(models.Race).filter(models.Race.id == heat.race_id).first()
         if race is not None and race.track_id != self._track_id:
-            return f"Heat {heat_id} moved to another track while armed"
+            logger.warning(
+                "Timer %d: heat %s moved to track %s while armed",
+                self._track_id,
+                heat_id,
+                race.track_id,
+            )
+            return "The active heat moved to another track"
 
         # Absent (`racer_by_lane=None`) means *unknown*, not "no racers" —
         # whereas an explicit `{}` (anonymous Free Race heat) is a known empty
@@ -2685,9 +2696,15 @@ class TimerManager:
             if lane.racer_id is not None
         }
         if current != armed:
+            logger.warning(
+                "Timer %d: heat %s lanes changed while armed (were %s, now %s)",
+                self._track_id,
+                heat_id,
+                armed,
+                current,
+            )
             return (
-                f"Heat {heat_id} changed while it was armed "
-                f"(lanes were {armed}, are now {current})"
+                "The lane assignments for this heat changed while the timer was ready"
             )
         return None
 
@@ -2743,14 +2760,17 @@ class TimerManager:
 
             heat = db.query(models.Heat).filter(models.Heat.id == heat_id).first()
             if heat is None:
-                reason = f"Heat {heat_id} no longer exists"
+                logger.warning(
+                    "Timer %d: heat %s no longer exists", self._track_id, heat_id
+                )
+                reason = "The active heat was deleted"
             else:
                 stale = self._armed_heat_is_stale(db, heat)
                 if stale is None:
                     return None
                 reason = stale
 
-            await self._abandon_run(f"{reason} — the heat has been disarmed")
+            await self._abandon_run(f"{reason} — the timer has been cleared.")
             return reason
 
     async def _abandon_run(self, reason: str) -> None:
@@ -2846,14 +2866,19 @@ class TimerManager:
             try:
                 heat = db.query(models.Heat).filter(models.Heat.id == heat_id).first()
                 if heat is None:
+                    logger.warning(
+                        "Timer %d: heat %s no longer exists — results not recorded",
+                        self._track_id,
+                        heat_id,
+                    )
                     await self._abandon_run(
-                        f"Heat {heat_id} no longer exists — results not recorded"
+                        "The active heat was deleted — results were not saved."
                     )
                     return
 
                 stale = self._armed_heat_is_stale(db, heat)
                 if stale is not None:
-                    await self._abandon_run(f"{stale} — results not recorded")
+                    await self._abandon_run(f"{stale} — results were not saved.")
                     return
 
                 # One path for both kinds since #6. A free race heat used to
@@ -2908,16 +2933,21 @@ class TimerManager:
                         self._track_id,
                         heat_id,
                     )
-            except SQLAlchemyError as e:
+            except SQLAlchemyError:
                 # A locked SQLite file or an integrity error, most plausibly —
                 # see the docstring on `_recording_failed` for why this must
                 # not simply raise. `_pending_results` is untouched, so the
                 # times are still on the status for the operator to key in by
                 # hand through Override.
+                logger.exception(
+                    "Timer %d: failed to save results for heat %d",
+                    self._track_id,
+                    heat_id,
+                )
                 db.rollback()
                 await self._recording_failed(
-                    f"Heat {heat_id}: results could not be saved ({e}) — "
-                    "the timer link is fine; enter the times with Override"
+                    "Could not save the heat results to the database — "
+                    "the timer connection is fine. Enter the times manually."
                 )
                 return
         finally:
@@ -3119,8 +3149,8 @@ class TimerManager:
             if not any(p.probe and p.identification for p in candidates):
                 names = ", ".join(p.name for p in candidates)
                 await self._detection_failed(
-                    f"{names} cannot be auto-detected over USB. "
-                    f"Set the serial port by hand in Track Settings.",
+                    f"{names} cannot be detected automatically over USB. "
+                    "Choose the USB port manually in Track Settings.",
                     restart_watchdog=False,
                 )
                 return None
@@ -3136,9 +3166,10 @@ class TimerManager:
                             + AUTODETECT_RETRY_BACKOFF_SECONDS
                         )
                         reason = (
-                            "All USB serial ports are already in use by other tracks"
+                            "All USB ports are already in use by other tracks."
                             if all_ports
-                            else "No USB serial ports found"
+                            else "No USB timer ports found. Check that the timer "
+                            "is plugged in."
                         )
                         if self._detect_generation == my_detect_gen:
                             await self._detection_failed(
@@ -3164,7 +3195,8 @@ class TimerManager:
                         if self._detect_generation == my_detect_gen:
                             await self._detection_failed(
                                 f"No timer answered on {', '.join(ports)}{named}. "
-                                f"Check the cable, or set the serial port by hand.",
+                                "Check the USB cable, or choose the port manually "
+                                "in Track Settings.",
                                 restart_watchdog=self._autodetect_enabled,
                             )
                         return None
@@ -3206,13 +3238,15 @@ class TimerManager:
                 return detection.port
             except asyncio.CancelledError:
                 raise
-            except Exception as exc:
+            except Exception:
+                logger.exception("Timer %d: auto-detection failed", self._track_id)
                 self._autodetect_retry_after = (
                     asyncio.get_running_loop().time() + AUTODETECT_RETRY_BACKOFF_SECONDS
                 )
                 if self._detect_generation == my_detect_gen:
                     await self._detection_failed(
-                        f"Auto-detection failed: {exc}",
+                        "Could not detect the timer automatically. Check the "
+                        "USB cable and try again.",
                         restart_watchdog=self._autodetect_enabled,
                     )
                 return None
@@ -3503,7 +3537,9 @@ class TimerManager:
             if not (ser and ser.is_open):
                 if ser is not None:
                     await self._handle_serial_transport_fault_locked(
-                        ser, "Write failed: Serial port is not open"
+                        ser,
+                        "Could not send a command because the timer USB "
+                        "connection is closed.",
                     )
                 raise serial.SerialException("Serial port is not open")
 
@@ -3522,7 +3558,8 @@ class TimerManager:
                 # to FAULT while preserving `_active_heat_id`/`_lane_mask` for
                 # watchdog reconnect + auto-rearm).
                 await self._handle_serial_transport_fault_locked(
-                    ser, f"Write failed: {e}"
+                    ser,
+                    "Could not send a command to the timer. Check the USB cable.",
                 )
                 raise
 
@@ -3755,8 +3792,13 @@ class TimerManager:
             async with self._event_lock:
                 if self._connect_generation != open_gen:
                     return
-                self._last_error = f"Failed to open port {port}: {e}"
-                logger.error("Timer %d: %s", self._track_id, self._last_error)
+                logger.error(
+                    "Timer %d: Failed to open port %s: %s", self._track_id, port, e
+                )
+                self._last_error = (
+                    f"Could not open USB port {port}. Check that the timer is "
+                    "plugged in and not used by another program."
+                )
                 await self._fault_locked()
                 if not self._watchdog_task:
                     self._watchdog_task = asyncio.create_task(self._watchdog_loop())
@@ -3898,7 +3940,10 @@ class TimerManager:
                     except Exception as e:
                         logger.error("Timer %d gate poll error: %s", self._track_id, e)
                         if self._state in (TimerState.ARMED, TimerState.READY):
-                            self._last_error = f"Write failed: {e}"
+                            self._last_error = (
+                                "Lost connection while checking the starting "
+                                "gate. Check the USB cable."
+                            )
                             await self._handle_transport_write_fault_locked()
                         return
                     if (
@@ -4227,7 +4272,8 @@ class TimerManager:
                 # an old task unwinding after a reconnect must not clobber the
                 # newly opened port.
                 await self._handle_serial_transport_fault_locked(
-                    ser, f"Serial error: {e}"
+                    ser,
+                    "Lost connection to the timer USB port. Check the USB cable.",
                 )
         finally:
             await self._close_serial(ser)

@@ -150,7 +150,9 @@ def sniffed_extension(image_bytes: bytes) -> str:
     fmt = Image.open(io.BytesIO(image_bytes)).format
     ext = _EXTENSION_FOR_FORMAT.get(fmt) if fmt else None
     if ext is None:
-        raise UnreadableImageError(f"Unsupported image format: {fmt}")
+        raise UnreadableImageError(
+            "That photo format is not supported. Use a JPEG, PNG, GIF, or WebP photo."
+        )
     return ext
 
 

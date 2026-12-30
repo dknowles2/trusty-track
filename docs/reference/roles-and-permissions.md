@@ -162,7 +162,7 @@ Found under **Settings → Activity log** (operator-only).
   stopped: a missing PIN, the public demo, or a locked race.
 - **No PIN is ever written down.** Setting or changing a PIN is logged, but
   the PIN itself is never stored in the log.
-- **Filter buttons and a Noteworthy-only checkbox** let you narrow the list
+- **Filter buttons and an Important changes only checkbox** let you narrow the list
   by category — clicking **Load older entries** continues showing matching
   items as you go further back.
 - The log keeps up to 50,000 recent entries (many events' worth), travels

@@ -413,7 +413,8 @@ describe('RaceControl Page', () => {
             expect(screen.getByText(/Re-run Heat 1\?/)).toBeInTheDocument();
         });
         expect(mockUpdateHeatResultMutation).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole('button', { name: 'Re-run' }));
+        const reRunButtons = screen.getAllByRole('button', { name: 'Re-run' });
+        fireEvent.click(reRunButtons[reRunButtons.length - 1]);
 
         await waitFor(() => {
             expect(mockUpdateHeatResultMutation).toHaveBeenCalled();
@@ -1026,7 +1027,7 @@ describe('RaceControl Page', () => {
         await waitFor(() =>
             expect(mockPinRoundField).toHaveBeenCalledWith({ raceId: 1, roundId: 7, racerIds: [101, 102] })
         );
-        await waitFor(() => expect(screen.getByText('Line-up saved.')).toBeInTheDocument());
+        await waitFor(() => expect(screen.getByText('Lineup saved.')).toBeInTheDocument());
     });
 
     it('a failed save shows the server\'s reason rather than closing silently', async () => {
@@ -1061,7 +1062,7 @@ describe('RaceControl Page', () => {
             expect(mockUnpinRoundField).toHaveBeenCalledWith({ raceId: 1, roundId: 7 })
         );
         await waitFor(() =>
-            expect(screen.getByText('Line-up handed back to the standings.')).toBeInTheDocument()
+            expect(screen.getByText('Lineup returned to the standings.')).toBeInTheDocument()
         );
     });
 

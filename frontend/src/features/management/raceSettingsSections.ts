@@ -183,13 +183,13 @@ export function firstProblem(race: RaceForValidation): RaceProblem | null {
     ) {
         return {
             section: 'scoring',
-            message: `Championship Trophies must be between ${MIN_CHAMPIONSHIP_TROPHIES} and ${MAX_CHAMPIONSHIP_TROPHIES}.`,
+            message: `Championship Finalists must be between ${MIN_CHAMPIONSHIP_TROPHIES} and ${MAX_CHAMPIONSHIP_TROPHIES}.`,
         };
     }
     if (race.weight_limit_oz != null && !(race.weight_limit_oz > 0)) {
         return {
             section: 'checkin',
-            message: 'The weight limit must be more than zero — or untick the weight check.',
+            message: 'The weight limit must be more than zero — or uncheck the weight check.',
         };
     }
     // The override is on exactly when the first word is non-null; all seven
@@ -207,7 +207,7 @@ export function firstProblem(race: RaceForValidation): RaceProblem | null {
             return {
                 section: 'words',
                 message:
-                    'Every custom word needs a value — fill in each box, or untick "Use different words for this race" to go back to the built-in words.',
+                    'Every custom word needs a value — fill in each box, or uncheck "Use different words for this race" to go back to the built-in words.',
             };
         }
     }

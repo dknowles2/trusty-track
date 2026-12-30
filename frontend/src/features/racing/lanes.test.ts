@@ -525,7 +525,7 @@ describe('placeIssue', () => {
       input({ lane: 2, racerId: 2, place: 2 }),
     ];
     expect(placeIssue(results)).toBe(
-      "Lane 1's place is higher than the 2 racer(s) in this heat.",
+      "Lane 1's place is higher than the 2 racers in this heat.",
     );
   });
 

@@ -49,7 +49,7 @@ async def test_timer_manager_connect_direct_failure():
         await manager.connect_direct("/dev/ttyUSB1")
 
         assert manager._state == TimerState.FAULT
-        assert "Failed to open port" in manager._last_error
+        assert "Could not open USB port" in manager._last_error
         assert manager._watchdog_task is not None
         await manager.stop()
 
@@ -71,7 +71,7 @@ async def test_timer_manager_read_loop_exception():
         await asyncio.sleep(0.2)
 
         assert manager._state == TimerState.FAULT
-        assert "Serial error" in manager._last_error
+        assert "Lost connection to the timer USB port" in manager._last_error
         await manager.stop()
 
 

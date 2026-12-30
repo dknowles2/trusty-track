@@ -61,15 +61,15 @@ exhibition on a four-lane track is fine.
 ![Manual lane assignment](assets/screenshots/free-race/02-lane-setup-manual.png)
 _Manual mode gives every lane a racer picker. Leave a lane on "Select racer" to run it empty._
 
-### Anonymous
+### Open Track {#anonymous}
 
-**Anonymous** names nobody. Put any car in any lane and the time is kept
+**Open Track** names nobody. Put any car in any lane and the time is kept
 against the lane rather than against a racer, so the button reads **Start
-Anonymous Heat**. Use it to test the track or the timer before anyone arrives,
+Open Track Heat**. Use it to test the track or the timer before anyone arrives,
 or to run cars that are not on the roster.
 
-![Anonymous lane setup](assets/screenshots/free-race/03-lane-setup-anonymous.png)
-_Anonymous mode. Nothing to pick and nothing to shuffle — one row per lane the track has._
+![Open Track lane setup](assets/screenshots/free-race/03-lane-setup-anonymous.png)
+_Open Track mode. Nothing to pick and nothing to shuffle — one row per lane the track has._
 
 > [!NOTE]
 > **Random draws from checked-in racers only.** A **Random** draw pulls only
@@ -104,7 +104,7 @@ Three buttons sit above the results:
 
 | Button | What it does |
 | --- | --- |
-| **Reset Heat** | Clears the times and gets the timer ready to race again, so the same line-up can re-run |
+| **Reset Heat** | Clears the times and gets the timer ready to race again, so the same lineup can re-run |
 | **Edit** | Enter or correct times by hand — finishing order instead, on a track with no timer |
 | **Next Heat** | Goes back to lane setup for another run |
 

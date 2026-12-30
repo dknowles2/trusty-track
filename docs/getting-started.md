@@ -37,7 +37,7 @@ Trusty Track needs to know about your physical race track:
 - **Track Name**: A descriptive name for the track.
 - **Lanes**: How many lanes your track has (e.g., 4).
 - **Length (Feet)**: The total length of the track in feet — also what lets Trusty Track work out [scale speed](reference/race-settings.md#scale-speed), a real-world MPH shown beside a heat's recorded time.
-- **Timer Type**: Select the device connected to your track. Use **Fake Timer (Manual Control)** for testing or practicing without a physical timer, or **No timer — I'll enter results by hand** if your pack has no electronic timer. If you have an electronic finish line, the [Hardware Timer guide](hardware-timer.md) covers plugging it in and checking it works — worth doing the week before, not on race morning.
+- **Timer Type**: Select the device connected to your track. Use **Fake Timer (Simulated — for practice)** for testing or practicing without a physical timer, or **No timer — I'll enter results by hand** if your pack has no electronic timer. If you have an electronic finish line, the [Hardware Timer guide](hardware-timer.md) covers plugging it in and checking it works — worth doing the week before, not on race morning.
 
 If you run more than one track, **+ Add Another Track** adds another to the same form.
 
@@ -51,7 +51,7 @@ Collapsed inside an expandable section labeled **Look & sound — pick a look, o
 
 ### Advanced
 
-- **Debugging Mode**: Off by default. Leave it off unless you are troubleshooting a timer problem — it shows extra timer controls and technical messages during races.
+- **Troubleshooting Mode**: Off by default. Leave it off unless you are troubleshooting a timer problem — it shows extra timer controls and technical messages during races.
 - **Replays**: Collapsed inside an expandable section labeled **Replays — keep finish-line clips on this machine**. Most first runs can skip this. Turning on **Keep replay clips** lets you play back finish-line camera clips later on the Schedule tab or in Race Control instead of deleting them when the next heat starts — see the [Instant Replay guide](instant-replay.md).
 
 ![System Settings Form](assets/screenshots/getting-started/02-system-settings.png)
@@ -127,7 +127,7 @@ Once your system settings are configured, you're ready to create a race event.
        - **Scoring**: Four methods — **Timed** (average heat time), **Points** (finishing places added up), **Cumulative time** (heat times added up), and **Fastest single run** (each racer's single best time). Every option shows its own one-line description right on the form. See [Scoring & Championships](scoring-and-championships.md) for what each means on race day.
        - **Drop worst run(s)**: `0` is off. Set this to `1` or higher to drop each racer's slowest run(s) before calculating scores (applies once every racer has run the same number of heats, with at least one extra to spare).
        - **Ties**: How to handle tied scores when they decide a trophy or championship spot. **Leave it shared** is the default.
-       - **Championship Trophies**: How many cars go into the final (3 by default) — and how many trophies Trusty Track creates on the [Awards](awards.md) page for you once that final exists.
+       - **Championship Finalists**: How many cars go into the final (3 by default) — and how many trophies Trusty Track creates on the [Awards](awards.md) page for you once that final exists.
      - Under **Check-in**:
        - **Car Numbering**: Choose how car numbers should be assigned (Manual allows you to enter numbers during check-in).
        - **Check car weights at inspection**: On by default at 5.0 oz, the usual pack rule. Change the limit, or turn the check off entirely if your pack does not weigh cars.

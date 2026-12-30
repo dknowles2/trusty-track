@@ -213,7 +213,7 @@ describe('RacingGroupManager', () => {
         // The generic fallback must not also be shown — the specific reason
         // replaces it, rather than the two stacking.
         expect(
-            screen.queryByText(/can't be deleted while a round or an award is scoped to it/i),
+            screen.queryByText(/can't be deleted while a round or an award is set up for it/i),
         ).not.toBeInTheDocument();
     });
 
@@ -229,7 +229,7 @@ describe('RacingGroupManager', () => {
 
         expect(
             await screen.findByText(
-                "This den can't be deleted while a round or an award is scoped to it. Remove or reassign that first.",
+                "This den can't be deleted while a round or an award is set up for it. Change or remove that first.",
             ),
         ).toBeInTheDocument();
     });

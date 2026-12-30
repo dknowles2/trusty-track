@@ -350,7 +350,7 @@ export const placeIssue = (results: readonly LaneInput[]): string | null => {
   const aboveField = placesAboveField(results);
   if (aboveField.length) {
     const field = realRacerCount(results);
-    return `Lane ${aboveField[0]}'s place is higher than the ${field} racer(s) in this heat.`;
+    return `Lane ${aboveField[0]}'s place is higher than the ${field} ${field === 1 ? 'racer' : 'racers'} in this heat.`;
   }
 
   const dupes = duplicatePlaces(results);

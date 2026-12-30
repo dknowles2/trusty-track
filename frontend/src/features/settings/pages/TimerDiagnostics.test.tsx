@@ -126,7 +126,7 @@ describe('TimerDiagnostics', () => {
         });
 
         expect(
-            await screen.findByText('Port open, waiting for the timer to answer')
+            await screen.findByText('Connected, waiting for timer to respond')
         ).toBeInTheDocument();
         expect(screen.getByText(/probably not the timer/)).toBeInTheDocument();
     });
@@ -172,7 +172,7 @@ describe('TimerDiagnostics', () => {
         });
 
         expect(await screen.findByText(/no hardware to check/)).toBeInTheDocument();
-        expect(screen.queryByText('Serial traffic')).not.toBeInTheDocument();
+        expect(screen.queryByText('Timer messages')).not.toBeInTheDocument();
     });
 
     it('offers to search when no port is configured', async () => {
@@ -219,7 +219,7 @@ describe('TimerDiagnostics', () => {
             hasPhotoFinishTrigger: false,
         });
 
-        expect(await screen.findByText('This model claims')).toBeInTheDocument();
+        expect(await screen.findByText('Supported features (per manufacturer)')).toBeInTheDocument();
         expect(screen.getByText('Indicates timing started')).toBeInTheDocument();
         expect(screen.getByText('Countdown clock')).toBeInTheDocument();
         expect(screen.queryByText('Photo-finish trigger')).not.toBeInTheDocument();
@@ -240,7 +240,7 @@ describe('TimerDiagnostics', () => {
         });
 
         await screen.findByText('PDT timer (dfgtec.com/pdt)');
-        expect(screen.queryByText('This model claims')).not.toBeInTheDocument();
+        expect(screen.queryByText('Supported features (per manufacturer)')).not.toBeInTheDocument();
     });
 
     it('points at settings when there are no tracks', async () => {
@@ -314,7 +314,7 @@ describe('a proxy track (#330)', () => {
             serialLog: [],
         });
 
-        expect(await screen.findByText(/Web Serial not supported/)).toBeInTheDocument();
+        expect(await screen.findByText(/cannot connect to USB timers/i)).toBeInTheDocument();
     });
 
     it('tells a disconnected proxy track to use the connector, not "press Connect"', async () => {

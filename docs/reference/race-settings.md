@@ -48,7 +48,7 @@ What the race is called, when and where it runs, and which track it runs on.
 | **Event Name** | Names the race everywhere. Must be unique |
 | **Date & Time / Location** | Shown on the Home page and printed on pit passes |
 | **Track / Timer** | Which track this race runs on. The track's lanes, timer, and records live in [System Settings](#the-track), not here — a track is shared by every race run on it |
-| **Interleave heats across every den** | Off by default; only offered once the race exists. Mixes heats from every den into one running order instead of running one den at a time — see [Running order across groups](running-order.md) |
+| **Mix heats across every den** | Off by default; only offered once the race exists. Mixes heats from every den into one running order instead of running one den at a time — see [Running order across groups](running-order.md) |
 
 ### Scoring
 
@@ -60,8 +60,8 @@ trophy.
 | **Scoring** | **Timed**, **Points**, **Cumulative time**, or **Fastest single run** — see [Scoring](scoring.md). Choose before racing starts. Each option shows a one-line description underneath it. On a track with [no electronic timer](#no-timer), picking a time-based method shows a note reminding you to choose **Points** if you are judging finish order by eye instead of using a stopwatch |
 | **Drop worst run(s)** | `0` is off. Drops each racer's worst counted results before scoring — only when everyone who has raced has the same number of runs, with at least one to spare; otherwise nothing is dropped and the standings say so. See [Drop the worst run](scoring.md#drop-the-worst-run) |
 | **Ties** | How a tied score gets settled when it decides something — see [Ties](#ties) below |
-| **Championship Trophies** | How many cars the wizard puts into the final, and how many speed trophies are automatically created on the [Awards](../awards.md) page once that final exists — 1st, 2nd, 3rd, and so on. Changing this later does not add or remove awards already created; see [The Championship Trophies number](championship-rounds.md#the-championship-trophies-number) |
-| **Exclude Grand Finals winners from qualifying standings** | Off by default; only offered once the race exists. Once a championship round has a winner, that car stops counting toward the standings it qualified from, so the pack champion does not also keep their own den's trophy — see [Racing without being ranked](scoring.md#the-grand-finals-winner) |
+| **Championship Finalists** | How many cars the wizard puts into the final, and how many speed trophies are automatically created on the [Awards](../awards.md) page once that final exists — 1st, 2nd, 3rd, and so on. Changing this later does not add or remove awards already created; see [The Championship Finalists number](championship-rounds.md#the-championship-trophies-number) |
+| **Exclude championship winners from qualifying standings** | Off by default; only offered once the race exists. Once a championship round has a winner, that car stops counting toward the standings it qualified from, so the pack champion does not also keep their own den's trophy — see [Racing without being ranked](scoring.md#the-grand-finals-winner) |
 | **At most one trophy per racer** | Off by default; only offered once the race exists. A racer who already holds a higher award is skipped for later ones, so a den trophy rolls down to the next-fastest car once its winner has taken an overall trophy — see [At most one trophy per racer](../awards.md#at-most-one-trophy-per-racer) |
 
 ### Check-in
@@ -98,7 +98,7 @@ themes set under **System Settings → Look & sound**.
 | **Display theme** | Overrides System Settings' Display theme for this race's wall screens and projector — see [Themes](themes.md#three-screens-three-choices) |
 | **Printables theme** | Overrides System Settings' Printables theme for this race's pit passes, licenses, heat sheets, and certificates — see [Themes](themes.md#three-screens-three-choices) |
 
-Choosing **Use the install's setting** (the default) keeps this race
+Choosing **Use System Settings default** (the default) keeps this race
 following whatever you choose in System Settings, including later changes.
 Choosing one of the seven themes — including **Field Uniform (default)** —
 locks this race to that theme even if you change System Settings later. A
@@ -185,7 +185,7 @@ which page the code opens.
 | Choice | How numbers are handed out |
 | --- | --- |
 | **Per Den** | **Auto number** fills from each den's own range — 100–199 for the first den, 200–299 for the next. The ranges are on each den in Manage Dens, and can be changed or cleared |
-| **Global** | Sequentially from one starting number, regardless of den |
+| **One sequence for all** | Sequentially from one starting number, regardless of den |
 | **Manual** | You type every number yourself; **Auto number** leaves the race alone. Duplicates are allowed — which is why the check-in scanner's car number box only matches when exactly one racer holds the number |
 
 **Auto number never hands out a number another racer already holds**, whether
@@ -202,12 +202,12 @@ a number is allowed.
 **The setup wizard's Dens step gives each den its own block of numbers** by
 default, so a race created there starts on **Per Den** numbering so those
 ranges are used right away. If you clear every den's range on that step, or
-start from a blank list, the race uses **Global** numbering instead.
+start from a blank list, the race uses **One sequence for all** numbering instead.
 
 **Typing a number already on the roster is a warning, not a refusal.** Add
 Racer and Edit Racer show a note naming who already holds the number under
 any numbering strategy, without blocking the save. Under Manual numbering
-this is expected; under Per Den or Global it helps catch a typo before
+this is expected; under Per Den or One sequence for all it helps catch a typo before
 check-in.
 
 ### Locking a race
@@ -284,7 +284,7 @@ and go straight to its dens, with its settings filled in.
 
 **Copied:** every den (name, color, Category, and car number range); the
 scoring method, **Drop worst run(s)**, **Ties**, and **Championship
-Trophies**; the car numbering strategy and start number; the weight limit (or
+Finalists**; the car numbering strategy and start number; the weight limit (or
 no weight check); the race's custom words, if any; the location; **the round
 plan** (how the qualifying round was run and each championship round that
 followed it); and every award's name, kind, and rule — with no winners
@@ -321,7 +321,7 @@ both.
 | **Lanes** | How many lanes the track has. Schedules are built for this — lowering it mid-event brings existing heats into line; see [turning down a track's lane count](mid-race-changes.md#turning-down-a-tracks-lane-count) |
 | **Lanes in service** | Sits directly under Lanes. Uncheck a lane that has stopped working. Unlike the rest of the card, this **saves the moment you click it** — see [a lane stops working](mid-race-changes.md#a-lane-stops-working) |
 | **Length (Feet)** | How far a car travels down the track — used to work out [scale speed](#scale-speed), if turned on |
-| **Timer Type** | Fake, plugged into this machine, plugged into the laptop running the browser, or no timer at all — see [Timers](timers.md#the-four-timer-types) and [No timer](#no-timer) below |
+| **Timer Type** | Fake, USB timer plugged into the Trusty Track computer, USB timer plugged into another computer (via browser), or no timer at all — see [Timers](timers.md#the-four-timer-types) and [No timer](#no-timer) below |
 | **Serial Port** | Almost always blank. Fill it only to force a specific port (for example, `COM3` on Windows or `/dev/ttyUSB0` on Linux/Mac); it is then used exactly as typed |
 | **Timer Model** | Almost always *Detect automatically*. See [the model picker](timers.md#the-timer-model-picker) |
 | **This track has a remote start gate** | Enables the on-screen gate release, if the timer supports it — see [the remote start gate](timers.md#the-remote-start-gate) |

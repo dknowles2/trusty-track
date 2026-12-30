@@ -176,7 +176,7 @@ Photos that are uploaded but not assigned to any racer are silently skipped — 
 Once check-in is underway, the race control operator can move to the **Race Control** page to build the heat schedule. Click the **Control** link in the top navigation bar.
 
 ![Race Control — Empty State](assets/screenshots/race-day/06-race-control-empty.png)
-_The Race Control page before any rounds have been added. The readiness panel at the top is reporting the missing schedule; click "Start Round Creation Wizard" to begin._
+_The Race Control page before any rounds have been added. The readiness panel at the top is reporting the missing schedule; click "Start Race Schedule Wizard" to begin._
 
 ---
 
@@ -193,7 +193,7 @@ Until the first heat has been recorded, a readiness panel sits at the top of the
 
 Red means you cannot run a heat yet; amber means you can, but something is worth a look — racers still waiting at the check-in desk, most often. Displays are reported in gray because having no audience screen is a choice rather than a problem.
 
-Once nothing needs attention the panel collapses to a single line, and it disappears entirely as soon as a heat has been recorded — from that point the timer badge and the race execution screen report anything that goes wrong.
+Once nothing needs attention the panel collapses to a single line, and it disappears entirely as soon as a heat has been recorded — from that point the timer badge and the Race Control screen report anything that goes wrong.
 
 ---
 
@@ -212,7 +212,7 @@ A typical derby is one **qualifying round** (everyone) plus one optional
 
 ### Creating a Round with the Round Wizard
 
-The **Round Wizard** is the fastest way to set up your complete race schedule, including optional championship rounds. Click **Start Round Creation Wizard** to open it. It offers the same choices as **Add Round** — see [Round styles](reference/round-styles.md) and [Championship rounds](reference/championship-rounds.md) for the full rules behind each one.
+The **Round Wizard** is the fastest way to set up your complete race schedule, including optional championship rounds. Click **Start Race Schedule Wizard** to open it. It offers the same choices as **Add Round** — see [Round styles](reference/round-styles.md) and [Championship rounds](reference/championship-rounds.md) for the full rules behind each one.
 
 #### Step 1: Qualifying Rounds
 
@@ -243,7 +243,7 @@ Add one or more championship rounds. For each championship round, configure:
 - **Top performers from** (**Slowest cars from** when racing the slowest): **Overall** or **Each Den**
 - **Number to pick**
 - **Runs per lane** for this round — the finalists race the whole round again for each run, which is worth it when a final is close enough that one heat should not decide it
-- **I'll choose who races myself**, to [pick the line-up by hand](reference/championship-rounds.md#picking-a-line-up-by-hand) instead of letting the standings decide
+- **I'll choose who races myself**, to [pick the lineup by hand](reference/championship-rounds.md#picking-a-line-up-by-hand) instead of letting the standings decide
 
 Click **+ Add Round** to add more championship rounds if needed. Only the first
 championship round chooses a source; any round after it always draws from the
@@ -409,11 +409,11 @@ _Drag the handle at the left-hand end of a heat's row to reorder it within the r
 By default, each den races its own round as a block — the Lions straight
 through, then the Tigers, and so on — and the track sits idle between blocks
 while the next den's cars are collected and staged. If your pack has several
-dens racing the same event, **Interleave heats across every den** mixes heats
+dens racing the same event, **Mix heats across every den** mixes heats
 from different dens into one running order instead, so the next den is already
 staged while the current one races.
 
-1. Check **Interleave heats across every den** on the race form — edit the
+1. Check **Mix heats across every den** on the race form — edit the
    race from the Roster page if it already exists.
 2. Build your rounds exactly as you would for any other race — one round
    per den, raced however you like.
@@ -423,7 +423,7 @@ staged while the current one races.
 
 Once applied, the **Race** tab and the audience displays follow the mixed
 order — after a Lion heat the next heat offered is usually a Tiger heat,
-with its line-up already showing in **On Deck**. Any pending heat can also
+with its lineup already showing in **On Deck**. Any pending heat can also
 be run straight from the Schedule tab, whatever round it belongs to. Dragging
 heats within a round is turned off while this setting is on, because moving a
 heat by hand would break the mixed order.
@@ -437,24 +437,24 @@ in [Running order across groups](reference/running-order.md).
 
 ## Part 3: Running the Race
 
-### The Race Execution View
+### The Race Control View {#the-race-execution-view}
 
-Switch to the **Race** tab in Race Control to enter the race execution view. This is where heats are started and results are recorded.
+Switch to the **Race** tab in Race Control to enter the Race Control view. This is where heats are started and results are recorded.
 
 The view is split into two columns:
 
 - **Left (main area)**: The current heat.
   - **Header:** Shows the heat number, status (Ready, Racing…, Recorded), timer state, and a **⚙** menu for this device's preferences (**Cars**/**Faces** lane pictures, **Auto-advance**, and **Sound options…** — see [Sound Options](#sound-options) and [Cars or Faces](#cars-or-faces) below).
   - **Lane list:** Racer names, lane assignments, and finish results, one row per lane.
-  - **Footer buttons:** **Skip Heat** and **Override** (or **Enter Results** if your track has no timer) before a heat runs; **Edit** and **Re-Run** after it finishes. **Next Heat** sits on the right and lights up once results are recorded.
-- **Right (sidebar)**: **On Deck** — the next heat's line-up, so those cars can be staged — with the round's progress below it and any later rounds after that. The progress panel shows an estimated finish time and pace for the round, which starts as a rough guess and gets more accurate as heats are recorded — it learns this event's rhythm rather than assuming a fixed time per heat. **Take a break** sits in that panel's header — see [Taking a Break](#taking-a-break) below.
+  - **Footer buttons:** **Skip Heat** and **Enter Results** before a heat runs; **Edit** and **Re-run** after it finishes. **Next Heat** sits on the right and lights up once results are recorded.
+- **Right (sidebar)**: **On Deck** — the next heat's lineup, so those cars can be staged — with the round's progress below it and any later rounds after that. The progress panel shows an estimated finish time and pace for the round, which starts as a rough guess and gets more accurate as heats are recorded — it learns this event's rhythm rather than assuming a fixed time per heat. **Take a break** sits in that panel's header — see [Taking a Break](#taking-a-break) below.
 
 Both panels show the same kind of picture beside each lane — a car photo by
 default, or the racer's own portrait if you pick Faces — see [Cars or
 faces](#cars-or-faces) below.
 
-![Race Execution View](assets/screenshots/race-day/12-race-execution-current-heat.png)
-_The Race Execution view showing the active heat with lane assignments. The On Deck panel beside it is the next heat, so those cars can be staged._
+![Race Control View](assets/screenshots/race-day/12-race-execution-current-heat.png)
+_The Race Control view showing the active heat with lane assignments. The On Deck panel beside it is the next heat, so those cars can be staged._
 
 ---
 
@@ -469,8 +469,8 @@ How a heat starts depends on your track timer:
 ![Fake Timer Controls](assets/screenshots/race-day/13-fake-timer-controls.png)
 _The Fake Timer Controls panel used for testing. "Start Timer" begins the run; "Finish Heat" ends it and records simulated times._
 
-![Race Execution on a track with no timer](assets/screenshots/race-day/31-enter-results-no-timer.png)
-_A track configured with no timer: no timer badge in the status line, and **Enter Results** stands where **Override** would on a track that has one._
+![Race Control on a track with no timer](assets/screenshots/race-day/31-enter-results-no-timer.png)
+_A track configured with no timer: no timer badge in the status line, and **Enter Results** is the primary button on the heat._
 
 ---
 
@@ -480,7 +480,7 @@ When a heat finishes:
 
 - **Hardware timer**: Results appear automatically in the lane cards, showing each racer's finish time and placement.
 - **Fake timer**: Results appear when the run ends — either on its own a few seconds after **Start Timer**, or as soon as you click **Finish Heat**.
-- **Manual override**: Click **Override** (before the heat) or **Edit** (after) — or **Enter Results** on a track with no timer — to enter results by hand (or press **E**). Use **Override** for exceptions such as a sensor triggered by mistake, a car that jumped a lane, or a timer that missed a finish.
+- **Manual entry**: Click **Enter Results** (before the heat) or **Edit** (after) to enter results by hand (or press **E**). On a track with a timer, use **Enter Results** for exceptions such as a sensor triggered by mistake, a car that jumped a lane, or a timer that missed a finish.
   - Under **Timed**, **Cumulative time**, or **Fastest single run**, enter times; places are calculated automatically on save.
   - Under **Points**, enter finishing order in the **Place** column. An optional **Time** column sits beside it if you also want to fix or clear a timer reading for the track record board and stats (see [Scoring](reference/scoring.md#points)).
 
@@ -516,7 +516,7 @@ mirror, but not all; see below the table for which one isn't and why:
 | Key | What it does |
 |-----|--------------|
 | **Space** | Move on to the next heat, once the current one is recorded. |
-| **E** | Open the result editor — **Edit** after a heat, **Override** before one. |
+| **E** | Open the result editor — **Edit** after a heat, **Enter Results** before one. |
 | **Esc** | Cancel the auto-advance countdown. |
 
 They do nothing while you are typing in a box, while a dialog is open, or when
@@ -524,7 +524,7 @@ held with Ctrl, Cmd or Alt — so correcting a car name never advances the race,
 and the browser keeps its own shortcuts. Space deliberately does not *start* a
 heat: on a real timer the gate is released by hand.
 
-**Next Heat** and **Edit** show their shortcut keys on the button on desktop screens; **Override** does not, though pressing **E** still opens it. Shortcut hints are hidden on phones and tablets.
+**Next Heat** and **Edit** show their shortcut keys on the button on desktop screens; **Enter Results** does not, though pressing **E** still opens it. Shortcut hints are hidden on phones and tablets.
 
 ### Sound Options
 
@@ -577,10 +577,10 @@ If a timer result is wrong (for example, a photo-finish dispute or a false start
 2. Update the time for each lane as needed.
 3. Click **Save Results**.
 
-To completely re-run a heat, click **Re-Run**. Because this clears every lane's recorded time and place, it asks you to confirm first, naming the heat and how many lanes hold a result; confirming returns the heat to "pending" so it can race again, and takes you to the Race tab with that heat ready to race — the same as clicking **Run**.
+To completely re-run a heat, click **Re-run**. Because this clears every lane's recorded time and place, it asks you to confirm first, naming the heat and how many lanes hold a result; confirming returns the heat to "pending" so it can race again, and takes you to the Race tab with that heat ready to race — the same as clicking **Run**.
 
 Correcting a qualifying time re-decides who advances. A championship round
-not yet raced re-fills itself; one already raced shows **Line-up out of
+not yet raced re-fills itself; one already raced shows **Lineup out of
 date** instead, and the call is yours. Details in
 [Championship rounds](reference/championship-rounds.md#when-a-time-is-corrected).
 
@@ -751,7 +751,7 @@ in [Changes in the middle of a race](reference/mid-race-changes.md#a-withdrawal)
 
 ### A timer result came in wrong
 
-Click **Edit** on the completed heat in the Race Execution view to manually correct any time value. If the entire heat needs to be re-run, click **Re-Run** and confirm — it clears all results and takes you to the Race tab with that heat ready to race.
+Click **Edit** on the completed heat in the Race Control view to manually correct any time value. If the entire heat needs to be re-run, click **Re-run** and confirm — it clears all results and takes you to the Race tab with that heat ready to race.
 
 ### We need to run a practice heat that doesn't count
 
@@ -759,6 +759,6 @@ Use **Free Race**. A free race heat runs on the timer and appears on the audienc
 
 It is the right tool for a test run before doors open, a parent's or sibling's car, a demonstration for a scout who wants to see the track work, and the fun heats at the end.
 
-From **Race Control**, switch to the Free Race view and choose who is in each lane. **Random** fills the lanes from the checked-in roster, which is usually what you want for an impromptu run; **Manual** lets you pick each lane by hand, and lanes may be left empty; **Anonymous** names nobody, keeping each time against the lane — for testing the track, or for cars that are not on the roster. Run it exactly as you would an official heat.
+From **Race Control**, switch to the Free Race view and choose who is in each lane. **Random** fills the lanes from the checked-in roster, which is usually what you want for an impromptu run; **Manual** lets you pick each lane by hand, and lanes may be left empty; **Open Track** names nobody, keeping each time against the lane — for testing the track, or for cars that are not on the roster. Run it exactly as you would an official heat.
 
 See the [Free Race guide](free-race.md) for the full walkthrough.

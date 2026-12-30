@@ -85,6 +85,16 @@ TERMINOLOGY_WORD_FIELDS = (
 )
 
 
+_FIELD_LABELS: dict[str, str] = {
+    "racing_group_singular": "Racing group name (singular)",
+    "racing_group_plural": "Racing group name (plural)",
+    "organization_singular": "Organization name (singular)",
+    "organization_plural": "Organization name (plural)",
+    "vehicle_singular": "Vehicle name (singular)",
+    "vehicle_plural": "Vehicle name (plural)",
+}
+
+
 def reject_blank_word(field: str, value: str) -> None:
     """Refuse an empty or whitespace-only override word.
 
@@ -96,9 +106,9 @@ def reject_blank_word(field: str, value: str) -> None:
     reaches: labels, headings, printed documents, the audience displays —
     so there is no legitimate reason to store one (#704).
 
-    Worded with a space rather than the field's own `snake_case` name
-    ([#1023](https://github.com/dknowles2/trusty-track/issues/1023)) — this
-    message reaches an operator two ways: verbatim, when
+    Worded with a plain-English label rather than the field's own `snake_case`
+    name ([#1023](https://github.com/dknowles2/trusty-track/issues/1023)) —
+    this message reaches an operator two ways: verbatim, when
     `updateInitialConfig`/`createInitialConfig` call this directly, and
     through `api.schema._validation_sentence`'s capitalisation when a
     `field_validator` on `RaceCreate`/`RaceUpdate` raises it instead, and a
@@ -106,7 +116,8 @@ def reject_blank_word(field: str, value: str) -> None:
     sentence a volunteer should see.
     """
     if not value.strip():
-        raise ValueError(f"{field.replace('_', ' ')} cannot be blank")
+        label = _FIELD_LABELS.get(field, field.replace("_", " ").capitalize())
+        raise ValueError(f"{label} cannot be blank.")
 
 
 @dataclass(frozen=True)

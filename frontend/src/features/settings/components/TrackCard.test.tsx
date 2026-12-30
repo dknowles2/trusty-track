@@ -286,7 +286,7 @@ describe('TrackCard', () => {
         it('appears, and says it saves immediately, once the track has an id', () => {
             renderCard({ id: 12, laneOutages: [] });
             expect(screen.getByText('Lanes in service')).toBeInTheDocument();
-            expect(screen.getByText(/applies straight away/i)).toBeInTheDocument();
+            expect(screen.getByText(/applies immediately/i)).toBeInTheDocument();
         });
 
         it("is built from this track's own lane count and outages", () => {
@@ -451,7 +451,7 @@ describe('TrackCard', () => {
         it('hides the same controls, and explains hand entry, for NONE', () => {
             renderCard({ timerType: 'NONE' });
             expect(
-                screen.getByText(/won't try to arm a timer/i),
+                screen.getByText(/won't try to use a timer/i),
             ).toBeInTheDocument();
             expect(screen.queryByLabelText(/Timer Model/)).not.toBeInTheDocument();
             expect(screen.queryByLabelText(/Serial Port/)).not.toBeInTheDocument();
@@ -485,7 +485,7 @@ describe('TrackCard', () => {
                 .map((o) => (o as HTMLOptionElement).value);
             expect(options).toEqual(['FAKE', 'NONE']);
             expect(
-                screen.queryByText(/not available in the cloud demo/i),
+                screen.queryByText(/not available in the online demo/i),
             ).not.toBeInTheDocument();
             expect(
                 screen.getByText(/shared cloud demo has no hardware timer/i),
@@ -498,7 +498,7 @@ describe('TrackCard', () => {
                 .getAllByRole('option')
                 .map((o) => (o as HTMLOptionElement).value);
             expect(options).toEqual(['FAKE', 'AUTO_DETECT_BACKEND', 'NONE']);
-            expect(screen.getByText(/not available in the cloud demo/i)).toBeInTheDocument();
+            expect(screen.getByText(/not available in the online demo/i)).toBeInTheDocument();
             // The specific note already says the option is unavailable; the
             // general "here's what's left" explanation would be redundant.
             expect(
@@ -512,7 +512,7 @@ describe('TrackCard', () => {
                 .getAllByRole('option')
                 .map((o) => (o as HTMLOptionElement).value);
             expect(options).toEqual(['FAKE', 'AUTO_DETECT_PROXY', 'NONE']);
-            expect(screen.getByText(/not available in the cloud demo/i)).toBeInTheDocument();
+            expect(screen.getByText(/not available in the online demo/i)).toBeInTheDocument();
         });
 
         it('offers no auto-detect option, and its own explanation, for NONE in the cloud demo', () => {
@@ -548,12 +548,12 @@ describe('TrackCard', () => {
 
         it('warns about non-standard framing for a model that uses it', () => {
             renderCard({ timerType: 'AUTO_DETECT_BACKEND', timerProfile: 'oddball' });
-            expect(screen.getByText(/not the usual 9600 8-N-1/)).toBeInTheDocument();
+            expect(screen.getByText(/non-standard USB connection settings/)).toBeInTheDocument();
         });
 
         it('says nothing about framing for a standard 9600 8-N-1 model', () => {
             renderCard({ timerType: 'AUTO_DETECT_BACKEND', timerProfile: 'microwizard' });
-            expect(screen.queryByText(/not the usual 9600 8-N-1/)).not.toBeInTheDocument();
+            expect(screen.queryByText(/non-standard USB connection settings/)).not.toBeInTheDocument();
         });
     });
 

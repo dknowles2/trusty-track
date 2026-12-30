@@ -95,7 +95,7 @@ function timerItem(input: ReadinessInput): ReadinessItem {
             detail:
                 timerState === 'CONNECTED'
                     ? 'Connected, but it has not said what it is yet.'
-                    : 'Not connected. Heats cannot be armed until it is.',
+                    : 'Not connected. Connect the timer before starting heats.',
             level: 'BLOCKED',
             href,
         };

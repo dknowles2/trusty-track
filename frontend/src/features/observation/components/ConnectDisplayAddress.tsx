@@ -177,7 +177,7 @@ export default function ConnectDisplayAddress({
                         {!reachable && (
                             <span role="alert" className="connect-display-warning">
                                 <Icon path={mdiAlertOutline} size={0.8} />
-                                Trusty Track could not find this machine's network address. Try typing
+                                Trusty Track could not find this computer's network address. Try typing
                                 it into the other screen's browser to check before relying on it.
                             </span>
                         )}

@@ -113,11 +113,10 @@ BILL_V = TimerProfile(
     name="Bill V's Derby Timer",
     key="bill-v",
     provenance=(
-        "Support was written from the protocol the reporter transcribed from "
-        "the manufacturer's own documentation in issue #632 "
-        "(billvsderbytimers.weebly.com). It has never been tried with the "
-        "real device, and no recording of one exists to check it against — a "
-        "two-minute timer test would tell us how it really behaves."
+        "Support was written from the manufacturer's documentation "
+        "(billvsderbytimers.weebly.com). It has not been tested with a real "
+        "timer yet — running a two-minute timer test will confirm how it "
+        "behaves on your track."
     ),
     baud_rate=9600,
     data_bits=8,

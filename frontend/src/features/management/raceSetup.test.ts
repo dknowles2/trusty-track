@@ -434,7 +434,7 @@ describe('toWizardConfigurationInput', () => {
 describe('roundPlanSummary', () => {
     it('reads the shape the issue asked for', () => {
         expect(roundPlanSummary(sourceRoundPlan(), 'Pack 12 Derby 2025')).toBe(
-            'Rounds: 1 qualifying (General, 2 runs per lane) → Finals (top 3) — from *Pack 12 Derby 2025*',
+            'Rounds: 1 qualifying (General, 2 runs per lane) → Finals (top 3) — from Pack 12 Derby 2025',
         );
     });
 
@@ -460,7 +460,7 @@ describe('roundPlanSummary', () => {
             championshipRounds: [],
         });
         expect(roundPlanSummary(plan, 'Last Year')).toBe(
-            'Rounds: 1 qualifying (Elimination, 1 run per lane) — from *Last Year*',
+            'Rounds: 1 qualifying (Elimination, 1 run per lane) — from Last Year',
         );
     });
 
@@ -473,7 +473,7 @@ describe('roundPlanSummary', () => {
             generalRound: { type: 'ALL', schedulingStrategy: 'GENERAL', runsPerLane: 2, algorithm: 'PERFECT_N' },
         });
         expect(roundPlanSummary(plan, 'Pack 12 Derby 2025')).toBe(
-            'Rounds: 1 qualifying (General, 2 runs per lane, Perfect-N) → Finals (top 3) — from *Pack 12 Derby 2025*',
+            'Rounds: 1 qualifying (General, 2 runs per lane, Perfect-N) → Finals (top 3) — from Pack 12 Derby 2025',
         );
     });
 
@@ -494,7 +494,7 @@ describe('roundPlanSummary', () => {
             championshipRounds: [],
         });
         expect(roundPlanSummary(plan, 'Last Year')).toBe(
-            'Rounds: 1 qualifying (Elimination, 1 run per lane) — from *Last Year*',
+            'Rounds: 1 qualifying (Elimination, 1 run per lane) — from Last Year',
         );
     });
 });

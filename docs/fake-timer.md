@@ -11,11 +11,11 @@ To enable the Fake Timer, navigate to the **System Settings** page (shown automa
 1.  Open **Tracks** and find the card for your track. (On the very first run
     everything is on one page, so there is nothing to open.)
 2.  Locate the **Timer Type** dropdown, under **Timer**.
-3.  Select **Fake Timer (Manual Control)**.
+3.  Select **Fake Timer (Simulated — for practice)**.
 4.  Click **Save Settings**.
 
 ![Timer Type dropdown with Fake Timer selected](assets/screenshots/settings/06-fake-timer-selected.png)
-_The timer section of a track's card in System Settings, with **Fake Timer (Manual Control)** chosen from the Timer Type dropdown._
+_The timer section of a track's card in System Settings, with **Fake Timer (Simulated — for practice)** chosen from the Timer Type dropdown._
 
 ## 2. Running a Race with Fake Timer
 

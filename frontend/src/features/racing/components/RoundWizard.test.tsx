@@ -118,7 +118,7 @@ describe('RoundWizard Component', () => {
         expect(screen.getByText('Total Heats: at least 12')).toBeInTheDocument();
         expect(screen.getByText(/at least 9 heats/)).toBeInTheDocument();
         expect(
-            screen.getByText(/An elimination round grows as results come in/)
+            screen.getByText(/An elimination round adds heats as results come in/)
         ).toBeInTheDocument();
     });
 

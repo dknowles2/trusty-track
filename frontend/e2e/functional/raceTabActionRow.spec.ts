@@ -144,7 +144,7 @@ for (const viewport of DESKTOP_VIEWPORTS) {
             await page.goto(`/race/${raceId}/control/race`);
             await expect(page.getByTestId('race-execution-action-row')).toBeVisible({ timeout: 30000 });
 
-            const override = page.getByRole('button', { name: 'Override', exact: true });
+            const override = page.getByRole('button', { name: 'Enter Results', exact: true });
             const skipHeat = page.getByRole('button', { name: /Skip Heat/ });
             await expect(override).toBeVisible();
             await expect(skipHeat).toBeVisible();
@@ -217,7 +217,7 @@ test('Override does not wrap its label on a 390px phone, and the action row does
     await page.goto(`/race/${raceId}/control/race`);
     await expect(page.getByTestId('race-execution-action-row')).toBeVisible({ timeout: 30000 });
 
-    const override = page.getByRole('button', { name: 'Override', exact: true });
+    const override = page.getByRole('button', { name: 'Enter Results', exact: true });
     await expect(override).toBeVisible();
 
     const wrapped = await override.evaluate((el) => {

@@ -460,7 +460,7 @@ def test_an_access_database_names_the_fix(client, race):
     )
     payload = response.json()
     assert payload.get("errors")
-    assert "saves as SQLite" in payload["errors"][0]["message"]
+    assert "current version of GPRM to convert it" in payload["errors"][0]["message"]
 
 
 def test_a_missing_race_is_refused(client):

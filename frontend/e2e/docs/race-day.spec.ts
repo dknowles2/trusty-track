@@ -193,8 +193,8 @@ test('take screenshots', async ({ page }) => {
 
     // Populate a believable roster.
     await page.locator('.split-btn-arrow').click();
-    await page.getByText(/Populate Test Data/i).click();
-    await expect(page.getByRole('heading', { name: 'Populate Test Data' })).toBeVisible();
+    await page.getByText(/Add Sample Racers/i).click();
+    await expect(page.getByRole('heading', { name: 'Add Sample Racers' })).toBeVisible();
 
     // "Check In Automatically" is deliberately left off. The check-in
     // screenshots below are of racers being checked in, and there is nothing
@@ -202,7 +202,7 @@ test('take screenshots', async ({ page }) => {
     // and that happens through the API further down, after those shots are
     // taken.
     await page.getByRole('button', { name: 'Generate', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Populate Test Data' })).toBeHidden({
+    await expect(page.getByRole('heading', { name: 'Add Sample Racers' })).toBeHidden({
         timeout: 30000,
     });
 
@@ -327,7 +327,7 @@ test('take screenshots', async ({ page }) => {
 
     await page.getByRole('link', { name: 'Control' }).click();
     await page.waitForLoadState('networkidle');
-    await expect(page.getByRole('button', { name: /Start Round Creation Wizard/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Start Race Schedule Wizard/i })).toBeVisible();
 
     // The readiness strip's Timer row says "Checking…" until the first
     // timerStatus payload lands; wait for the identified device so the
@@ -337,7 +337,7 @@ test('take screenshots', async ({ page }) => {
     // 06: race control with no rounds yet.
     await page.screenshot({ path: path.join(screenshotsDir, 'race-day/06-race-control-empty.png') });
 
-    await page.getByRole('button', { name: /Start Round Creation Wizard/i }).click();
+    await page.getByRole('button', { name: /Start Race Schedule Wizard/i }).click();
     await expect(page.getByRole('heading', { name: 'Race Schedule Wizard' })).toBeVisible();
 
     // 07: step 1, the general rounds.

@@ -140,7 +140,7 @@ async def test_an_idle_timer_refuses():
 
     reason = await mgr.release_start_gate()
 
-    assert reason is not None and "No heat is armed" in reason
+    assert reason is not None and "No heat is ready at the starting gate" in reason
     assert sent(mgr) == []
 
 

@@ -222,10 +222,12 @@ class ProxySession:
             await self._identify_then_hand_over()
         except asyncio.CancelledError:
             raise
-        except Exception as exc:
+        except Exception:
             logger.exception("Timer %d: proxy session failed", self._manager.track_id)
             if not self._closed:
-                await self._fail_handover(f"Proxy session failed: {exc}")
+                await self._fail_handover(
+                    "The browser USB timer connection failed. Try reconnecting."
+                )
 
     async def _fail_handover(self, reason: str) -> None:
         """Report a handover error and close the proxy transport so the browser
@@ -255,7 +257,8 @@ class ProxySession:
                 )
             else:
                 await self._fail_handover(
-                    f"Browser did not open the serial port for {current_device.name}"
+                    f"The browser could not open the USB connection for "
+                    f"{current_device.name}."
                 )
             return
 
@@ -296,8 +299,7 @@ class ProxySession:
 
         if self._transport_failed:
             await self._fail_handover(
-                f"Browser did not open or respond on the serial port for "
-                f"{self._fallback.name}"
+                f"The browser could not connect to {self._fallback.name} over USB."
             )
             return
 
@@ -315,7 +317,8 @@ class ProxySession:
                 )
             else:
                 await self._fail_handover(
-                    f"Browser did not open the serial port for {self._chosen.name}"
+                    f"The browser could not open the USB connection for "
+                    f"{self._chosen.name}."
                 )
             return
 
@@ -332,7 +335,8 @@ class ProxySession:
             )
         else:
             await self._fail_handover(
-                f"Browser did not open the serial port for {self._fallback.name}"
+                f"The browser could not open the USB connection for "
+                f"{self._fallback.name}."
             )
 
     def _finish_handover(self) -> None:

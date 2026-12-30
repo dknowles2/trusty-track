@@ -54,17 +54,17 @@ export const SECTIONS: readonly Section[] = [
   {
     id: 'advanced',
     label: 'Advanced',
-    blurb: 'Not for a first look — troubleshooting controls and replay storage, off by default.',
+    blurb: 'Troubleshooting tools and replay clip storage, off by default.',
   },
   {
     id: 'privacy',
     label: 'Privacy',
-    blurb: 'Optional anonymous usage statistics — transparent, non-PII, and easy to opt out.',
+    blurb: 'Optional anonymous usage statistics — no personal information collected, and easy to opt out.',
   },
   {
     id: 'backup',
     label: 'Backup',
-    blurb: 'The whole event in one file, and putting it back.',
+    blurb: 'Save a full copy of your event to one file, or restore a saved backup.',
   },
 ];
 
@@ -221,7 +221,7 @@ export function firstProblem(
     if (track.showScaleSpeed && !(track.scaleRatio > 0)) {
       return {
         section: 'tracks',
-        message: `${track.name} needs a scale ratio greater than zero.`,
+        message: `${track.name} needs a scale number greater than zero.`,
       };
     }
   }

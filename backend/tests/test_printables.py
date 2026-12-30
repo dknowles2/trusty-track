@@ -338,7 +338,10 @@ class TestVotingQrEndpoint:
             params={"url": f"https://evil.example/race/{race.id}/vote"},
         )
         assert response.status_code == 400
-        assert "not this server instance" in response.json()["detail"].lower()
+        assert (
+            "does not match this trusty track server"
+            in response.json()["detail"].lower()
+        )
 
     def test_phishing_url_with_path_in_query_is_refused(self, client, race) -> None:
         """Raw substring matching must not accept paths hidden in query
@@ -356,7 +359,7 @@ class TestVotingQrEndpoint:
             params={"url": f"ftp://localhost:8000/race/{race.id}/vote"},
         )
         assert response.status_code == 400
-        assert "scheme" in response.json()["detail"].lower()
+        assert "http:// or https://" in response.json()["detail"].lower()
 
     def test_mismatched_port_is_refused(self, client, race) -> None:
         """A port that does not match this server or standard ports is
@@ -398,7 +401,10 @@ class TestVotingQrEndpoint:
             headers={"referer": f"https://evil.example:5173/race/{race.id}/vote"},
         )
         assert response.status_code == 400
-        assert "not this server instance" in response.json()["detail"].lower()
+        assert (
+            "does not match this trusty track server"
+            in response.json()["detail"].lower()
+        )
 
     @pytest.mark.parametrize(
         "host",
@@ -481,4 +487,7 @@ class TestVotingQrEndpoint:
             params={"url": f"http://192.168.1.99:8000/race/{race.id}/vote"},
         )
         assert response.status_code == 400
-        assert "not this server instance" in response.json()["detail"].lower()
+        assert (
+            "does not match this trusty track server"
+            in response.json()["detail"].lower()
+        )

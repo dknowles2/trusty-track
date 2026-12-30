@@ -326,7 +326,7 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                                 if (!isLive()) return;
                                 connState.hasError = true;
                                 setErrorMsg(
-                                    errorText(err, 'The serial port could not be opened. Unplug the timer, plug it back in, and try again.'),
+                                    errorText(err, 'Could not connect to the USB timer. Unplug the timer, plug it back in, and try again.'),
                                 );
                                 setStatus('error');
                                 ws.close();
@@ -334,7 +334,7 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                         } else if (msg.type === 'serial_tx') {
                             if (!port.writable) {
                                 connState.hasError = true;
-                                setErrorMsg('The serial port is no longer writable. Check the USB connection.');
+                                setErrorMsg('Lost connection to the USB timer. Check the USB cable.');
                                 setStatus('error');
                                 ws.close();
                                 return;
@@ -350,7 +350,7 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                                 if (isLive()) {
                                     connState.hasError = true;
                                     setErrorMsg(
-                                        errorText(err, 'Failed to write to the serial port. Check the USB connection.'),
+                                        errorText(err, 'Could not send a command to the USB timer. Check the USB cable.'),
                                     );
                                     setStatus('error');
                                     ws.close();
@@ -370,7 +370,7 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
                         console.error('Handshake: Unexpected message handler error:', err);
                         if (isLive()) {
                             connState.hasError = true;
-                            setErrorMsg(errorText(err, 'Unexpected serial proxy error.'));
+                            setErrorMsg(errorText(err, 'Unexpected USB timer connection error.'));
                             setStatus('error');
                             ws.close();
                         }
@@ -421,7 +421,7 @@ export const SerialProxyProvider: React.FC<{ children: React.ReactNode }> = ({ c
             ws.onerror = () => {
                 if (connClosedRef.current !== connState || unmountedRef.current) return;
                 connState.hasError = true;
-                setErrorMsg('WebSocket connection failed');
+                setErrorMsg('Could not connect to Trusty Track. Check your network connection and try again.');
                 setStatus('error');
             };
 

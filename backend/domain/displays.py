@@ -202,7 +202,7 @@ class Assignment:
             # A zero interval is a busy loop and a negative one is a
             # `setInterval` that fires continuously; neither is a screen
             # anybody can read.
-            raise ValueError("cycle_seconds must be at least 1")
+            raise ValueError("Display rotation interval must be at least 1 second.")
 
 
 def is_paced_by_a_person(view: DisplayView) -> bool:
@@ -238,8 +238,8 @@ def describe(assignment: Assignment) -> str:
         return "QR code — live standings"
     if assignment.view is DisplayView.OVERLAY:
         if assignment.show_standings_ticker:
-            return "Broadcast overlay — with standings ticker"
-        return "Broadcast overlay — heat only"
+            return "Livestream overlay — with top-5 standings bar"
+        return "Livestream overlay — heat only"
     return {
         DisplayView.STANDINGS: "Standings",
         DisplayView.TIMING: "Last heat's times",

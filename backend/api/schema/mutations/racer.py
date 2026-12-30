@@ -399,7 +399,7 @@ class PhotoUploadMutations:
 
         # Parse data URL: data:<mime>;base64,<data>
         if "," not in data_url:
-            raise ValueError("Invalid data URL format")
+            raise ValueError("That image could not be read. Try uploading it again.")
         _, encoded = data_url.split(",", 1)
 
         if len(encoded) > max_b64_len:
@@ -408,7 +408,9 @@ class PhotoUploadMutations:
         try:
             raw_data = base64.b64decode(encoded)
         except (ValueError, binascii.Error) as error:
-            raise ValueError("Invalid data URL format") from error
+            raise ValueError(
+                "That image could not be read. Try uploading it again."
+            ) from error
 
         if len(raw_data) > max_upload_bytes:
             raise ValueError(f"Image is larger than {limit_desc}.")

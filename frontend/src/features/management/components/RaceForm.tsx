@@ -575,7 +575,7 @@ export default function RaceForm({ initialData, onSubmit, onCancel, onDelete, su
                                             checked={formData.master_running_order}
                                             onChange={e => setFormData(prev => ({ ...prev, master_running_order: e.target.checked }))}
                                         />
-                                        <span>Interleave heats across every {groupLower}</span>
+                                        <span>Mix heats across every {groupLower}</span>
                                     </label>
                                     <FieldHelp id="race-master-running-order-help" style={helpStyle}>
                                         Runs one {groupLower}&apos;s heat, then the next {groupLower}&apos;s, instead of every
@@ -754,7 +754,7 @@ export default function RaceForm({ initialData, onSubmit, onCancel, onDelete, su
                                 all three are "who wins", which is why they are here rather
                                 than on the Awards page or beside the track. */}
                             <div>
-                                <label style={labelStyle} htmlFor="race-trophies">Championship Trophies</label>
+                                <label style={labelStyle} htmlFor="race-trophies">Championship Finalists</label>
                                 <input
                                     id="race-trophies"
                                     type="number"
@@ -766,8 +766,8 @@ export default function RaceForm({ initialData, onSubmit, onCancel, onDelete, su
                                     style={inputStyle}
                                 />
                                 <FieldHelp id="race-trophies-help" style={helpStyle}>
-                                    How many {vehiclesLower} the round wizard puts into the final. About the racing,
-                                    not the physical trophies — those are on the Awards page.
+                                    How many {vehiclesLower} the round wizard advances into the final round.
+                                    Physical trophies are set up on the Awards page.
                                 </FieldHelp>
                             </div>
 
@@ -787,7 +787,7 @@ export default function RaceForm({ initialData, onSubmit, onCancel, onDelete, su
                                             checked={formData.exclude_round_winners_from_qualifying_standings}
                                             onChange={e => setFormData(prev => ({ ...prev, exclude_round_winners_from_qualifying_standings: e.target.checked }))}
                                         />
-                                        <span>Exclude Grand Finals winners from qualifying standings</span>
+                                        <span>Exclude championship winners from qualifying standings</span>
                                     </label>
                                     <FieldHelp id="race-exclude-round-winners-help" style={helpStyle}>
                                         Once a championship round has a winner, that {vehicleLower} stops counting toward the
@@ -842,12 +842,12 @@ export default function RaceForm({ initialData, onSubmit, onCancel, onDelete, su
                                 >
                                     <option value="MANUAL">Manual</option>
                                     <option value="PER_GROUP">Per {group}</option>
-                                    <option value="GLOBAL">Global</option>
+                                    <option value="GLOBAL">One sequence for all</option>
                                 </select>
                             </div>
                             {formData.car_numbering_strategy === 'GLOBAL' && (
                                 <div>
-                                    <label style={labelStyle} htmlFor="race-global-start">Global Start Number</label>
+                                    <label style={labelStyle} htmlFor="race-global-start">Starting Number</label>
                                     <input
                                         id="race-global-start"
                                         type="number"
@@ -1046,7 +1046,7 @@ export default function RaceForm({ initialData, onSubmit, onCancel, onDelete, su
                                     </div>
                                 )}
                                 <FieldHelp id="race-custom-terminology-help" style={{ ...helpStyle, marginTop: 0 }}>
-                                    Overrides the install-wide default from System Settings, for this race only.
+                                    Overrides the default from System Settings, for this race only.
                                 </FieldHelp>
                             </div>
 
@@ -1096,7 +1096,7 @@ export default function RaceForm({ initialData, onSubmit, onCancel, onDelete, su
                                     </fieldset>
                                 )}
                                 <FieldHelp id="race-custom-name-display-help" style={{ ...helpStyle, marginTop: 0 }}>
-                                    Overrides the install-wide default from System Settings, for this race only.
+                                    Overrides the default from System Settings, for this race only.
                                 </FieldHelp>
                             </div>
                         </section>
@@ -1197,8 +1197,8 @@ export default function RaceForm({ initialData, onSubmit, onCancel, onDelete, su
                                     style={inputStyle}
                                 />
                                 <FieldHelp id="race-qr-help" style={helpStyle}>
-                                    Shown on the full-screen QR code audience display, under the code — see
-                                    the Displays panel on Race Control.
+                                    Shown on the full-screen QR code audience display, under the code — assign
+                                    it from the Displays tab.
                                 </FieldHelp>
                             </div>
                         </section>

@@ -52,7 +52,7 @@ You can add racers one by one for small events or late registrations, or bulk-im
 
 ### Manual Addition
 
-1. Click the **Add Racer** button. (The arrow beside it is for the other ways in — **Import from CSV**, **Import from other racing software**, and **Populate Test Data**.)
+1. Click the **Add Racer** button. (The arrow beside it is for the other ways in — **Import from CSV**, **Import from other racing software**, and **Add Sample Racers**.)
 2. Enter the racer's **First Name** and **Last Name**.
 3. Enter a **Car Number** (if not using **Auto number** later).
 4. Select the appropriate **Den**. **Home Pack** (if your race spans more than one pack), **Car Name**, **Car Weight** and a photo can all be filled in now or left until check-in. A photo taken or uploaded here can be straightened and cropped the same way as at check-in — see [Straightening a Photo](race-day.md#straightening-a-photo).
@@ -141,7 +141,7 @@ them.
   or a fun car that does not follow pack weight or size rules. They still get heats, still show on the audience
   displays, and their times are still recorded; they are only left out of
   the standings. See [Racing without being ranked](reference/scoring.md#racing-without-being-ranked).
-- **Auto number**: Assign car numbers to the selected racers, following the race's **Car Numbering** setting — sequentially from the global start number, or from each den's own range. A race set to Manual numbering is left alone. If any of the selected racers are already checked in, you're asked first — renumbering one means its printed pit pass no longer matches, so the default is to number only the others, with "Renumber all" as an explicit second choice if you really do want to change a checked-in racer's number too.
+- **Auto number**: Assign car numbers to the selected racers, following the race's **Car Numbering** setting — sequentially from the starting number, or from each den's own range. A race set to Manual numbering is left alone. If any of the selected racers are already checked in, you're asked first — renumbering one means its printed pit pass no longer matches, so the default is to number only the others, with "Renumber all" as an explicit second choice if you really do want to change a checked-in racer's number too.
 - **Clear numbers**: Remove car numbers from selected racers.
 - **Move to den**: Move all selected racers to a different den, or move them to Unassigned.
 - **Delete**: Remove selected racers from the race.

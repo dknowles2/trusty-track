@@ -42,7 +42,7 @@ test('the wizard generates a schedule that fills every lane', async ({ page }) =
     const { raceId, laneCount, racers } = await seedRace(page, 'Race Day Schedule');
 
     await page.goto(`/race/${raceId}/control`);
-    await page.getByRole('button', { name: /Start Round Creation Wizard/i }).click();
+    await page.getByRole('button', { name: /Start Race Schedule Wizard/i }).click();
     await expect(page.getByRole('heading', { name: 'Race Schedule Wizard' })).toBeVisible();
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('button', { name: 'Next' }).click();
@@ -557,7 +557,7 @@ test('re-running an earlier heat from the Schedule tab lands on that heat, not w
     // Schedule tab's own row button.
     await page.goto(`/race/${raceId}/control/schedule`);
     const heat2Row = page.getByRole('row').filter({ hasText: 'Heat 2' });
-    await heat2Row.getByRole('button', { name: 'Re-Run' }).click();
+    await heat2Row.getByRole('button', { name: 'Re-run' }).click();
     const confirmDialog = page.getByRole('dialog', { name: 'Re-run Heat' });
     await expect(confirmDialog).toBeVisible();
     await confirmDialog.getByRole('button', { name: 'Re-run' }).click();
@@ -710,7 +710,7 @@ test('a refused Override save keeps the modal open with what was typed (#765)', 
 
     // A POINTS race with a timer still shows Override, not Enter Results
     // (#490/#525) — this track has one (FAKE).
-    await page.getByRole('button', { name: 'Override' }).click();
+    await page.getByRole('button', { name: 'Enter Results' }).click();
     const editor = page.getByRole('dialog', { name: /Edit Results/ });
     await expect(editor).toBeVisible();
 
@@ -791,7 +791,7 @@ test('one Escape over a refused-save alert dismisses only the alert, not the edi
     await page.goto(`/race/${raceId}/control/race`);
     await expect(page.getByRole('heading', { name: 'Heat 1' })).toBeVisible({ timeout: 30000 });
 
-    await page.getByRole('button', { name: 'Override' }).click();
+    await page.getByRole('button', { name: 'Enter Results' }).click();
     const editor = page.getByRole('dialog', { name: /Edit Results/ });
     await expect(editor).toBeVisible();
 
@@ -863,7 +863,7 @@ test('a duplicate place is refused before Save is even clickable (#766)', async 
     await page.goto(`/race/${raceId}/control/race`);
     await expect(page.getByRole('heading', { name: 'Heat 1' })).toBeVisible({ timeout: 30000 });
 
-    await page.getByRole('button', { name: 'Override' }).click();
+    await page.getByRole('button', { name: 'Enter Results' }).click();
     const editor = page.getByRole('dialog', { name: /Edit Results/ });
     await expect(editor).toBeVisible();
 
@@ -1252,7 +1252,7 @@ test('the wizard promises the heat count the backend then generates', async ({ p
     const { raceId, racers, laneCount } = await seedRace(page, 'Race Day Estimate');
 
     await page.goto(`/race/${raceId}/control`);
-    await page.getByRole('button', { name: /Start Round Creation Wizard/i }).click();
+    await page.getByRole('button', { name: /Start Race Schedule Wizard/i }).click();
     await expect(page.getByRole('heading', { name: 'Race Schedule Wizard' })).toBeVisible();
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('button', { name: 'Next' }).click();

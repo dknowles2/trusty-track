@@ -56,7 +56,7 @@ export const SCORING_STRATEGY_OPTIONS: readonly ScoringStrategyOption[] = [
     value: FASTEST_TIME,
     label: 'Fastest single run',
     description:
-      "Only each racer's single best heat time counts. A bad run is never the one that's used, so it isn't penalised.",
+      "Only each racer's single best heat time counts. A bad run is never the one that's used, so it isn't penalized.",
   },
 ] as const;
 

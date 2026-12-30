@@ -97,7 +97,7 @@ it('still reports the ordinary permissions message when the origin is secure', a
     render(<CameraCapture onCapture={vi.fn()} onClose={vi.fn()} aspect={PORTRAIT_ASPECT} />);
 
     expect(
-        await screen.findByText(/Could not access camera\. Please ensure permissions/),
+        await screen.findByText(/Could not access the camera\. Check that your browser has permission/),
     ).toBeInTheDocument();
 });
 

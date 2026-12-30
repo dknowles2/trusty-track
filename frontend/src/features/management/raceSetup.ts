@@ -519,7 +519,7 @@ export function roundPlanSummary(
         .map((c) => `${c.name} (top ${c.numTopRacers}${c.advancementFromBottom ? ', slowest' : ''})`)
         .join(' → ');
     const rounds = chain ? `${qualifying} → ${chain}` : qualifying;
-    return `Rounds: ${rounds} — from *${sourceRaceName}*`;
+    return `Rounds: ${rounds} — from ${sourceRaceName}`;
 }
 
 /**

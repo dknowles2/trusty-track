@@ -78,7 +78,7 @@ describe('FreeRaceLaneSetup', () => {
     // The Random tab button should be present and visually selected (bold)
     expect(screen.getByRole('button', { name: /Random/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Manual/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Anonymous/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Open Track/i })).toBeInTheDocument();
   });
 
   it('a mode tab keeps its accessible name once its label is hidden under ~420px (#1141)', () => {
@@ -89,7 +89,7 @@ describe('FreeRaceLaneSetup', () => {
     // the visible span, so a screen reader (or a long-press tooltip) still
     // says "Random" once CSS has hidden the text beside the icon.
     render(<StatefulWrapper {...defaultProps} />);
-    for (const label of ['Random', 'Manual', 'Anonymous']) {
+    for (const label of ['Random', 'Manual', 'Open Track']) {
       const btn = screen.getByRole('button', { name: label });
       expect(btn).toHaveAttribute('aria-label', label);
       expect(btn).toHaveAttribute('title', label);
@@ -228,13 +228,13 @@ describe('FreeRaceLaneSetup', () => {
     };
     (useQuery as any).mockImplementation(() => [emptyLanesData, mockReExecute]);
     render(<StatefulWrapper {...defaultProps} />);
-    const startBtn = screen.getByRole('button', { name: /Start (Free Race|Anonymous) Heat/i });
+    const startBtn = screen.getByRole('button', { name: /Start (Free Race|Open Track) Heat/i });
     expect(startBtn).not.toBeDisabled();
   });
 
   it('Anonymous mode gives every lane on the track a row and no picker', async () => {
     render(<StatefulWrapper {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button', { name: /Anonymous/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Open Track/i }));
 
     await waitFor(() => {
       expect(screen.getAllByText('Any car')).toHaveLength(4);
@@ -247,18 +247,18 @@ describe('FreeRaceLaneSetup', () => {
     // The draw's racers belong to the other modes, not this one.
     expect(screen.queryByText(/Alice Smith/)).not.toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Start Anonymous Heat/i })
+      screen.getByRole('button', { name: /Start Open Track Heat/i })
     ).toBeInTheDocument();
   });
 
   it('Anonymous mode starts a heat with every lane empty', async () => {
     render(<StatefulWrapper {...defaultProps} />);
-    fireEvent.click(screen.getByRole('button', { name: /Anonymous/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Open Track/i }));
     await waitFor(() => {
       expect(screen.getAllByText('Any car')).toHaveLength(4);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Start Anonymous Heat/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Start Open Track Heat/i }));
     expect(mockOnStart).toHaveBeenCalledWith([
       { id: 'anonymous-1', lane: 1, racerId: null },
       { id: 'anonymous-2', lane: 2, racerId: null },
@@ -338,14 +338,14 @@ describe('FreeRaceLaneSetup', () => {
     it('anonymous mode leaves out a lane switched off for the session', async () => {
       render(<StatefulWrapper {...defaultProps} />);
       fireEvent.click(screen.getByRole('checkbox', { name: /Lane 3/i }));
-      fireEvent.click(screen.getByRole('button', { name: /Anonymous/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Open Track/i }));
 
       await waitFor(() => {
         expect(screen.getAllByText('Any car')).toHaveLength(3);
       });
       expect(within(screen.getByTestId('lane-cards')).queryByText(/^Lane 3$/)).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: /Start Anonymous Heat/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Start Open Track Heat/i }));
       expect(mockOnStart).toHaveBeenCalledWith([
         { id: 'anonymous-1', lane: 1, racerId: null },
         { id: 'anonymous-2', lane: 2, racerId: null },
@@ -355,7 +355,7 @@ describe('FreeRaceLaneSetup', () => {
 
     it('a lane out of service is left out of an anonymous heat the same way', async () => {
       render(<StatefulWrapper {...defaultProps} laneOutages={[3]} />);
-      fireEvent.click(screen.getByRole('button', { name: /Anonymous/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Open Track/i }));
 
       await waitFor(() => {
         expect(screen.getAllByText('Any car')).toHaveLength(3);

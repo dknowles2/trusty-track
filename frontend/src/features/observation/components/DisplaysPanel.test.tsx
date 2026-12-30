@@ -247,25 +247,25 @@ describe('the QR target control (#614)', () => {
 describe('the standings ticker control (#616)', () => {
     it('is offered for the broadcast overlay view', () => {
         renderPanel('OVERLAY');
-        expect(screen.getByLabelText('Whether Gym north shows the standings ticker')).toBeTruthy();
+        expect(screen.getByLabelText('Whether Gym north shows the top-5 standings bar')).toBeTruthy();
     });
 
     it('is absent for every other view', () => {
         renderPanel('STANDINGS');
-        expect(screen.queryByLabelText('Whether Gym north shows the standings ticker')).toBeNull();
+        expect(screen.queryByLabelText('Whether Gym north shows the top-5 standings bar')).toBeNull();
     });
 
     it('reflects the display’s current choice', () => {
         renderPanel('OVERLAY', 10, true, 2, true, 'PAGING', true, 'STANDINGS', false);
         const select = screen.getByLabelText(
-            'Whether Gym north shows the standings ticker',
+            'Whether Gym north shows the top-5 standings bar',
         ) as HTMLSelectElement;
         expect(select.value).toBe('OFF');
     });
 
     it('sends the choice, keeping the row on the broadcast overlay', () => {
         renderPanel('OVERLAY');
-        fireEvent.change(screen.getByLabelText('Whether Gym north shows the standings ticker'), {
+        fireEvent.change(screen.getByLabelText('Whether Gym north shows the top-5 standings bar'), {
             target: { value: 'OFF' },
         });
         expect(assignDisplay).toHaveBeenCalledWith({
@@ -340,7 +340,7 @@ describe('offering the ceremony as a view', () => {
             "Last heat's times",
             'Cycle between both',
             'Projector',
-            'Broadcast overlay (OBS)',
+            'Livestream overlay (OBS)',
             'Racer photos',
             'Standings only',
             'QR code',
@@ -385,7 +385,7 @@ describe('offering last heat\'s times and cycle as views (#1329)', () => {
         expect(viewsOffered()).toEqual([
             'Standings',
             'Projector',
-            'Broadcast overlay (OBS)',
+            'Livestream overlay (OBS)',
             'Racer photos',
             'Standings only',
             'QR code',
@@ -446,7 +446,7 @@ describe('grouping the options into optgroups (#948)', () => {
         const duringRacing = Array.from(
             select.querySelector('optgroup[label="During racing"]')?.querySelectorAll('option') ?? [],
         ).map((option) => option.textContent);
-        expect(duringRacing).toEqual(['Standings', 'Projector', 'Broadcast overlay (OBS)']);
+        expect(duringRacing).toEqual(['Standings', 'Projector', 'Livestream overlay (OBS)']);
     });
 
     it('puts each option under the group the issue names', () => {
@@ -463,7 +463,7 @@ describe('grouping the options into optgroups (#948)', () => {
             "Last heat's times",
             'Cycle between both',
             'Projector',
-            'Broadcast overlay (OBS)',
+            'Livestream overlay (OBS)',
         ]);
         expect(byGroup('Between heats')).toEqual(['Racer photos', 'Standings only', 'QR code']);
         expect(byGroup('Before racing')).toEqual(['Check-in progress']);

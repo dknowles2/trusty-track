@@ -138,7 +138,7 @@ test('a district derby is built through the wizard, the roster, the round wizard
     // with "Also give one overall trophy" already ticked too — accepting
     // the prefill is the whole of this step now. ---
     await page.goto(`/race/${raceId}/control/schedule`);
-    await page.getByRole('button', { name: 'Start Round Creation Wizard' }).click();
+    await page.getByRole('button', { name: 'Start Race Schedule Wizard' }).click();
 
     await expect(page.getByLabel(/By Rank/)).toBeChecked();
     await page.getByRole('button', { name: 'Next' }).click();

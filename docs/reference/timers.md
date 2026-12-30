@@ -45,9 +45,9 @@ timer**:
 
 | Setting | What it means |
 | --- | --- |
-| **Fake Timer (Manual Control)** | No hardware. Trusty Track makes up times. See the [Fake Timer guide](../fake-timer.md) |
-| **Plugged into this machine** | The timer's USB cable goes into the machine running Trusty Track. Prefer this when you have the choice — nothing depends on which laptop is open |
-| **Plugged into the laptop running the browser** | The timer plugs into the computer you operate from, and the browser passes what it says along. Needs Chrome or Edge |
+| **Fake Timer (Simulated — for practice)** | No hardware. Trusty Track makes up times. See the [Fake Timer guide](../fake-timer.md) |
+| **USB timer plugged into the Trusty Track computer** | The timer's USB cable goes into the machine running Trusty Track. Prefer this when you have the choice — nothing depends on which laptop is open |
+| **USB timer plugged into another computer (via browser)** | The timer plugs into the computer you operate from, and the browser passes what it says along. Needs Chrome or Edge |
 | **No timer — I'll enter results by hand** | There is no electronic timer at all. See [Race and Track Settings](race-settings.md#no-timer) |
 
 ## How detection works
@@ -96,12 +96,12 @@ it.
 | --- | --- |
 | **Ready** | The timer answered and is waiting for a heat. This is what you want. |
 | **Not connected** | Trusty Track cannot see a timer. Check the cable, then search again — or, for a browser-connected timer, press **Connect Hardware Timer**. |
-| **Port open, waiting for the timer to answer** | Something is plugged in but has not said what it is. Trusty Track keeps asking. If this never clears, whatever is plugged in is probably not the timer. |
+| **Connected, waiting for timer to respond** | Something is plugged in but has not said what it is. Trusty Track keeps asking. If this never clears, whatever is plugged in is probably not the timer. |
 | **Armed** | Lanes are set and the timer is waiting for the start gate. |
 | **Staged** | The start gate is closed with cars behind it. |
 | **Racing** | The gate opened and the timer is counting. |
-| **Results overdue** | The race started but no finish was reported — usually a car that never reached the finish line. **Force Results** makes the timer report what it has. |
-| **Fault** | The connection failed, or a heat's results could not be saved. The reason is shown on the page. If a heat just finished, its times are still shown — read them off the screen and enter them with **Override**. |
+| **Results overdue** | The race started but no finish was reported — usually a car that never reached the finish line. **Finish Heat Now** makes the timer report what it has. |
+| **Connection problem** | The connection failed, or a heat's results could not be saved. The reason is shown on the page. If a heat just finished, its times are still shown — read them off the screen and enter them with **Enter Results**. |
 
 ## The serial log
 
@@ -163,7 +163,7 @@ works the same way for every supported model.
 
 ## Other capabilities
 
-The timer check page shows an informational-only **This model claims** list
+The timer check page shows an informational-only **Supported features (per manufacturer)** list
 describing extra hardware features mentioned in some timer manuals:
 
 | Model | Indicates timing started | Countdown clock | Photo-finish trigger |

@@ -118,7 +118,7 @@ describe('ScheduleManagement reflects the caller role (#892)', () => {
         renderSchedule(false);
 
         expect(screen.getByRole('button', { name: /Add Round/ })).toBeDisabled();
-        expect(screen.getByRole('button', { name: 'Re-Run' })).toBeDisabled();
+        expect(screen.getByRole('button', { name: 'Re-run' })).toBeDisabled();
     });
 
     it('names the operator PIN on the disabled controls', () => {
@@ -136,7 +136,7 @@ describe('ScheduleManagement reflects the caller role (#892)', () => {
         renderSchedule(undefined);
 
         expect(screen.getByRole('button', { name: /Add Round/ })).toBeEnabled();
-        expect(screen.getByRole('button', { name: 'Re-Run' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Re-run' })).toBeEnabled();
     });
 
     it('disables a round\'s Delete for a non-operator, marked with the class the disabled rule reaches (#997)', () => {
@@ -151,6 +151,6 @@ describe('ScheduleManagement reflects the caller role (#892)', () => {
         renderSchedule(true);
 
         expect(screen.getByRole('button', { name: /Add Round/ })).toBeEnabled();
-        expect(screen.getByRole('button', { name: 'Re-Run' })).toBeEnabled();
+        expect(screen.getByRole('button', { name: 'Re-run' })).toBeEnabled();
     });
 });

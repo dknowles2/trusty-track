@@ -161,7 +161,7 @@ describe('RaceExecution', () => {
                 activeExecutionHeat={null}
             />
         );
-        expect(screen.getByText('Race Execution')).toBeInTheDocument();
+        expect(screen.getByText('Race Control')).toBeInTheDocument();
         expect(screen.getByTestId('intermission-control-stub')).toBeInTheDocument();
     });
 
@@ -173,7 +173,7 @@ describe('RaceExecution', () => {
                 raceLocked
             />
         );
-        expect(screen.getByText('Race Execution')).toBeInTheDocument();
+        expect(screen.getByText('Race Control')).toBeInTheDocument();
         expect(screen.queryByTestId('intermission-control-stub')).not.toBeInTheDocument();
     });
 
@@ -419,7 +419,7 @@ describe('RaceExecution', () => {
             const untimed = { ...mockHeat, lanes: mockHeat.lanes.map((l) => ({ ...l, time: null, place: null })) };
             render(<RaceExecution {...defaultProps} activeExecutionHeat={untimed} scoringStrategy="POINTS" />);
             // Nothing recorded yet, so the control is Override rather than Edit.
-            fireEvent.click(screen.getByText('Override'));
+            fireEvent.click(screen.getByText('Enter Results'));
 
             const inputs = screen.getAllByRole('spinbutton');
             fireEvent.change(inputs[0], { target: { value: '2' } });
@@ -459,7 +459,7 @@ describe('RaceExecution', () => {
             // coincidence of JS falsiness.
             const untimed = { ...mockHeat, lanes: mockHeat.lanes.map((l) => ({ ...l, time: null, place: null })) };
             render(<RaceExecution {...defaultProps} activeExecutionHeat={untimed} scoringStrategy="POINTS" />);
-            fireEvent.click(screen.getByText('Override'));
+            fireEvent.click(screen.getByText('Enter Results'));
 
             const inputs = screen.getAllByRole('spinbutton');
             fireEvent.change(inputs[0], { target: { value } });
@@ -502,7 +502,7 @@ describe('RaceExecution', () => {
             fireEvent.change(inputs[0], { target: { value: '5' } });
 
             expect(
-                screen.getByText("Lane 1's place is higher than the 2 racer(s) in this heat."),
+                screen.getByText("Lane 1's place is higher than the 2 racers in this heat."),
             ).toBeInTheDocument();
             expect(screen.getByText('Save Results')).toBeDisabled();
         });
@@ -696,7 +696,7 @@ describe('RaceExecution', () => {
             const untimed = { ...mockHeat, lanes: mockHeat.lanes.map((l) => ({ ...l, time: null, place: null, skipped: false })) };
             render(<RaceExecution {...defaultProps} activeExecutionHeat={untimed} timerType="FAKE" />);
 
-            const button = screen.getByRole('button', { name: 'Override' });
+            const button = screen.getByRole('button', { name: 'Enter Results' });
             expect(button.querySelector('kbd')).toBeNull();
             expect(button).toHaveClass('secondary-btn');
             // Never primary-btn on a timer track — that would let it
@@ -712,7 +712,7 @@ describe('RaceExecution', () => {
             const untimed = { ...mockHeat, lanes: mockHeat.lanes.map((l) => ({ ...l, time: null, place: null, skipped: false })) };
             render(<RaceExecution {...defaultProps} activeExecutionHeat={untimed} timerType="FAKE" />);
 
-            const button = screen.getByRole('button', { name: 'Override' });
+            const button = screen.getByRole('button', { name: 'Enter Results' });
             expect(button.title).toMatch(/press e/i);
 
             fireEvent.click(button);

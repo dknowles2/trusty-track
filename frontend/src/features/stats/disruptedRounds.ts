@@ -71,7 +71,7 @@ export function exclusionNotice(
       : 'points, which add up,';
   return (
     `${names} ${subject} not counted in these standings: a lane went out of ` +
-    `service part-way through, so some racers ran fewer heats than others. ` +
+    `service partway through, so some racers ran fewer heats than others. ` +
     `This race is scored on ${strategyPhrase} so counting it would put ` +
     `those racers ahead for heats they never ran.`
   );

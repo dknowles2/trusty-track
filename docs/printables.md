@@ -172,7 +172,7 @@ and put it on the table.
 
 A lane with nobody coming reads **—**, and a championship place not yet
 decided reads **To be decided** — somebody will write a name in. With
-[Interleave heats across every den](reference/running-order.md) turned on, a
+[Mix heats across every den](reference/running-order.md) turned on, a
 **Master running order** table leads the sheet, matching the order the Race
 tab and the wall displays actually run in; a run-off heat gets its own row
 too, right after the round it is settling. More in

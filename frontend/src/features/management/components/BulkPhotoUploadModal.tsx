@@ -287,7 +287,8 @@ export default function BulkPhotoUploadModal({ isOpen, onClose, onSuccess, racer
             showAlert(errorText(result.error, 'Failed to save photo assignments.'), 'Error');
             return;
         }
-        showAlert(`${result.data?.bulkAssignPhotos ?? 0} photo(s) assigned successfully.`, 'Success');
+        const count = result.data?.bulkAssignPhotos ?? 0;
+        showAlert(`${count} ${count === 1 ? 'photo' : 'photos'} assigned successfully.`, 'Success');
         onSuccess();
         handleClose();
     };
@@ -311,6 +312,7 @@ export default function BulkPhotoUploadModal({ isOpen, onClose, onSuccess, racer
     }));
 
     const assignedCount = photos.filter(p => p.status === 'done' && p.assignedRacerId).length;
+    const uploadedCount = photos.filter(p => p.status === 'done').length;
     const isAnyUploading = photos.some(p => p.status === 'uploading');
 
     return (
@@ -442,7 +444,7 @@ export default function BulkPhotoUploadModal({ isOpen, onClose, onSuccess, racer
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1.5rem', paddingTop: '1rem', borderTop: '1px solid var(--divider-color)' }}>
                 <span style={{ fontSize: '0.9rem', color: 'var(--text-strong-muted-color)' }}>
                     {photos.length > 0
-                        ? `${assignedCount} of ${photos.filter(p => p.status === 'done').length} uploaded photo(s) assigned`
+                        ? `${assignedCount} of ${uploadedCount} uploaded ${uploadedCount === 1 ? 'photo' : 'photos'} assigned`
                         : 'No photos selected yet'}
                 </span>
                 <div style={{ display: 'flex', gap: '8px' }}>
@@ -457,7 +459,9 @@ export default function BulkPhotoUploadModal({ isOpen, onClose, onSuccess, racer
                             opacity: assignedCount === 0 || isAnyUploading ? 0.5 : 1,
                         }}
                     >
-                        Apply {assignedCount > 0 ? `${assignedCount} Assignment(s)` : ''}
+                        {assignedCount > 0
+                            ? `Apply ${assignedCount} ${assignedCount === 1 ? 'Assignment' : 'Assignments'}`
+                            : 'Apply'}
                     </button>
                 </div>
             </div>

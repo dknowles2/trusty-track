@@ -34,7 +34,7 @@ describe('clearing the global start number', () => {
         );
 
         await userEvent.type(screen.getByLabelText('Event Name'), 'Pack 42 Derby');
-        const field = screen.getByLabelText('Global Start Number');
+        const field = screen.getByLabelText('Starting Number');
         await userEvent.clear(field);
         await userEvent.click(screen.getByRole('button', { name: 'Create Race' }));
 

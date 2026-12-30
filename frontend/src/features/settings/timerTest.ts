@@ -28,7 +28,7 @@ const REPO_ISSUES_URL = 'https://github.com/dknowles2/trusty-track/issues/new';
 export function testInstruction(state: string): string | null {
     switch (state) {
         case 'ARMED':
-            return 'The timer is armed. Close the start gate, as if staging cars.';
+            return 'The timer is ready. Close the start gate, as if staging the heat.';
         case 'READY':
             return 'Gate closed. Open it, as if starting a heat.';
         case 'RUNNING':
@@ -95,7 +95,7 @@ export async function fetchTimerReport(
 ): Promise<{ url: string; filename: string }> {
     const response = await fetch(REPORT_URL(trackId), { headers: pinHeaders() });
     if (!response.ok) {
-        let reason = `The server said no (${response.status}).`;
+        let reason = `Could not download the timer report (error ${response.status}).`;
         try {
             const body = await response.json();
             if (typeof body?.detail === 'string') reason = body.detail;

@@ -984,7 +984,7 @@ class TestOverGraphQL:
         assert "errors" in body
         # #1023: the sentence the validator wrote, not Pydantic's wrapper.
         message = body["errors"][0]["message"]
-        assert message == "Place is 1-based; the winner is 1."
+        assert message == "Place must be 1 or higher (1 is first place)."
         assert "validation error for" not in message
         assert crud.get_awards(db, race_id) == []
 
@@ -1021,7 +1021,7 @@ class TestOverGraphQL:
         ).json()
         assert "errors" in body
         message = body["errors"][0]["message"]
-        assert message == "Place is 1-based; the winner is 1."
+        assert message == "Place must be 1 or higher (1 is first place)."
         assert "validation error for" not in message
 
     def test_voting_open_is_an_ordinary_field_on_update_race(self, client, db):

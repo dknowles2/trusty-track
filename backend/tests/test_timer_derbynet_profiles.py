@@ -1377,7 +1377,9 @@ def test_the_adapted_profiles_are_registered():
 # The volunteer-voiced spellings of "nobody has run a real heat through this".
 _DISCLAIMERS = (
     "never been tried with the real device",
+    "not been tested with a real timer yet",
     "No real heat has ever been run through it",
+    "No real heat has been run through it yet",
 )
 
 

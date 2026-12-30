@@ -415,7 +415,7 @@ export const RaceExecution: React.FC<RaceExecutionProps> = ({
                 prepareHeat({ heatId }).then((result) => {
                     if (result.error || result.data?.prepareHeat === false) {
                         showAlert(
-                            errorText(result.error, 'The timer could not be armed for the next heat.'),
+                            errorText(result.error, 'The timer could not be prepared for the next heat.'),
                             'Error',
                         );
                     }
@@ -617,7 +617,7 @@ export const RaceExecution: React.FC<RaceExecutionProps> = ({
                     </div>
                 )}
                 <Icon path={mdiTrophy} size={3} color="var(--cub-scouting-gold)" style={{ marginBottom: '20px' }} />
-                <h2 style={{ fontSize: '2.5rem', marginTop: 0 }}>Race Execution</h2>
+                <h2 style={{ fontSize: '2.5rem', marginTop: 0 }}>Race Control</h2>
                 <p style={{ fontSize: '1.2rem', color: 'var(--text-muted-color)' }}>
                     {nextExecutionHeat ? "Select a heat to begin." : "All heats have been run."}
                 </p>
@@ -1067,7 +1067,7 @@ export const RaceExecution: React.FC<RaceExecutionProps> = ({
                                                 height: '36px'
                                             }}
                                         >
-                                            <Icon path={isSkipped && !hasRecordedTimes ? mdiPlay : mdiRefresh} size={0.7} /> {isSkipped && !hasRecordedTimes ? 'Run' : 'Re-Run'}
+                                            <Icon path={isSkipped && !hasRecordedTimes ? mdiPlay : mdiRefresh} size={0.7} /> {isSkipped && !hasRecordedTimes ? 'Run' : 'Re-run'}
                                         </button>
                                     </>
                                 ) : isRunning ? (
@@ -1083,7 +1083,7 @@ export const RaceExecution: React.FC<RaceExecutionProps> = ({
                                                 const result = await prepareHeat({ heatId: activeExecutionHeat.id });
                                                 if (result.error || result.data?.prepareHeat === false) {
                                                     showAlert(
-                                                        errorText(result.error, 'The timer could not be re-armed for this heat.'),
+                                                        errorText(result.error, 'The timer could not be reset for this heat.'),
                                                         'Error',
                                                     );
                                                 }
@@ -1100,10 +1100,10 @@ export const RaceExecution: React.FC<RaceExecutionProps> = ({
                                                 onClick={() => forceResults({ trackId })}
                                                 className="secondary-btn"
                                                 disabled={raceLocked}
-                                                title={raceLocked ? lockedTitle : undefined}
+                                                title={raceLocked ? lockedTitle : 'Record the lanes that have already finished and end this heat now'}
                                                 style={{ padding: '6px 14px', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '5px', borderRadius: '6px', height: '36px' }}
                                             >
-                                                <Icon path={mdiAlertCircleOutline} size={0.7} /> Force Results
+                                                <Icon path={mdiAlertCircleOutline} size={0.7} /> Finish Heat Now
                                             </button>
                                         )}
                                         <button
@@ -1141,7 +1141,7 @@ export const RaceExecution: React.FC<RaceExecutionProps> = ({
                                             onClick={handleEditOpen}
                                             className={hasTimer ? 'secondary-btn' : 'primary-btn'}
                                             disabled={raceLocked}
-                                            title={raceLocked ? lockedTitle : hasTimer ? `Override this heat's result — for a false trip, a missed finish, or a lane mix-up (press ${SHORTCUT_HINTS.EDIT})` : undefined}
+                                            title={raceLocked ? lockedTitle : hasTimer ? `Enter or correct this heat's result — for a false trip, a missed finish, or a lane mix-up (press ${SHORTCUT_HINTS.EDIT})` : undefined}
                                             style={hasTimer ? {
                                                 padding: '6px 14px', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '5px', borderRadius: '6px', height: '36px'
                                             } : {
@@ -1149,7 +1149,7 @@ export const RaceExecution: React.FC<RaceExecutionProps> = ({
                                             }}
                                         >
                                             {!hasTimer && <Icon path={mdiPencil} size={0.7} />}
-                                            {hasTimer ? 'Override' : 'Enter Results'}
+                                            Enter Results
                                             {!hasTimer && <kbd style={KBD_STYLE}>{SHORTCUT_HINTS.EDIT}</kbd>}
                                         </button>
                                         <button
@@ -1504,7 +1504,7 @@ export const RaceExecution: React.FC<RaceExecutionProps> = ({
                             )}
                             {!nextWaveExpected && remainingHeatsInRound > 0 && (
                                 <div style={{ fontSize: '0.8rem', color: 'var(--text-muted-color)', marginTop: '2px' }}>
-                                    Est. finish: {isUncertainEstimate ? 'at least ' : ''}{formatClockTime(estimatedFinishTime(remainingHeatsInRound, pace, new Date()))}{' '}
+                                    Estimated finish: {formatClockTime(estimatedFinishTime(remainingHeatsInRound, pace, new Date()))}{isUncertainEstimate ? ' or later' : ''}{' '}
                                     ({paceLabel(pace)})
                                 </div>
                             )}
@@ -1799,7 +1799,7 @@ export const RaceExecution: React.FC<RaceExecutionProps> = ({
                         paddingTop: '12px',
                     }}
                 >
-                    Wrapping up? <Link to={`/race/${raceId}?edit=true`}>Lock this race</Link> and take a{' '}
+                    Wrapping up? <Link to={`/race/${raceId}?edit=true`}>Lock this race</Link> and save a{' '}
                     <Link to="/system-settings">backup</Link> before you go.
                 </div>
             </Modal>

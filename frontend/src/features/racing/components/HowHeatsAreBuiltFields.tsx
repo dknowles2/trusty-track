@@ -53,7 +53,7 @@ export const HowHeatsAreBuiltFields: React.FC<HowHeatsAreBuiltFieldsProps> = ({
         style={{ color: mutedColor, display: 'block', marginTop: '4px' }}
         docs="how-heats-are-built"
       >
-        Which algorithm decides who races whom, and how many times.
+        Choose how matchups are scheduled and how many times racers meet.
       </FieldHelp>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px' }}>
         {options.map((option) => {
