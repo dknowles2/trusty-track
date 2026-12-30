@@ -137,6 +137,9 @@ export default defineConfig({
         // is arbitrary; what matters is that it never changes. See
         // `backend/demo_seed.py`.
         TRUSTYTRACK_DEMO_SEED: 'trusty-track-docs',
+        // Keep the Privacy panel looking normal in screenshots without posting
+        // synthetic test runs to the production stats collector.
+        TRUSTYTRACK_TELEMETRY_URL: 'http://127.0.0.1:9',
       },
     },
   ],

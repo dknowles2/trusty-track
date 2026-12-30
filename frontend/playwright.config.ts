@@ -143,6 +143,8 @@ export default defineConfig({
       env: {
         TRUSTYTRACK_DATA_DIR: TEST_DATA_DIR,
         PYTHONPATH: PROJECT_ROOT,
+        // Never post test runs to the production stats collector.
+        TRUSTYTRACK_TELEMETRY: '0',
       },
     },
   ],
