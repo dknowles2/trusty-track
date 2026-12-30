@@ -61,10 +61,12 @@ class FakeZeroconf:
         self.rejected_names = rejected_names
         self.rejected_types = rejected_types
         self.registered: list[FakeServiceInfo] = []
+        self.announced: list[FakeServiceInfo] = []
         self.unregistered: list[FakeServiceInfo] = []
+        self.withdrawn: list[FakeServiceInfo] = []
         self.closed = False
 
-    def register_service(self, info, allow_name_change=False):  # noqa: ARG002
+    async def async_register_service(self, info, allow_name_change=False):  # noqa: ARG002
         if info.type in self.rejected_types:
             raise RuntimeError(f"{info.type} is rejected in this test")
         candidate = info.server.removesuffix(".local.")
@@ -74,10 +76,20 @@ class FakeZeroconf:
             raise NonUniqueNameException
         self.registered.append(info)
 
-    def unregister_service(self, info):
+        async def _announce():
+            self.announced.append(info)
+
+        return _announce()
+
+    async def async_unregister_service(self, info):
         self.unregistered.append(info)
 
-    def close(self):
+        async def _withdraw():
+            self.withdrawn.append(info)
+
+        return _withdraw()
+
+    async def async_close(self):
         self.closed = True
 
 
@@ -166,60 +178,63 @@ def _no_avahi(monkeypatch, tmp_path):
     monkeypatch.setattr(discovery, "AVAHI_PID_FILE", tmp_path / "no-avahi-here")
 
 
-def test_demo_mode_advertises_nothing(monkeypatch):
+async def test_demo_mode_advertises_nothing(monkeypatch):
     monkeypatch.setattr(demo_mode, "enabled", lambda: True)
 
     def refuse():
-        raise AssertionError("demo mode must not even construct a Zeroconf()")
+        raise AssertionError("demo mode must not even construct an AsyncZeroconf()")
 
-    assert discovery.start(zeroconf_factory=refuse) is None
+    assert await discovery.start(zeroconf_factory=refuse) is None
 
 
-def test_mdns_off_advertises_nothing(monkeypatch):
+async def test_mdns_off_advertises_nothing(monkeypatch):
     monkeypatch.setenv(discovery.MDNS_VARIABLE, "off")
 
     def refuse():
-        raise AssertionError("TRUSTYTRACK_MDNS=off must not construct a Zeroconf()")
+        raise AssertionError(
+            "TRUSTYTRACK_MDNS=off must not construct an AsyncZeroconf()"
+        )
 
-    assert discovery.start(zeroconf_factory=refuse) is None
+    assert await discovery.start(zeroconf_factory=refuse) is None
 
 
-def test_avahi_already_running_stands_down(monkeypatch, tmp_path):
+async def test_avahi_already_running_stands_down(monkeypatch, tmp_path):
     pid_file = tmp_path / "pid"
     pid_file.write_text(str(os.getpid()))
     monkeypatch.setattr(discovery, "AVAHI_PID_FILE", pid_file)
 
     def refuse():
         raise AssertionError(
-            "avahi is already running; must not construct a Zeroconf()"
+            "avahi is already running; must not construct an AsyncZeroconf()"
         )
 
-    assert discovery.start(zeroconf_factory=refuse) is None
+    assert await discovery.start(zeroconf_factory=refuse) is None
 
 
-def test_no_lan_address_advertises_nothing(monkeypatch):
+async def test_no_lan_address_advertises_nothing(monkeypatch):
     monkeypatch.setattr(discovery, "lan_addresses", lambda: [])
 
     def refuse():
-        raise AssertionError("no LAN address; must not construct a Zeroconf()")
+        raise AssertionError("no LAN address; must not construct an AsyncZeroconf()")
 
-    assert discovery.start(zeroconf_factory=refuse) is None
+    assert await discovery.start(zeroconf_factory=refuse) is None
 
 
-def test_an_uncontested_name_registers_as_asked(monkeypatch):
+async def test_an_uncontested_name_registers_as_asked(monkeypatch):
     _patch_service_info(monkeypatch)
     fake = FakeZeroconf()
 
-    responder = discovery.start(zeroconf_factory=lambda: fake)
+    responder = await discovery.start(zeroconf_factory=lambda: fake)
 
     assert responder is not None
     assert responder.hostname == "trustytrack.local"
     vehicle = _by_type(fake, discovery._SERVICE_TYPE)
     assert len(vehicle) == 1
     assert vehicle[0].server == "trustytrack.local."
+    assert fake.announced == fake.registered
 
 
-def test_a_collision_reports_the_name_it_actually_got(monkeypatch):
+async def test_a_collision_reports_the_name_it_actually_got(monkeypatch):
     """The rule #723 states first: never claim the name that was merely
     *asked for*. `trustytrack` is taken, so the responder must report
     `trustytrack-2.local` — not `trustytrack.local`, and not a bare
@@ -227,25 +242,25 @@ def test_a_collision_reports_the_name_it_actually_got(monkeypatch):
     _patch_service_info(monkeypatch)
     fake = FakeZeroconf(rejected_names=frozenset({"trustytrack"}))
 
-    responder = discovery.start(zeroconf_factory=lambda: fake)
+    responder = await discovery.start(zeroconf_factory=lambda: fake)
 
     assert responder is not None
     assert responder.hostname == "trustytrack-2.local"
 
 
-def test_several_collisions_keep_counting_up(monkeypatch):
+async def test_several_collisions_keep_counting_up(monkeypatch):
     _patch_service_info(monkeypatch)
     fake = FakeZeroconf(
         rejected_names=frozenset({"trustytrack", "trustytrack-2", "trustytrack-3"})
     )
 
-    responder = discovery.start(zeroconf_factory=lambda: fake)
+    responder = await discovery.start(zeroconf_factory=lambda: fake)
 
     assert responder is not None
     assert responder.hostname == "trustytrack-4.local"
 
 
-def test_a_saturated_namespace_reports_failure_and_closes(monkeypatch):
+async def test_a_saturated_namespace_reports_failure_and_closes(monkeypatch):
     _patch_service_info(monkeypatch)
     fake = FakeZeroconf(
         rejected_names=frozenset(
@@ -259,67 +274,70 @@ def test_a_saturated_namespace_reports_failure_and_closes(monkeypatch):
         )
     )
 
-    assert discovery.start(zeroconf_factory=lambda: fake) is None
+    assert await discovery.start(zeroconf_factory=lambda: fake) is None
     assert fake.closed is True
 
 
-def test_an_unexpected_registration_failure_reports_null_and_closes(monkeypatch):
+async def test_an_unexpected_registration_failure_reports_null_and_closes(monkeypatch):
     _patch_service_info(monkeypatch)
 
     class ExplodingZeroconf(FakeZeroconf):
-        def register_service(self, info, allow_name_change=False):  # noqa: ARG002
+        async def async_register_service(self, info, allow_name_change=False):  # noqa: ARG002
             raise RuntimeError("the multicast socket vanished")
 
     fake = ExplodingZeroconf()
 
-    assert discovery.start(zeroconf_factory=lambda: fake) is None
+    assert await discovery.start(zeroconf_factory=lambda: fake) is None
     assert fake.closed is True
 
 
-def test_stop_unregisters_and_closes(monkeypatch):
+async def test_stop_unregisters_and_closes(monkeypatch):
     _patch_service_info(monkeypatch)
     fake = FakeZeroconf()
 
-    responder = discovery.start(zeroconf_factory=lambda: fake)
+    responder = await discovery.start(zeroconf_factory=lambda: fake)
     assert responder is not None
 
-    responder.stop()
+    await responder.stop()
 
     assert len(fake.unregistered) == len(fake.registered)
+    assert fake.withdrawn == fake.unregistered
     assert fake.closed is True
 
 
-def test_stop_is_best_effort_if_unregister_raises(monkeypatch):
+async def test_stop_is_best_effort_if_unregister_raises(monkeypatch):
     _patch_service_info(monkeypatch)
 
     class RudeZeroconf(FakeZeroconf):
-        def unregister_service(self, info):  # noqa: ARG002
+        async def async_unregister_service(self, info):  # noqa: ARG002
             raise RuntimeError("already gone")
 
     fake = RudeZeroconf()
-    responder = discovery.start(zeroconf_factory=lambda: fake)
+    responder = await discovery.start(zeroconf_factory=lambda: fake)
     assert responder is not None
 
-    responder.stop()  # must not raise
+    await responder.stop()  # must not raise
 
     assert fake.closed is True
 
 
-def test_the_default_factory_is_refused_by_the_autouse_guard():
+async def test_the_default_factory_is_refused_by_the_autouse_guard():
     """Confirms `no_real_mdns` actually does its job: calling `start()` with
-    no fake at all must never reach a real `Zeroconf()`."""
-    with pytest.raises(AssertionError, match="real Zeroconf"):
-        discovery.start()
+    no fake at all must never reach a real `AsyncZeroconf()`."""
+    with pytest.raises(AssertionError, match="real AsyncZeroconf"):
+        await discovery.start()
 
 
 # ── stage 2: the browsable records ──────────────────────────────────────
 
 
-def test_stage_2_registers_both_browsable_records_on_the_winning_name(monkeypatch):
+async def test_stage_2_registers_both_browsable_records_on_the_winning_name(
+    monkeypatch,
+):
     _patch_service_info(monkeypatch)
     fake = FakeZeroconf()
 
-    responder = discovery.start(
+    responder = await discovery.start(
         zeroconf_factory=lambda: fake, configured=True, version="1.2.3"
     )
 
@@ -335,17 +353,17 @@ def test_stage_2_registers_both_browsable_records_on_the_winning_name(monkeypatc
     assert tt[0].properties == {"version": "1.2.3", "configured": "true"}
 
 
-def test_stage_2_reports_an_unconfigured_install(monkeypatch):
+async def test_stage_2_reports_an_unconfigured_install(monkeypatch):
     _patch_service_info(monkeypatch)
     fake = FakeZeroconf()
 
-    discovery.start(zeroconf_factory=lambda: fake, configured=False)
+    await discovery.start(zeroconf_factory=lambda: fake, configured=False)
 
     tt = _by_type(fake, discovery._TRUSTYTRACK_SERVICE_TYPE)
     assert tt[0].properties["configured"] == "false"
 
 
-def test_stage_2_rides_on_whichever_name_the_hostname_vehicle_actually_won(
+async def test_stage_2_rides_on_whichever_name_the_hostname_vehicle_actually_won(
     monkeypatch,
 ):
     """A collision on the hostname vehicle must carry through to the
@@ -354,7 +372,7 @@ def test_stage_2_rides_on_whichever_name_the_hostname_vehicle_actually_won(
     _patch_service_info(monkeypatch)
     fake = FakeZeroconf(rejected_names=frozenset({"trustytrack"}))
 
-    responder = discovery.start(zeroconf_factory=lambda: fake)
+    responder = await discovery.start(zeroconf_factory=lambda: fake)
 
     assert responder is not None
     assert responder.hostname == "trustytrack-2.local"
@@ -368,24 +386,24 @@ def test_stage_2_rides_on_whichever_name_the_hostname_vehicle_actually_won(
         assert infos[0].server == "trustytrack-2.local."
 
 
-def test_stage_2_defaults_when_the_caller_supplies_nothing(monkeypatch):
+async def test_stage_2_defaults_when_the_caller_supplies_nothing(monkeypatch):
     _patch_service_info(monkeypatch)
     fake = FakeZeroconf()
 
-    discovery.start(zeroconf_factory=lambda: fake)
+    await discovery.start(zeroconf_factory=lambda: fake)
 
     tt = _by_type(fake, discovery._TRUSTYTRACK_SERVICE_TYPE)
     assert tt[0].properties == {"version": "unknown", "configured": "false"}
 
 
-def test_a_failed_browsable_record_does_not_undo_the_hostname_claim(monkeypatch):
+async def test_a_failed_browsable_record_does_not_undo_the_hostname_claim(monkeypatch):
     """Stage 2 is best-effort (see the module docstring): failing to
     register `_http._tcp` must not cost the operator the `.local` name
     stage 1 already won."""
     _patch_service_info(monkeypatch)
     fake = FakeZeroconf(rejected_types=frozenset({discovery._HTTP_SERVICE_TYPE}))
 
-    responder = discovery.start(zeroconf_factory=lambda: fake)
+    responder = await discovery.start(zeroconf_factory=lambda: fake)
 
     assert responder is not None
     assert responder.hostname == "trustytrack.local"
@@ -393,16 +411,16 @@ def test_a_failed_browsable_record_does_not_undo_the_hostname_claim(monkeypatch)
     assert len(_by_type(fake, discovery._TRUSTYTRACK_SERVICE_TYPE)) == 1
 
 
-def test_stop_only_unregisters_what_actually_registered(monkeypatch):
+async def test_stop_only_unregisters_what_actually_registered(monkeypatch):
     """Following on from the above: `stop()` must not choke on — or try to
     unregister — a record that never made it into `fake.registered`."""
     _patch_service_info(monkeypatch)
     fake = FakeZeroconf(rejected_types=frozenset({discovery._HTTP_SERVICE_TYPE}))
 
-    responder = discovery.start(zeroconf_factory=lambda: fake)
+    responder = await discovery.start(zeroconf_factory=lambda: fake)
     assert responder is not None
 
-    responder.stop()  # must not raise
+    await responder.stop()  # must not raise
 
     assert len(fake.unregistered) == 2
     assert fake.closed is True
