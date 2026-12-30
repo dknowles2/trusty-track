@@ -67,6 +67,7 @@ class _WindowController(Foundation.NSObject):
         nsapp = AppKit.NSApplication.sharedApplication()
         if nsapp.activationPolicy() != AppKit.NSApplicationActivationPolicyRegular:
             nsapp.setActivationPolicy_(AppKit.NSApplicationActivationPolicyRegular)
+        self._ensure_main_menu(nsapp)
         if self._icon_path and self._icon_path.exists():
             app_icon = AppKit.NSImage.alloc().initWithContentsOfFile_(
                 str(self._icon_path)
@@ -138,6 +139,54 @@ class _WindowController(Foundation.NSObject):
 
     def onQuit_(self, _sender) -> None:  # noqa: N802 - ObjC selector
         self._callbacks["quit"]()
+
+    def _ensure_main_menu(self, nsapp) -> None:
+        """Install a minimal main menu so Cmd+Q, Cmd+W, and Edit shortcuts work.
+
+        `rumps` only creates a menu-bar status item and never configures
+        `NSApplication.mainMenu()`, so standard macOS keyboard shortcuts
+        (Cmd+Q to quit, Cmd+W to close a window, Cmd+C/V/X/A in text fields)
+        do nothing unless a main menu binds them.
+        """
+        if nsapp.mainMenu() is not None:
+            return
+
+        main_menu = AppKit.NSMenu.alloc().init()
+
+        # Application menu (Cmd+Q -> clean server shutdown + quit)
+        app_menu_item = AppKit.NSMenuItem.alloc().init()
+        app_menu = AppKit.NSMenu.alloc().initWithTitle_("Trusty Track")
+        quit_item = AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            "Quit Trusty Track", "onQuit:", "q"
+        )
+        quit_item.setTarget_(self)
+        app_menu.addItem_(quit_item)
+        app_menu_item.setSubmenu_(app_menu)
+        main_menu.addItem_(app_menu_item)
+
+        # File menu (Cmd+W -> close active window via responder chain)
+        file_menu_item = AppKit.NSMenuItem.alloc().init()
+        file_menu = AppKit.NSMenu.alloc().initWithTitle_("File")
+        file_menu.addItemWithTitle_action_keyEquivalent_(
+            "Close Window", "performClose:", "w"
+        )
+        file_menu_item.setSubmenu_(file_menu)
+        main_menu.addItem_(file_menu_item)
+
+        # Edit menu (Cmd+X/C/V/A in search field and selectable log/URL views)
+        edit_menu_item = AppKit.NSMenuItem.alloc().init()
+        edit_menu = AppKit.NSMenu.alloc().initWithTitle_("Edit")
+        for title, action, key in (
+            ("Cut", "cut:", "x"),
+            ("Copy", "copy:", "c"),
+            ("Paste", "paste:", "v"),
+            ("Select All", "selectAll:", "a"),
+        ):
+            edit_menu.addItemWithTitle_action_keyEquivalent_(title, action, key)
+        edit_menu_item.setSubmenu_(edit_menu)
+        main_menu.addItem_(edit_menu_item)
+
+        nsapp.setMainMenu_(main_menu)
 
     # ── Window construction ────────────────────────────────────────────────
 
