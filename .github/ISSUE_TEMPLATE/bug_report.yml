@@ -1,0 +1,50 @@
+name: Bug report
+description: Report something that is not working as expected.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we reproduce this?
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See error
+    validations:
+      required: true
+  - type: dropdown
+    id: install-method
+    attributes:
+      label: How are you running Trusty Track?
+      options:
+        - macOS app
+        - Windows installer
+        - Raspberry Pi image or install script
+        - Docker
+        - From source
+        - Live demo (demo.trusty-track.com)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Trusty Track version
+      placeholder: e.g. 2026.12.0 or v1.6.0
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and OS
+      placeholder: e.g. Chrome 132 on macOS 15, Safari on iPad
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste any relevant log output or drag screenshots here.

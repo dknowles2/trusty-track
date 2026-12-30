@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest an improvement or new feature for Trusty Track.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the race-day or setup situation you ran into.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Suggested behavior
+      description: How would you like it to work?
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Event type (Cub Scout pack, district derby, Awana, etc.), track size, or anything else helpful.

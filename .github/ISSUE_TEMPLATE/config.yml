@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://trusty-track.com/docs/
+    about: Read the user guides, install instructions, and reference docs.
+  - name: Live Demo
+    url: https://demo.trusty-track.com
+    about: Try Trusty Track in your browser before installing.
