@@ -1,0 +1,71 @@
+# Daily snapshot of GitHub Release asset download counts.
+#
+# Stores `history.json` and the generated `README.md` dashboard on an orphan
+# `download-stats` branch so daily commits never clutter `main` or trigger CI
+# and Cloudflare Pages builds. View the rendered dashboard on GitHub at:
+#   https://github.com/dknowles2/trusty-track/tree/download-stats
+name: Download Stats
+
+on:
+  schedule:
+    # Run once a day at 06:00 UTC.
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: download-stats
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
+
+jobs:
+  update-stats:
+    name: Update Download Stats
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Prepare download-stats branch worktree
+        run: |
+          STATS_DIR="/tmp/download-stats"
+          rm -rf "$STATS_DIR"
+          if git ls-remote --exit-code --heads origin download-stats >/dev/null 2>&1; then
+            git fetch origin download-stats:refs/remotes/origin/download-stats
+            git worktree add "$STATS_DIR" -B download-stats origin/download-stats
+          else
+            git worktree add --orphan -b download-stats "$STATS_DIR"
+          fi
+
+      - name: Snapshot GitHub Release downloads and render Markdown
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/track_downloads.py \
+            --history /tmp/download-stats/history.json \
+            --output /tmp/download-stats/README.md \
+            --repo "${{ github.repository }}"
+
+      - name: Commit and push updated stats
+        run: |
+          cd /tmp/download-stats
+          git add history.json README.md
+          if git diff --cached --quiet; then
+            echo "No changes to download stats."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          DATE_UTC="$(date -u +%Y-%m-%d)"
+          git commit -m "stats: record release downloads for ${DATE_UTC}"
+          git push origin download-stats
+
+      - name: Write workflow summary
+        run: cat /tmp/download-stats/README.md >> "$GITHUB_STEP_SUMMARY"
