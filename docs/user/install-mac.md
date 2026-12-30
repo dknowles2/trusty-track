@@ -40,7 +40,9 @@ If macOS blocks the app with a security warning (which can happen with older ver
 
 ## Step 4 — Use Trusty Track
 
-After opening the app, your browser will automatically open to **[https://localhost:8000](https://localhost:8000)**. This is a private address running directly on your Mac — no internet connection is needed. If your browser doesn't open within 30 seconds, open it and go to that address manually.
+After opening the app, a **Trusty Track** status window appears showing that the server is starting, and your browser opens automatically to **[https://localhost:8000](https://localhost:8000)**. This is a private address running directly on your Mac — no internet connection is needed. If your browser does not open within 30 seconds, click **Open Trusty Track in Browser** in the status window (or go to that address manually).
+
+Closing the status window keeps Trusty Track running in the menu bar. Click the **TrustyTrack** icon in your Dock or menu bar to bring the window back at any time.
 
 > [!WARNING]
 > **Your browser will warn you the first time**
@@ -70,9 +72,10 @@ The first time you run Trusty Track, a setup wizard walks you through setting up
 
 ## Quitting Trusty Track
 
-Trusty Track keeps running while open so other devices can stay connected. To quit it:
+Trusty Track keeps running while open so other devices can stay connected. Closing the status window hides it to the menu bar without stopping the server. To quit it:
 
-- Click the **TrustyTrack** icon in the menu bar (top of your screen, near the clock) and choose **Quit**.
+- Click **Quit** in the Trusty Track status window.
+- Or click the **TrustyTrack** icon in the menu bar (top of your screen, near the clock) and choose **Quit**.
 - Or right-click the **TrustyTrack** icon in your Dock and choose **Quit**.
 - Or press **⌘Q** while the app is active.
 

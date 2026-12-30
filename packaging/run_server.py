@@ -2,10 +2,10 @@
 Trusty Track — desktop entry point.
 
 Runs the FastAPI/uvicorn server in a background thread and shows a
-platform-native status icon so the user can manage the server without
-needing a terminal:
-  - macOS  : rumps menu-bar icon
-  - Windows: pystray system-tray icon
+platform-native status window and status icon so the user can see and manage
+the server without needing a terminal:
+  - macOS  : AppKit status window + rumps menu-bar icon
+  - Windows: tkinter status window + pystray system-tray icon
 """
 
 from __future__ import annotations
@@ -38,6 +38,7 @@ import alert_response
 import cert_requirements
 import http_mode
 from log_viewer import build_view_logs_command, console_app_available
+from status_window_state import StatusWindowState, build_status_window_state
 
 try:
     from backend.version import __version__ as version
@@ -257,6 +258,11 @@ from backend.api import main as _backend_main  # noqa: E402
 from backend.api.main import app as _app  # noqa: E402
 
 
+def _mdns_hostname() -> str | None:
+    responder = _backend_main.MDNS_RESPONDER
+    return responder.hostname if responder is not None else None
+
+
 def _network_label() -> str:
     """`NETWORK_URL`, plus the mDNS hostname (#723) once registration has
     resolved, for the tray/menu-bar's own "Network:" row.
@@ -271,10 +277,31 @@ def _network_label() -> str:
     the Windows one calls it fresh on every menu open — see each `run()`
     below.
     """
-    responder = _backend_main.MDNS_RESPONDER
-    if responder is None:
+    hostname = _mdns_hostname()
+    if hostname is None:
         return f"Network: {NETWORK_URL}"
-    return f"Network: {NETWORK_URL} (or {_SCHEME}://{responder.hostname}:{PORT})"
+    return f"Network: {NETWORK_URL} (or {_SCHEME}://{hostname}:{PORT})"
+
+
+def _current_window_state(
+    status: str, *, http_only: bool | None = None
+) -> StatusWindowState:
+    effective_http_only = (
+        http_only
+        if http_only is not None
+        else (HTTP_ONLY if _env_http_only is not None else _read_persisted_http_only())
+    )
+    return build_status_window_state(
+        status,
+        local_url=APP_URL,
+        network_url=NETWORK_URL,
+        mdns_hostname=_mdns_hostname(),
+        scheme=_SCHEME,
+        port=PORT,
+        http_only=effective_http_only,
+        version=TT_VERSION,
+        system=platform.system(),
+    )
 
 
 # ── Server controller ─────────────────────────────────────────────────────────
@@ -375,13 +402,18 @@ _STATUS_LABEL: dict[str, str] = {
 }
 
 
-# ── macOS: rumps menu-bar app ──────────────────────────────────────────────────
+# ── macOS: AppKit status window + rumps menu-bar app ──────────────────────────
 
 if sys.platform == "darwin":
     import rumps  # noqa: E402
+    import rumps.rumps as _rumps_internal  # noqa: E402
+    from macos_window import (  # noqa: E402
+        MacStatusWindow,
+        install_dock_reopen_handler,
+    )
 
     class TrustyTrackApp(rumps.App):
-        """macOS menu-bar status icon."""
+        """macOS status window and menu-bar icon."""
 
         def __init__(self, controller: ServerController) -> None:
             p = _icon_path()
@@ -396,7 +428,22 @@ if sys.platform == "darwin":
             )
             self._http_only_item.state = HTTP_ONLY
 
+            self._window = MacStatusWindow(
+                callbacks={
+                    "open_browser": lambda: self._open_browser(None),
+                    "toggle_http_only": lambda: self._toggle_http_only(None),
+                    "view_logs": lambda: self._view_logs(None),
+                    "restart": lambda: self._restart(None),
+                    "reset_db": lambda: self._reset_db(None),
+                    "quit": lambda: self._quit(None),
+                },
+                icon_path=p,
+                initial_state=_current_window_state(controller.status),
+            )
+            install_dock_reopen_handler(_rumps_internal.NSApp, self._window.show)
+
             self.menu = [
+                rumps.MenuItem("Show Status Window", callback=self._show_window),
                 rumps.MenuItem("Open App in Browser", callback=self._open_browser),
                 None,
                 self._status_item,
@@ -413,6 +460,9 @@ if sys.platform == "darwin":
 
             controller.on_status_change = self._update_status
 
+        def _show_window(self, _) -> None:
+            self._window.show()
+
         def _update_status(self, status: str) -> None:
             self._status_item.title = _STATUS_LABEL.get(
                 status, f"Server: {status.capitalize()}"
@@ -421,6 +471,7 @@ if sys.platform == "darwin":
             # run — refreshed on every status change rather than only
             # "running" so a restart's fresh registration is picked up too.
             self._network_item.title = _network_label()
+            self._window.update(_current_window_state(status))
 
         def _open_browser(self, _) -> None:
             webbrowser.open(APP_URL)
@@ -432,6 +483,9 @@ if sys.platform == "darwin":
             new_value = not _read_persisted_http_only()
             _write_persisted_http_only(new_value)
             self._http_only_item.state = new_value
+            self._window.update(
+                _current_window_state(self._controller.status, http_only=new_value)
+            )
             rumps.alert(
                 title="Restart Required", message=_http_restart_message(new_value)
             )
@@ -474,24 +528,38 @@ if sys.platform == "darwin":
             rumps.quit_application()
 
 
-# ── Windows: pystray system-tray app ──────────────────────────────────────────
+# ── Windows: tkinter status window + pystray system-tray app ──────────────────
 
 elif sys.platform == "win32":
     import pystray  # noqa: E402
     from PIL import Image  # noqa: E402
+    from windows_window import WindowsStatusWindow  # noqa: E402
 
     class TrustyTrackApp:
-        """Windows system-tray icon."""
+        """Windows status window and system-tray icon."""
 
         def __init__(self, controller: ServerController) -> None:
             self._controller = controller
-            self._status = "starting"
+            self._status = controller.status
             self._icon_obj = None
+            self._window = WindowsStatusWindow(
+                callbacks={
+                    "open_browser": lambda: self._open_browser(None, None),
+                    "toggle_http_only": lambda: self._toggle_http_only(None, None),
+                    "view_logs": lambda: self._view_logs(None, None),
+                    "restart": lambda: self._restart(None, None),
+                    "reset_db": lambda: self._reset_db(None, None),
+                    "quit": lambda: self._quit(self._icon_obj, None),
+                },
+                icon_path=_icon_path(),
+                initial_state=_current_window_state(controller.status),
+            )
             controller.on_status_change = self._update_status
 
         def _update_status(self, status: str) -> None:
             self._status = status
             # pystray re-reads callable titles each time the menu opens.
+            self._window.update(_current_window_state(status))
 
         def _get_status_label(self) -> str:
             return _STATUS_LABEL.get(
@@ -511,6 +579,9 @@ elif sys.platform == "win32":
 
         # ── Callbacks (pystray passes (icon, item)) ────────────────────────────
 
+        def _show_window(self, _icon, _item) -> None:
+            self._window.show()
+
         def _open_browser(self, _icon, _item) -> None:
             webbrowser.open(APP_URL)
 
@@ -528,6 +599,9 @@ elif sys.platform == "win32":
             mb_iconinformation = 0x40
             new_value = not _read_persisted_http_only()
             _write_persisted_http_only(new_value)
+            self._window.update(
+                _current_window_state(self._status, http_only=new_value)
+            )
             ctypes.windll.user32.MessageBoxW(
                 0,
                 _http_restart_message(new_value),
@@ -569,13 +643,14 @@ elif sys.platform == "win32":
             subprocess.Popen(command, creationflags=subprocess.CREATE_NEW_CONSOLE)
 
         def _quit(self, icon, _item) -> None:
-            icon.stop()
+            if icon is not None:
+                icon.stop()
+            self._window.close()
 
         def run(self) -> None:
             menu = pystray.Menu(
-                pystray.MenuItem(
-                    "Open App in Browser", self._open_browser, default=True
-                ),
+                pystray.MenuItem("Show Status Window", self._show_window, default=True),
+                pystray.MenuItem("Open App in Browser", self._open_browser),
                 pystray.Menu.SEPARATOR,
                 pystray.MenuItem(lambda _item: self._get_status_label(), None),
                 # pystray re-reads a callable title each time the menu
@@ -599,7 +674,12 @@ elif sys.platform == "win32":
             self._icon_obj = pystray.Icon(
                 "TrustyTrack", self._load_image(), "TrustyTrack", menu
             )
-            self._icon_obj.run()
+            self._icon_obj.run_detached()
+            try:
+                self._window.run()
+            finally:
+                with contextlib.suppress(Exception):
+                    self._icon_obj.stop()
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
@@ -612,6 +692,7 @@ if __name__ == "__main__":
 
     try:
         controller = ServerController()
+        app = TrustyTrackApp(controller)
         controller.start()
 
         # Open the browser once on first successful startup.
@@ -630,7 +711,7 @@ if __name__ == "__main__":
 
         threading.Thread(target=_auto_open, daemon=True).start()
 
-        TrustyTrackApp(controller).run()
+        app.run()
 
         controller.stop()
     except Exception as e:
