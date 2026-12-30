@@ -1,12 +1,14 @@
 # Printables
 
-Trusty Track prints four things: **pit passes**, **driver's licenses**,
-**check-in codes**, and **car labels** for the impound pit. All four come off
-a normal printer on plain paper, card, or adhesive label sheets — there is
-nothing to install and no PDF to download.
+Trusty Track prints seven things for your derby: **pit passes**, **driver's
+licenses**, **check-in codes**, and **car labels** before racing; **heat
+sheets** for the table during racing; and **results sheets** and
+**certificates** afterward. Everything prints on a normal printer using plain
+paper, cardstock, or adhesive label sheets — there is nothing to install and
+no PDF to download.
 
-Print before check-in opens. The whole roster is one job, and the sheets are
-laid out to be printed and then cut up.
+Print your check-in cards before check-in opens. The whole roster prints in
+one job, laid out to cut apart.
 
 ## Getting there
 
@@ -15,23 +17,20 @@ Open a race, click **⋯** at the top right of the roster, and choose
 
 ![The Print button on the racer roster](assets/screenshots/printables/roster-print-button.png)
 
-Tick some racers first and the button prints just those — useful when a den
-turns up late, or a scout registers on the morning. With nothing ticked it
-prints the whole roster.
+Check a few racers first to print just those — useful when a den turns up
+late, or a scout registers on race morning. With nobody checked, it prints
+the whole roster.
 
-That opens the print hub, which lists everything a race can print — not only
-the four cards below, but also the heat sheet, the results sheet and
-certificates, each a card that hands off to the page that actually owns it
-(described further down this guide, and each still reachable directly from
-its own button — nothing moved). If it's the hub you're after and not the
-roster, Home's own **⋯** menu has a **Print** entry beside **Standings**, so
-a visit back the next morning for certificates does not need to start at the
-roster at all.
+That opens the **Printables** page, which lists everything a race can print:
+the four roster cards below, plus links to the heat sheet, results sheet, and
+certificates. You can also open the **Printables** page straight from the
+**⋯** menu on the Home page beside **Standings**, so printing certificates
+the next morning does not require opening the roster first.
 
 ## Choosing what to print
 
 The four buttons across the top switch between documents. The line underneath
-tells you how much paper the job is before you commit any:
+tells you how much paper the job will use before you print:
 
 > 6 cards · 1 sheet of Letter · 10 per sheet
 
@@ -58,8 +57,8 @@ printed *before* check-in, which is exactly when the photos are missing.
 
 ### Driver's licenses
 
-Business-card sized, ten to a sheet — the same size as stationery-shop business
-card stock, if you want to print them on card rather than cut them out.
+Business-card sized, ten to a sheet — the same size as office-supply business
+card stock, if you want to print them on cardstock rather than cut them out.
 
 ![A sheet of driver's licenses](assets/screenshots/printables/drivers-license-sheet.png)
 
@@ -85,14 +84,14 @@ scouts arrive — the name under each code is there for both.
 The code identifies **that racer at that race**. A code printed at last year's
 derby will not scan into this year's, which is deliberate: the racer it points
 at could well be a different scout this year, and scanning the wrong child in
-at check-in is expensive.
+at check-in creates a mess to untangle.
 
 ### Car labels for the pit
 
 Once a car is checked in and weighed, it goes into impound — the staging pits
 where nobody may touch or modify it until their racing is done. With fifty
 near-identical wedges in shoeboxes and cubbies, a label on the car (or on its
-box) is what lets a pit wrangler find car #24 without flipping cars over or
+box) lets pit volunteers find car #24 without flipping cars over or
 disturbing the graphite on the axles.
 
 ![A sheet of car labels](assets/screenshots/printables/car-sticker-sheet.png)
@@ -106,12 +105,12 @@ label rides on the car, not on the scout._
 Buy **Avery 5163** (2in × 4in shipping labels, ten per sheet) if you want
 these on real adhesive stock; plain paper and a pair of scissors works too.
 
-Pit crews usually print these twice. Tick **Leave the weight blank (printing
+Pit crews usually print these twice. Check **Leave the weight blank (printing
 before check-in)** to run a batch off before the scale opens — every label
 prints `____ oz` so nobody hands out a label claiming a weight that hasn't
-been checked yet. Once the scale has weighed everybody, untick it and print
+been checked yet. Once the scale has weighed everybody, uncheck it and print
 again to get the recorded weights on the labels. Either way, selecting
-racers first (or leaving nothing ticked for the whole roster) works exactly
+racers first (or leaving nobody checked for the whole roster) works exactly
 as it does for the other documents on this page.
 
 ## Scanning at check-in
@@ -124,13 +123,12 @@ racer's check-in opens.
 *(The green pattern above is a test camera — yours shows the real one.)*
 
 There is a **Car number** box under the viewfinder, and it works everywhere.
-Use it when a code is creased, the camera will not focus, or there is a queue.
+Use it when a code is creased, the camera will not focus, or there is a line.
 
-!!! note "Scanning needs Chrome or Edge"
-
-    QR decoding uses a browser feature only Chromium-based browsers have. In
-    Safari and Firefox the scanner opens without a viewfinder and the car
-    number box is the way in — everything else about check-in is the same.
+> [!NOTE]
+> **Scanning needs Chrome or Edge.** Camera scanning works in Chrome and Edge.
+> In Safari and Firefox, the scanner opens without a viewfinder and you can
+> type the car number instead — everything else about check-in works the same.
 
 If the scanner refuses a code, it says why — a code that is not Trusty
 Track's, one from a different race, or one for a racer no longer on the
@@ -140,21 +138,20 @@ holds, says so too. Each message is explained in
 
 ## Printing
 
-Click **Print** and your browser's own print dialogue opens. Two things worth
+Click **Print** and your browser's own print dialog opens. Two things worth
 setting the first time:
 
-!!! tip "Turn on background graphics"
+> [!TIP]
+> **Turn on background graphics.** In the print dialog, under **More
+> settings**, check **Background graphics** (Chrome) or **Print backgrounds**
+> (Safari, Firefox). Without it, the header bars and den colors print white.
+> (The header color itself depends on which [theme](reference/themes.md) is
+> set for Printables — blue is the color used by the default **Field Uniform**
+> theme.)
 
-    In the print dialogue, under **More settings**, tick **Background
-    graphics** (Chrome) or **Print backgrounds** (Safari, Firefox). Without it
-    the header bars and den colors print white. (The header color itself
-    depends on which [theme](reference/themes.md) is set for Printables —
-    blue is only Field Uniform's own.)
-
-!!! tip "Set margins to Default, not None"
-
-    The sheets are laid out for a half-inch margin. "None" will crop the outer
-    column.
+> [!TIP]
+> **Set margins to Default, not None.** The sheets are laid out for a
+> half-inch margin. "None" will crop the outer column.
 
 The dashed lines on screen are cut guides — they do not print.
 
@@ -168,10 +165,10 @@ cards above because it prints the *schedule* rather than the roster.
 
 ![The printed heat sheet](assets/screenshots/printables/heat-sheet.png)
 
-This is the artefact that matters when something goes wrong. The wifi drops,
-the laptop runs flat, the timer stops talking — and the announcer still has to
-know which cars are next. Print it once the schedule is settled and put it on
-the table.
+This is the backup copy that matters when something goes wrong. The wifi
+drops, the laptop battery dies, the timer stops talking — and the announcer
+still has to know which cars are next. Print it once the schedule is settled
+and put it on the table.
 
 A lane with nobody coming reads **—**, and a championship place not yet
 decided reads **To be decided** — somebody will write a name in. With
@@ -218,6 +215,11 @@ An award nobody has decided yet still gets a certificate, with a blank line
 to write a name on rather than being left out of the batch — most awards
 stay undecided right up until the ceremony, and reprinting the whole run the
 moment the last one is announced would be worse than a blank line. A
-ready-made superlative or a speed award (Fastest Car, Fastest Wolf, and so
+ready-made award or a speed award (Fastest Car, Fastest Wolf, and so
 on) prints its artwork; anything else prints a plain certificate. More in
 [Printed documents](reference/printing.md#certificates).
+
+## What's Next?
+
+- [Race Day Operations Guide](race-day.md) — check racers in and run heats
+- [Printed Documents Reference](reference/printing.md) — page layouts, paper sizes, and scanner error messages

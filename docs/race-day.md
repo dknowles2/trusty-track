@@ -5,6 +5,11 @@ This guide covers the full race day workflow: checking in racers, scheduling hea
 > [!NOTE]
 > **Prerequisite:** Your roster should already be set up before race day. See the [Race Setup Guide](race-setup.md) if you still need to add racers or configure dens.
 
+**Jump to:**
+[Part 1: Check-In](#part-1-check-in) · [Part 2: Scheduling the Race](#part-2-scheduling-the-race) · [Part 3: Running the Race](#part-3-running-the-race) · [Part 4: Championship Rounds](#part-4-championship-rounds-optional) · [Part 5: Final Standings](#part-5-final-standings) · [Common Race Day Scenarios](#common-race-day-scenarios)
+
+*(Optional sections inside this guide: [Straightening a Photo](#straightening-a-photo), [Uploading Photos in Bulk](#uploading-photos-in-bulk), [Balanced Racing](#balanced-racing), [Elimination Racing](#elimination-racing), [The Slowest Race](#the-slowest-race), [Reordering Heats](#reordering-heats-optional), [Running Several Dens at Once](#running-several-dens-at-once-optional).)*
+
 ---
 
 ## Race Day Overview
@@ -43,11 +48,11 @@ _The Roster page at the start of race day. Every racer has a gold **Check In** b
 5. Click **Save Check-in**. On a phone or a tablet, the weight field, the toggle and this button are all on screen together with nothing to scroll past.
 6. If you also need to change the racer's name, car number or den, update the **Car Name** or **Home Pack**, or flag the car as "Racing, not ranked", open the **Details** section below the Save button. If you need to upload or capture a **Racer Photo** or **Car Photo**, open **Photos** the same way — each has an **Upload File** button and a **Camera** button. Both sections are already open on a tablet or a laptop and collapsed on a phone, where there usually isn't anything to change there.
 
-![Check-In Modal — Inspection Toggled On](assets/screenshots/race-day/02-check-in-modal-inspected.png)
-_The check-in modal for a racer, opened from the roster's **Check In** button — weight and "Passed Inspection / Checked In" come first, with **Details** and **Photos** below._
+![Check-In Form — Inspection Toggled On](assets/screenshots/race-day/02-check-in-modal-inspected.png)
+_The check-in form for a racer, opened from the roster's **Check In** button — weight and "Passed Inspection / Checked In" come first, with **Details** and **Photos** below._
 
-![Check-In Modal — With Photo](assets/screenshots/race-day/03-check-in-modal-with-photo.png)
-_A racer photo loaded in the check-in modal's **Photos** section. Photos appear on the live audience display during the race. Once a photo is on file, a **⟳ Rotate / Recrop** button appears beneath it — see below._
+![Check-In Form — With Photo](assets/screenshots/race-day/03-check-in-modal-with-photo.png)
+_A racer photo loaded in the check-in form's **Photos** section. Photos appear on the live audience display during the race. Once a photo is on file, a **⟳ Rotate / Recrop** button appears beneath it — see below._
 
 ![Racer List After Check-In](assets/screenshots/race-day/04-racer-list-after-check-in.png)
 _After saving, that racer's button turns green and reads **Checked In / Edit**. Clicking it again reopens the same form._
@@ -56,17 +61,21 @@ _After saving, that racer's button turns green and reads **Checked In / Edit**. 
 
 ### Straightening a Photo
 
-Photos taken at the check-in table are rarely framed well — snapped sideways, off to one side, or with the car lost in a corner of the shot while table clutter fills the rest. Every racer and car photo can be rotated and recropped right in the browser, with no need to retake the picture.
+*(Optional)* Photos taken at the check-in table are rarely framed well — snapped sideways, off to one side, or with the car lost in a corner of the shot while table clutter fills the rest. Every racer and car photo can be rotated and recropped right in the browser, with no need to retake the picture.
 
 - **A photo taken with the Camera button** goes straight into this step after you tap **Capture** — straighten and crop it before it is ever attached to the racer.
-- **A photo already on file** — uploaded from disk, or captured earlier — gets a **⟳ Rotate / Recrop** button beneath it. Click it to reopen the same tool on the existing photo.
+- **A photo already on file** — uploaded from your device, or captured earlier — gets a **⟳ Rotate / Recrop** button beneath it. Click it to reopen the same tool on the existing photo.
 
-**Cropping keeps what it cuts off, so a tight crop can always be loosened later.** The app keeps the original photo alongside whatever you crop it down to — clicking **⟳ Rotate / Recrop** reopens the tool on that original, with your last crop and rotation already in place, rather than on the already-cropped result. Drag the box back out and the parts you cropped away the first time are right there, waiting. The one exception: a photo uploaded before this existed has no original on file yet, so its first recrop starts from the picture as it is today — from that point on, it has one too.
+**Cropping keeps what it cuts off, so you can always adjust it later.** The app keeps the original photo alongside your cropped version. Clicking **⟳ Rotate / Recrop** reopens the tool on that original with your last crop and rotation in place, so you can drag the box back out to bring back anything you cropped away. (Very old photos uploaded before this feature was added start from the saved image on their first recrop, and keep an original from then on.)
 
 ![Crop and Rotate Tool](assets/screenshots/race-day/33-crop-photo-modal.png)
 _The crop tool open on a car photo already on file. The blue box is the crop, with a gold handle at each corner to resize it; everything outside it is dimmed. Drag the box to reposition it. The two rotate buttons and the Keep original / Save changes buttons sit below._
 
-Drag the crop box to reposition it, or drag a corner to resize it — the arrow keys nudge it a little at a time. **⟲ Rotate left** / **⟳ Rotate right** turn the photo a quarter turn, carrying your crop along with it rather than discarding it, so cropping first and straightening second works exactly as well as the other way round. A racer's own portrait crops to a square, matching the round photo used elsewhere in the app and on the pit pass; a car photo crops to a wider, landscape shape. The two buttons read differently depending on which door you came in: straightening a photo you just took with the **Camera** button, click **Use this photo** to keep the result or **Cancel** to retake it; reopening the tool on a photo already on file through **⟳ Rotate / Recrop**, click **Save changes** to replace it with your edit or **Keep original** to leave it as it was. Escape does the same as Cancel / Keep original either way.
+How to use the crop tool:
+
+- **Move and resize:** Drag the crop box to reposition it, or drag a corner to resize it (arrow keys nudge it a little at a time). Racer portraits crop to a square; car photos crop to a wider landscape shape.
+- **Rotate:** Click **⟲ Rotate left** or **⟳ Rotate right** to turn the photo a quarter turn. Your crop moves along with the rotation, so you can crop or rotate in either order.
+- **Save or cancel:** After taking a photo with **Camera**, click **Use this photo** to keep it or **Cancel** to retake it. When editing an existing photo via **⟳ Rotate / Recrop**, click **Save changes** to replace it or **Keep original** to leave it unchanged. Pressing **Escape** cancels either way.
 
 All of this happens in your browser — nothing is uploaded until you confirm the crop, so a shot you decide not to use never leaves the device.
 
@@ -122,33 +131,33 @@ If a photographer takes portraits or car photos before the race, you can upload 
 
 **When to use this:** After a pre-race photo session where you have a folder of racer or car images to associate with the correct racers.
 
-![Upload Photos in the roster's overflow menu](assets/screenshots/race-day/19-upload-photos-button.png)
+![Upload Photos in the roster's ⋯ menu](assets/screenshots/race-day/19-upload-photos-button.png)
 _**Upload Photos** is in the **⋯** menu at the top right of the roster, between **Manage Dens** and **Print…**._
 
 1. Click **⋯** at the top right of the roster and choose **Upload Photos**.
-2. The **Upload & Assign Photos** modal opens. Click **Choose Photos** and select one or more image files from your device.
+2. The **Upload & Assign Photos** pop-up opens. Click **Choose Photos** and select one or more image files from your device.
 
-![Empty upload modal](assets/screenshots/race-day/20-bulk-upload-modal-empty.png)
-_The modal before any photos are selected. Click "Choose Photos" to pick files from your device._
+![Empty upload pop-up](assets/screenshots/race-day/20-bulk-upload-modal-empty.png)
+_The pop-up before any photos are selected. Click "Choose Photos" to pick files from your device._
 
 3. Each image uploads immediately and appears as a thumbnail card. The footer shows how many photos have been assigned so far.
 
-![Photos loaded in the modal](assets/screenshots/race-day/21-bulk-upload-photos-loaded.png)
+![Photos loaded in the pop-up](assets/screenshots/race-day/21-bulk-upload-photos-loaded.png)
 _Three photos loaded and ready to assign. Each card shows the filename, an assignment search box, and a Racer/Car photo toggle. The footer tracks progress ("0 of 3 uploaded photo(s) assigned")._
 
 4. Click the search box on a card and start typing a racer's name or car number. A filtered list appears as you type.
 
-![Combobox open showing full racer list](assets/screenshots/race-day/22-bulk-upload-combobox-open.png)
+![Search box open showing full racer list](assets/screenshots/race-day/22-bulk-upload-combobox-open.png)
 _Clicking the search box shows all racers sorted by car number. Scroll or start typing to narrow the list._
 
 ![Typing in the assignment box](assets/screenshots/race-day/23-bulk-upload-combobox-filtered.png)
 _The list narrows as you type, matching on car number as well as name. Click a name to assign it, or use the arrow keys and press Enter; if nothing matches, the box says so._
 
-5. Use the **Racer photo** / **Car photo** radio buttons on each card to indicate what the image shows (default is Racer photo).
+5. Use the **Racer photo** / **Car photo** options on each card to indicate what the image shows (default is Racer photo).
 6. After assigning all photos, click **Apply N Assignment(s)** to save.
 
 ![The Apply button and the assignment counter](assets/screenshots/race-day/24-bulk-upload-assigned.png)
-_Two photos assigned and one still to go. **Apply** stays grayed out until at least one photo has a racer against it, and the footer beside it counts how many are ready._
+_Two photos assigned and one still to go. **Apply** stays grayed out until at least one photo is assigned to a racer, and the footer beside it counts how many are ready._
 
 Photos that are uploaded but not assigned to any racer are silently skipped — only photos with a racer selected are saved. Assignments can be applied at any time during or after check-in; the photos will be visible on the audience display during the race.
 
@@ -182,7 +191,7 @@ Until the first heat has been recorded, a readiness panel sits at the top of the
 | **Schedule** | How many heats exist. |
 | **Displays** | How many audience screens are currently connected. |
 
-Red means you cannot run a heat yet; amber means you can, but something is worth a look — a queue still at the check-in desk, most often. Displays are reported in gray because having no audience screen is a choice rather than a problem.
+Red means you cannot run a heat yet; amber means you can, but something is worth a look — racers still waiting at the check-in desk, most often. Displays are reported in gray because having no audience screen is a choice rather than a problem.
 
 Once nothing needs attention the panel collapses to a single line, and it disappears entirely as soon as a heat has been recorded — from that point the timer badge and the race execution screen report anything that goes wrong.
 
@@ -220,7 +229,7 @@ Set **Runs per lane** (default: 1, "Everyone races in every lane" only). Increas
 ![Round Wizard — Step 1](assets/screenshots/race-day/07-round-wizard-step1.png)
 _Step 1: "Everyone races in every lane" is the most common choice, and the most common format under it is "All Pack"._
 
-With "Everyone races in every lane" chosen, a second, collapsed choice appears: **How heats are built**. Click it to open it — most packs never need to. Partial Perfect Chart is selected by default and is the right choice for almost every field; the other two options (Lane rotation, Perfect-N) each show a one-line description of what they guarantee, and an option grayed out says why it can't be used for your current roster and track. See [Scheduling algorithms](scheduling-algorithms.md) for the full comparison.
+Leave **How heats are built** closed unless you need a special scheduling method — the default (**Partial Perfect Chart**) works best for almost every race. If you open it, each option (including **Lane rotation** and **Perfect-N**) shows a one-line summary, and any option that cannot be used for your roster and track is grayed out with an explanation. See [Scheduling algorithms](scheduling-algorithms.md) for the full comparison.
 
 ![Round Wizard — How heats are built](assets/screenshots/race-day/34-round-wizard-how-heats-are-built.png)
 _"How heats are built," opened: Partial Perfect Chart is the default, and each option says what it guarantees._
@@ -240,13 +249,7 @@ Click **+ Add Round** to add more championship rounds if needed. Only the first
 championship round chooses a source; any round after it always draws from the
 championship round before it, and says so instead of offering a choice.
 
-If step 1's qualifying round is **Elimination**, **Each Den** is not offered
-for the first championship round — an elimination round is never split by
-den, so there is nothing to draw a per-den field from. The final draws from
-the elimination round's own survivors instead, automatically: the [top
-finishers of another
-round](reference/championship-rounds.md#the-top-finishers-of-another-round)
-source the **Add Round** dialog offers by hand.
+If Step 1 uses **Elimination**, **Each Den** is not offered for the first championship round because elimination rounds do not split racers by den. Instead, the final automatically pulls from the elimination round's remaining cars — the same as choosing [top finishers of another round](reference/championship-rounds.md#the-top-finishers-of-another-round) in **Add Round**.
 
 ![Round Wizard — Step 2](assets/screenshots/race-day/08-round-wizard-step2.png)
 _Step 2: configure optional championship rounds. Each round can advance a different number of racers, from either end of the standings._
@@ -293,7 +296,7 @@ added once racing is already under way.
 
 ### Balanced Racing
 
-More children win a heat: after a random start, the winners race the
+*(Optional)* More children win a heat: after a random start, the winners race the
 winners, so the other heats are winnable.
 
 1. Click **Add Round** and choose **Balanced** (or, in the Round Wizard's
@@ -317,7 +320,7 @@ full rules are in [Round styles](reference/round-styles.md#balanced).
 
 ### Elimination Racing
 
-The classic "lose too many and you're out" — with no bracket drawn up front
+*(Optional)* The classic "lose too many and you're out" — with no bracket drawn up front
 and nothing to reprint when somebody does not show up. The schedule grows a
 set at a time as results come in, so there is nothing to predict — only a
 record of what has already happened.
@@ -357,7 +360,7 @@ including late arrivals and what counts as a loss, are in
 
 ### The Slowest Race
 
-A crowd favorite: after the serious racing, let the slowest cars have their
+*(Optional)* A crowd favorite: after the serious racing, let the slowest cars have their
 moment.
 
 1. Click **Add Round** and pick the **Championship Round** tab (or, in the
@@ -379,7 +382,7 @@ Cars that never recorded a time are left out, and the round's standings list
 the slowest car first — the details are in
 [Championship rounds](reference/championship-rounds.md#the-slowest-cars).
 Pair it with a judged award (like "Turtle Trophy") on the Awards tab if you
-want to hand out hardware for it.
+want to give out a trophy for it.
 
 ---
 
@@ -406,24 +409,24 @@ _Drag the handle at the left-hand end of a heat's row to reorder it within the r
 By default, each den races its own round as a block — the Lions straight
 through, then the Tigers, and so on — and the track sits idle between blocks
 while the next den's cars are collected and staged. If your pack has several
-dens racing the same event, **Interleave heats across every den** weaves
-every den's heats into one running order instead, so the next den is already
+dens racing the same event, **Interleave heats across every den** mixes heats
+from different dens into one running order instead, so the next den is already
 staged while the current one races.
 
-1. Tick **Interleave heats across every den** on the race form — edit the
+1. Check **Interleave heats across every den** on the race form — edit the
    race from the Roster page if it already exists.
 2. Build your rounds exactly as you would for any other race — one round
    per den, raced however you like.
 3. On the Schedule tab, a **Master running order** panel appears above the
-   per-round tables. Click **Apply master order** to weave the dens'
+   per-round tables. Click **Apply master order** to mix the dens'
    current heats together.
 
-Once applied, the **Race** tab and the audience displays follow the woven
+Once applied, the **Race** tab and the audience displays follow the mixed
 order — after a Lion heat the next heat offered is usually a Tiger heat,
 with its line-up already showing in **On Deck**. Any pending heat can also
-be run straight from the Schedule tab, whatever round it belongs to, and
-dragging heats within a round is switched off while the setting is on — a
-hand-reorder would pull that round out of the weave.
+be run straight from the Schedule tab, whatever round it belongs to. Dragging
+heats within a round is turned off while this setting is on, because moving a
+heat by hand would break the mixed order.
 
 Nothing about how a den's own round is scheduled changes — only the order
 the heats run in. Full rules, including how a late arrival or a dead lane is
@@ -440,8 +443,11 @@ Switch to the **Race** tab in Race Control to enter the race execution view. Thi
 
 The view is split into two columns:
 
-- **Left (main area)**: The current heat. Its header shows the heat number and one status line — the heat's own phase (Ready, Racing…, Recorded) with the timer's state as muted text beside it — and a **⚙** button for this device's own preferences: a Cars/Faces picture picker and **Auto-advance** together at the top, then a divider, then **Sound options…** as a menu row below it — see [Sound Options](#sound-options) and [Cars or Faces](#cars-or-faces) below. Racer names, lane assignments and results follow underneath, one line per lane. Below that, a footer holds the controls that act on *this* heat: **Skip Heat** and **Override** (or **Enter Results** on a track with no timer) before it runs, **Edit** and **Re-Run** after — and, on the right, **Next Heat**, always there but only clickable once a result has landed. Before a heat runs on a track with a timer, **Override** is a quieter button beside **Skip Heat**, for the rare case a result needs correcting by hand — overriding a timer's result is the exception, not the ordinary way a heat gets recorded.
-- **Right (sidebar)**: **On Deck** — the next heat's lane-up, so those cars can be staged — with the round's progress below it and any later rounds after that. The progress panel shows an estimated finish time and pace for the round, which starts as a rough guess and gets more accurate as heats are actually recorded — it learns this event's own rhythm rather than assuming a fixed time per heat. **Take a break** sits in that panel's header — see [Taking a Break](#taking-a-break) below.
+- **Left (main area)**: The current heat.
+  - **Header:** Shows the heat number, status (Ready, Racing…, Recorded), timer state, and a **⚙** menu for this device's preferences (**Cars**/**Faces** lane pictures, **Auto-advance**, and **Sound options…** — see [Sound Options](#sound-options) and [Cars or Faces](#cars-or-faces) below).
+  - **Lane list:** Racer names, lane assignments, and finish results, one row per lane.
+  - **Footer buttons:** **Skip Heat** and **Override** (or **Enter Results** if your track has no timer) before a heat runs; **Edit** and **Re-Run** after it finishes. **Next Heat** sits on the right and lights up once results are recorded.
+- **Right (sidebar)**: **On Deck** — the next heat's line-up, so those cars can be staged — with the round's progress below it and any later rounds after that. The progress panel shows an estimated finish time and pace for the round, which starts as a rough guess and gets more accurate as heats are recorded — it learns this event's rhythm rather than assuming a fixed time per heat. **Take a break** sits in that panel's header — see [Taking a Break](#taking-a-break) below.
 
 Both panels show the same kind of picture beside each lane — a car photo by
 default, or the racer's own portrait if you pick Faces — see [Cars or
@@ -458,7 +464,7 @@ How a heat starts depends on your track timer:
 
 - **With a hardware timer**: Trusty Track automatically prepares the timer for the next heat. Place the cars on the track and release them as normal — the timer records finish times automatically.
 - **With the fake timer** (for testing without a physical track): A **Fake Timer Controls** panel appears below the current heat. Once the heat is staged the panel reads "Ready to start" — click **Start Timer** to send the cars off. The heat then finishes on its own a few seconds later, or you can click **Finish Heat** to end it immediately.
-- **With no timer at all**: nothing is armed, and the header's status line has no timer state to show — the main button on the heat is **Enter Results**, and hand entry is how every heat gets recorded. See [No timer](reference/race-settings.md#no-timer).
+- **With no timer at all**: no timer is waiting for a run, and the header's status line has no timer state to show — the main button on the heat is **Enter Results**, and hand entry is how every heat gets recorded. See [No timer](reference/race-settings.md#no-timer).
 
 ![Fake Timer Controls](assets/screenshots/race-day/13-fake-timer-controls.png)
 _The Fake Timer Controls panel used for testing. "Start Timer" begins the run; "Finish Heat" ends it and records simulated times._
@@ -474,13 +480,15 @@ When a heat finishes:
 
 - **Hardware timer**: Results appear automatically in the lane cards, showing each racer's finish time and placement.
 - **Fake timer**: Results appear when the run ends — either on its own a few seconds after **Start Timer**, or as soon as you click **Finish Heat**.
-- **Manual override**: Click **Override** (before the heat) or **Edit** (after) — or **Enter Results** on a track with no timer — to enter results by hand. Override is a quieter button than Skip Heat and Next Heat beside it, since it is meant for the exception — a false trip, a car that jumped a lane, a timer that missed a finish — not the ordinary way a heat gets a result; click it (or press **E**) to use it. A Timed, Cumulative time or Fastest single run race enters times, turned into places automatically on save. A Points race enters finishing order directly in a **Place** field; a **Time** field sits alongside it too, for correcting or clearing a time a timer recorded even though points scoring does not use it — the track's record board and stats still read it (see [Scoring](reference/scoring.md#points)).
+- **Manual override**: Click **Override** (before the heat) or **Edit** (after) — or **Enter Results** on a track with no timer — to enter results by hand (or press **E**). Use **Override** for exceptions such as a sensor triggered by mistake, a car that jumped a lane, or a timer that missed a finish.
+  - Under **Timed**, **Cumulative time**, or **Fastest single run**, enter times; places are calculated automatically on save.
+  - Under **Points**, enter finishing order in the **Place** column. An optional **Time** column sits beside it if you also want to fix or clear a timer reading for the track record board and stats (see [Scoring](reference/scoring.md#points)).
 
 ![Heat Results After Finish](assets/screenshots/race-day/14-heat-results.png)
 _After a heat completes, each lane shows the racer's finish time and placement (1st, 2nd, 3rd, etc.). The 1st-place racer is highlighted in gold._
 
-![The manual entry modal on a Points race](assets/screenshots/race-day/32-manual-place-entry-modal.png)
-_A Points race's entry modal: the **Place** column is what gets typed in — the finishing order somebody at the line called out — and an optional **Time** column sits beside it for correcting or clearing a time a timer recorded._
+![The manual entry pop-up on a Points race](assets/screenshots/race-day/32-manual-place-entry-modal.png)
+_A Points race's entry pop-up: type the finishing order in the **Place** column — the order called at the finish line — and use the optional **Time** column to correct or clear a timer reading._
 
 On a Points race, a place can't be higher than the number of racers actually
 in the heat, and two lanes can't claim the same place unless their recorded
@@ -516,13 +524,7 @@ held with Ctrl, Cmd or Alt — so correcting a car name never advances the race,
 and the browser keeps its own shortcuts. Space deliberately does not *start* a
 heat: on a real timer the gate is released by hand.
 
-Only **Next Heat** prints its key on the button face — it is the action used
-every heat, worth teaching at a glance. **Edit** does too, since correcting a
-mis-read result is also routine once a heat is recorded. **Override**, the
-same key's pre-heat name, is the exception rather than the everyday path to a
-result, so it carries no printed hint — hover it, or just press **E**, and
-the same editor opens. On a phone or tablet there is no keyboard to press
-these on, so the printed hints don't show there either.
+**Next Heat** and **Edit** show their shortcut keys on the button on desktop screens; **Override** does not, though pressing **E** still opens it. Shortcut hints are hidden on phones and tablets.
 
 ### Sound Options
 
@@ -554,7 +556,7 @@ menu as **Sound options…** offers two buttons, **Cars** and **Faces**; the
 two panels always show the same kind of picture, so picking one changes
 what that kind is everywhere on the screen at once.
 
-**Cars is the default.** Staging heats out of parc fermé is a job done by
+**Cars is the default.** Staging heats from the pit table is a job done by
 matching a car in your hand to a picture, not a face — an announcer calling
 racers to the line wants faces instead, so if that's who is at this laptop,
 pick **Faces**. The setting is remembered on this device only, the same as the
@@ -575,7 +577,7 @@ If a timer result is wrong (for example, a photo-finish dispute or a false start
 2. Update the time for each lane as needed.
 3. Click **Save Results**.
 
-To completely re-run a heat, click **Re-Run**. Because this clears every lane's recorded time and place, it asks you to confirm first, naming the heat and how many lanes hold a result; confirming returns the heat to "pending" so it can race again, and takes you to the Race tab with that heat ready to arm — the same as clicking **Run**.
+To completely re-run a heat, click **Re-Run**. Because this clears every lane's recorded time and place, it asks you to confirm first, naming the heat and how many lanes hold a result; confirming returns the heat to "pending" so it can race again, and takes you to the Race tab with that heat ready to race — the same as clicking **Run**.
 
 Correcting a qualifying time re-decides who advances. A championship round
 not yet raced re-fills itself; one already raced shows **Line-up out of
@@ -587,7 +589,7 @@ date** instead, and the call is yours. Details in
 ### Skipping a Heat
 
 **Skip Heat** passes over the current heat without racing it — for when every
-car in it has scratched, say. The schedule moves on, and the skipped heat can
+car in it is unable to race, say. The schedule moves on, and the skipped heat can
 be run later with **Run** if the cars turn up after all.
 
 Three things to know:
@@ -617,16 +619,16 @@ _The Stats page part-way through the race, with heats completed and lane fairnes
 
 ### Taking a Break
 
-Real race nights have real breaks — a snack table, a stuck sprinkler, the gap
+Real race nights have real breaks — a snack break, a track fix, or the gap
 before the championship round starts. **Take a break**, in the Round Progress
-panel's header on the Race tab's sidebar, opens a popover with the presets (5,
+panel's header on the Race tab's sidebar, opens a pop-up menu with presets (5,
 10, 15 minutes, or a custom length). Starting one kicks off a countdown that
 every audience display picks up automatically: whatever a screen was showing
 switches to a full-screen countdown with the break's name and a faint preview
 of who races next, until the time runs out or you end it early.
 
 If [stored clips](instant-replay.md#keeping-clips-longer) are turned on and
-the race already has one, the popover also offers **Show replay
+the race already has one, the pop-up menu also offers **Show replay
 highlights** — every screen spends the break looping the current round's
 clips, fastest first, instead of the quiet preview. See [Highlights during
 a break](instant-replay.md#highlights-during-a-break).
@@ -635,7 +637,7 @@ The same presets also appear on the **Round Complete!** summary, since a
 round finishing is exactly when a break is most often called.
 
 While a break is running, the button itself shows the time remaining; click it
-to reopen the popover for three controls: **+5 min** to extend it,
+to reopen the pop-up menu for three controls: **+5 min** to extend it,
 **Pause**/**Resume** to freeze and restart the countdown, and **End now** to
 clear it immediately. See [Audience display views](reference/displays.md#taking-a-break)
 for what the wall displays show.
@@ -660,20 +662,19 @@ _The Schedule tab once the qualifying round is complete — every heat has its t
 
 ## Part 5: Final Standings
 
-When the very last heat of the race is recorded, Trusty Track raises one
+When the very last heat of the race is recorded, Trusty Track shows one
 more summary — **Race Complete!** — with buttons straight to the Standings
 page, the Awards page, and the results sheet, so you are not left staring at
 a finished heat with nothing to click. Closing it leaves you on the ordinary
 Race tab; every one of those destinations is also one click away from the
-top navigation bar at any time, including if you come back to this tab
-later — a race that finished before you opened the page does not throw this
-summary up on you again.
+top navigation bar at any time. If you come back to this tab later for a
+race that already finished, this summary will not pop up again.
 
 Coming back later — a phone at the track, or the next morning to print
 certificates — rather than to this same tab? The Home page's race list has
 **Standings** and **Print** actions in each row's **⋯** menu, right beside
 **Roster** and **Edit race**, so you do not need to open the roster first
-just to reach the results or the [print hub](printables.md). Each row also
+just to reach the results or the [Printables page](printables.md). Each row also
 carries a small badge beside the race name — **Not started**, **In
 progress** or **Finished** — so you can tell at a glance which of last
 season's races still has heats to run without opening any of them.
@@ -703,20 +704,10 @@ one down the track wins.
 > are left out — are in [Scoring](reference/scoring.md).
 
 ![Final Standings Page](assets/screenshots/race-day/18-final-standings.png)
-_The standings show rank, car number, name, den — with the den's category in parentheses when it adds something the den's own name does not already say, like "Wolves (Wolf)" — heats completed, and average time for every racer. A den whose category is just its own name again, which is what the setup wizard's ready-made dens start with, shows no parenthetical at all. The top three rows carry a gold, silver or bronze stripe against the Rank column and a medal beside the number — the row itself, and every name and number in it, stays plain text._
+_The standings show rank, car number, name, den, heats completed, and average time for every racer. The top three rows show a gold, silver, or bronze medal and accent stripe._
 
 > [!NOTE]
-> **A tie shares a rank** — 1st, 1st, 3rd. Whether anything more gets
-> decided is the race's **Tiebreaker** setting: left on the default, settle
-> it yourself with a
-> [race-off](reference/scoring.md#settling-a-tie-with-a-race-off) — a
-> **Start run-off** button appears against the shared rank — or a corrected
-> time from the [result editor](#correcting-a-result); pick one of the
-> other four and
-> Trusty Track settles it wherever the tie actually matters — the last spot
-> in a final, a speed trophy — reporting rather than guessing when the data
-> cannot support an answer. See
-> [ties](scoring-and-championships.md#when-two-cars-tie).
+> **Tied cars share a rank** (1st, 1st, 3rd). By default (**Leave it shared**), you can settle a tie with a [run-off](reference/scoring.md#settling-a-tie-with-a-race-off) (**Start run-off** appears beside the tied rank) or by fixing a mistyped time in the [result editor](#correcting-a-result). Or choose an automatic tiebreaker in race settings — see [When two cars tie](scoring-and-championships.md#when-two-cars-tie).
 
 Once the results are final, **lock the race** — from the race's **⋯** menu on
 Home, or from **Edit race** — so nothing gets changed by accident on the way
@@ -760,13 +751,13 @@ in [Changes in the middle of a race](reference/mid-race-changes.md#a-withdrawal)
 
 ### A timer result came in wrong
 
-Click **Edit** on the completed heat in the Race Execution view to manually correct any time value. If the entire heat needs to be re-run, click **Re-Run** and confirm — it clears all results and takes you to the Race tab with that heat ready to arm.
+Click **Edit** on the completed heat in the Race Execution view to manually correct any time value. If the entire heat needs to be re-run, click **Re-Run** and confirm — it clears all results and takes you to the Race tab with that heat ready to race.
 
 ### We need to run a practice heat that doesn't count
 
 Use **Free Race**. A free race heat runs on the timer and appears on the audience display like any other, but it is invisible to standings, schedules, championships and statistics — so it cannot disturb the event.
 
-It is the right tool for a shake-down run before doors open, a parent's or sibling's car, a demonstration for a scout who wants to see the track work, and the fun heats at the end.
+It is the right tool for a test run before doors open, a parent's or sibling's car, a demonstration for a scout who wants to see the track work, and the fun heats at the end.
 
 From **Race Control**, switch to the Free Race view and choose who is in each lane. **Random** fills the lanes from the checked-in roster, which is usually what you want for an impromptu run; **Manual** lets you pick each lane by hand, and lanes may be left empty; **Anonymous** names nobody, keeping each time against the lane — for testing the track, or for cars that are not on the roster. Run it exactly as you would an official heat.
 

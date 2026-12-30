@@ -20,7 +20,7 @@ You can try Trusty Track without installing it. The
 [demo](https://demo.trusty-track.com) is a real race, already set up. There is only
 one of it, so anybody else looking at the same moment is in the same race as you,
 and it resets itself once it has been quiet for a while. DerbyNet's playground gives
-each visitor a private instance instead, which is the nicer arrangement and one we
+each visitor a private test race instead, which is the nicer arrangement and one we
 have not built yet.
 
 ## The others
@@ -38,7 +38,7 @@ server on one machine, with every other screen joining in a browser. Installing 
 means unzipping a folder with Apache and PHP inside it and starting that server,
 which is a couple of steps more than a double-click. Their
 [playground](https://hosting.derbynet.org/playground.php) hands you a private
-instance for a few hours if you want a look first.
+test race for a few hours if you want a look first.
 
 Eleven of Trusty Track's thirteen timer profiles are adapted from DerbyNet's
 protocol notes, under its license and credited in the source. A pack with an
@@ -81,11 +81,11 @@ and a stopwatch it is a perfectly good answer.
 | **Other screens** | Any browser on the network | Single machine | Any browser on the network | Single machine | Single machine | Any browser with internet |
 | **Telling screens apart** | Names itself on connect, rename any time | — | Named by hand, one at a time | — | — | — |
 | **Timer models listed** | 13 | 6, plus custom in Pro | 8 | Their own | By hand or timer | Not a timer program |
-| **Race formats** | Partial Perfect Chart, lane rotation or Perfect-N, championship, elimination, balanced, slowest | Several, more in Pro | Several | Several | Elimination only | Doesn't run races |
+| **Race formats** | Fair lane charts (every car in every lane), championship, elimination, balanced, slowest | Several, more in Pro | Several | Several | Elimination only | Doesn't run races |
 | **Racer limit** | None | None | None | None | 15 | — |
 | **Racer and car photos** | Yes | Pro only | Yes | — | — | Premium only |
 | **Words on screen** | Free text — group, organization and vehicle, plus a vehicle picture | Built-in presets for Pinewood, Awana Grand Prix, Space Derby and Raingutter Regatta, with their own vehicle names | — | — | — | — |
-| **Try before installing** | One shared demo | — | A private instance, a few hours | — | — | In-app demo, read-only |
+| **Try before installing** | One shared demo | — | A private test race, a few hours | — | — | In-app demo, read-only |
 | **Instant replay** | Any phone, tablet or laptop camera; clip cut to the timer's own start and finish times | Via a separate app (RaceReplay), Pro only | Yes — a webcam plays each heat back automatically; a browser-based remote camera page too | — | — | — |
 | **Public since** | Jan 2026 | Version 26 | Jul 2015 | Long-established | Long-established | — |
 
@@ -104,7 +104,7 @@ actual hardware. They were built from DerbyNet's written notes, and only the one
 against recordings of a real device. [Hardware Timer](hardware-timer.md) explains
 what that means on the day, and how a bench test moves a timer across.
 
-Support is a GitHub issue tracker read by one person who has a day job. Nobody
+Support is a public issue board on GitHub read by one person who has a day job. Nobody
 outside the project has reviewed any of this either, so everything above about
 Trusty Track is the author's own account of it.
 
@@ -150,7 +150,7 @@ and organization can be renamed alongside the vehicle.
 If your pack is moving from GrandPrix Race Manager or DerbyNet, its database
 can be read directly — dens, car numbers and passed-inspection status all
 come across in one import from the roster's **Import from other racing
-software** button, rather than exporting to CSV and remapping columns by
+software** button, rather than exporting to a spreadsheet (CSV) and remapping columns by
 hand. Both programs keep photographs as separate files outside the
 database, so those still need adding again afterwards. See
 [Adding racers](race-setup.md#adding-racers).

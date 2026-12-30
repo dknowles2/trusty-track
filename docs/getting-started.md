@@ -13,7 +13,7 @@ club, or anyone running the same kind of race day can rename "Den" and
 
 ## 2. Opening the App
 
-Trusty Track runs in your web browser. Once it is started, open it by typing its address into the browser — ask whoever set it up, or, on the machine running Trusty Track itself, it is usually `https://localhost:8000`. The [installation guide](user/install.md) for your platform gives the exact address, which differs a little between install methods.
+Trusty Track runs in your web browser. Once it is started, open it by typing its address into the browser — ask whoever set it up, or, on the computer running Trusty Track itself, it is usually `https://localhost:8000` (a private address on your computer that needs no internet connection). The [installation guide](user/install.md) for your platform gives the exact address, which differs a little between install methods.
 
 Multiple volunteers can open the app on different devices simultaneously to handle different tasks, such as check-in or race monitoring.
 
@@ -24,14 +24,7 @@ _The Home page before any races exist. **Try a practice race** builds a whole re
 
 The first time you launch Trusty Track, or when you need to adjust your organization's details, you'll use the **System Settings** page — headed **Initial Setup** until you have saved it once. You can access this at any time by clicking the **Settings** gear icon in the top right corner of the navigation bar.
 
-The first time, everything below is on one page, in order — fill it in from top
-to bottom, starting with the two things that actually change anything before a
-heat runs: your organization's name and your track's lane count. Afterwards
-the page splits into sections listed down the left —
-**General**, **Look & sound**, **Access**, **Tracks**, **Advanced** and **Backup**
-— and shows one at a time; a nav lets you jump straight to any of them, so
-their order there matters less than it does on this first page.
-**Save Settings** saves the lot, whichever section you are looking at.
+The first time, every setting appears on one page from top to bottom. Start with the two details needed before you can run a heat: your organization's name and your track's lane count. After your first save, settings are grouped into tabs down the left (**General**, **Look & sound**, **Access**, **Tracks**, **Advanced**, and **Backup**). Click **Save Settings** to save all your changes.
 
 ### Organization Details
 
@@ -44,28 +37,22 @@ Trusty Track needs to know about your physical race track:
 - **Track Name**: A descriptive name for the track.
 - **Lanes**: How many lanes your track has (e.g., 4).
 - **Length (Feet)**: The total length of the track in feet — also what lets Trusty Track work out [scale speed](reference/race-settings.md#scale-speed), a real-world MPH shown beside a heat's recorded time.
-- **Timer Type**: Select the device connected to your track. Use **Fake Timer (Manual Control)** for testing or practicing without physical hardware, or **No timer — I'll enter results by hand** if your pack genuinely has no electronic timer. If you have an electronic finish line, the [Hardware Timer guide](hardware-timer.md) covers plugging it in and checking it works — worth doing the week before, not on race morning.
+- **Timer Type**: Select the device connected to your track. Use **Fake Timer (Manual Control)** for testing or practicing without a physical timer, or **No timer — I'll enter results by hand** if your pack has no electronic timer. If you have an electronic finish line, the [Hardware Timer guide](hardware-timer.md) covers plugging it in and checking it works — worth doing the week before, not on race morning.
 
 If you run more than one track, **+ Add Another Track** adds another to the same form.
 
 ### Access
 
-Next comes a security decision, and it's fine to skip it for a kitchen-table first run: by default there's no PIN, so anyone who can reach the app on your network can change anything — including deleting the race mid-event. Setting an **Operator PIN** locks that down; an optional **Check-in PIN** limits a registration-desk device to adding and checking in racers. Both can be added later before race day. See [Access and Your Network](access-and-network.md) for what each PIN protects and how to set one.
+Next comes a security decision, and it's fine to skip it while practicing at home: by default there's no PIN, so anyone who can reach the app on your network can change anything — including deleting the race mid-event. Setting an **Operator PIN** locks that down; an optional **Check-in PIN** limits a registration-desk device to adding and checking in racers. Both can be added later before race day. See [Access and Your Network](access-and-network.md) for what each PIN protects and how to set one.
 
 ### Look & sound
 
-Collapsed behind a **Look & sound — pick a look, or a sound** disclosure,
-closed by default: every picker here already defaults to the app's usual
-look, so it's entirely safe to skip on a first run. Open it now, or come
-back to it later, if you want the wall display to look different for an
-evening race, a patriotic-themed derby, a print run that needs to save ink,
-or a different set of race-day sound effects. See
-[Themes](reference/themes.md) for the full list.
+Collapsed inside an expandable section labeled **Look & sound — pick a look, or a sound**, closed by default: every option here already defaults to the app's standard look, so it is safe to skip on a first run. Open it now, or come back to it later, if you want the wall display to look different for an evening race, a patriotic-themed derby, a print run that needs to save ink, or a different set of race-day sound effects. See [Themes](reference/themes.md) for the full list.
 
 ### Advanced
 
-- **Debugging Mode**: Off by default. Turning it on shows extra timer controls and logs during races — leave it off unless you're troubleshooting.
-- **Replays**, collapsed behind its own closed **Replays — keep finish-line clips on this machine** disclosure, since it's a storage setting most first runs can skip: turning on **Keep replay clips** lets a camera's clip be played back later, on the Schedule tab or in Race Control, instead of being deleted the moment the next heat starts — see the [Instant Replay guide](instant-replay.md).
+- **Debugging Mode**: Off by default. Leave it off unless you are troubleshooting a timer problem — it shows extra timer controls and technical messages during races.
+- **Replays**: Collapsed inside an expandable section labeled **Replays — keep finish-line clips on this machine**. Most first runs can skip this. Turning on **Keep replay clips** lets you play back finish-line camera clips later on the Schedule tab or in Race Control instead of deleting them when the next heat starts — see the [Instant Replay guide](instant-replay.md).
 
 ![System Settings Form](assets/screenshots/getting-started/02-system-settings.png)
 
@@ -91,16 +78,16 @@ choose **Start a new practice race**.
 When you are done, open the practice race and delete it like any other race.
 
 > [!TIP]
-> The night before is the time for this. It takes a couple of minutes and it is
-> the difference between meeting the race control screen at a kitchen table and
-> meeting it with sixty children waiting.
+> The night before is the time for this. It takes a couple of minutes and lets
+> you practice with the Race Control screen at home before sixty children are
+> waiting in line.
 
 ## 5. Creating Your First Race
 
 Once your system settings are configured, you're ready to create a race event.
 
 1. From the Home page, click the **+ Create New Race** button.
-2. The **Create New Race Event** dialog walks you through a few short steps.
+2. The **Create New Race** wizard walks you through a few short steps.
    Each one has **Next** and **Back**, so nothing is final until the last. The
    list of steps at the top doubles as navigation: click an earlier one to
    jump straight back to it, rather than clicking Back over and over — the
@@ -138,8 +125,8 @@ Once your system settings are configured, you're ready to create a race event.
        - **Track / Timer**: Select which track you'll be using for this event.
      - Under **Scoring**:
        - **Scoring**: Four methods — **Timed** (average heat time), **Points** (finishing places added up), **Cumulative time** (heat times added up), and **Fastest single run** (each racer's single best time). Every option shows its own one-line description right on the form. See [Scoring & Championships](scoring-and-championships.md) for what each means on race day.
-       - **Drop worst run(s)**: `0` is off. Set it above `0` to drop each racer's worst counted results before scoring, once everyone who has raced has enough runs to spare.
-       - **Ties**: How a tied score is settled where it decides something. **Leave it shared** is the default.
+       - **Drop worst run(s)**: `0` is off. Set this to `1` or higher to drop each racer's slowest run(s) before calculating scores (applies once every racer has run the same number of heats, with at least one extra to spare).
+       - **Ties**: How to handle tied scores when they decide a trophy or championship spot. **Leave it shared** is the default.
        - **Championship Trophies**: How many cars go into the final (3 by default) — and how many trophies Trusty Track creates on the [Awards](awards.md) page for you once that final exists.
      - Under **Check-in**:
        - **Car Numbering**: Choose how car numbers should be assigned (Manual allows you to enter numbers during check-in).
@@ -164,23 +151,24 @@ A new race opens with a **Setting up this race** panel at the top of the Roster 
 5. **Set up awards** *(optional)*
 6. **Print anything you need** *(optional)*
 
-Most items tick themselves off as you do them — there is nothing to mark complete by hand — and the panel shows a button for whichever step you are on. **Check in cars** stays open, with a live count, until every racer on the roster is checked in; it does not tick at the first one, since check-in usually runs all morning. **Print anything you need** covers whichever of the Printables page's documents your pack actually prints — pit passes, driver's licenses, check-in codes, a heat sheet — and it never ticks at all, since nothing tells the app a sheet actually came out of a printer; it fades to a muted "no longer needed" line, with no tick, once check-in starts or the race is locked, since whatever printing would have helped with already has. **Set up awards** fades the same muted way, with no tick, once the race is locked with none defined — a pack that hands out no trophies has made that choice, and locking the race is how it says so. The panel disappears once every step is either done or faded that way, so a locked race with no awards does not get lectured about them.
+How the checklist works:
 
-Once you start checking racers in, the panel collapses to one line naming whatever is still outstanding — "Setting up: 2 of 4 done — Check in cars · Generate a schedule · optional: Set up awards", say — so it stops sitting above the roster table for the rest of the day. Click it to open it back up. The count is over the four required steps only, so finishing them reads as "4 of 4 done" even with awards or printing still to decide; anything optional still outstanding is named afterward, under its own "optional:" label, rather than counted as a fifth or sixth obligation. "Print anything you need" drops off that line as soon as check-in starts, whether or not anything was printed; "Check in cars" stays on it, counting, until the last racer arrives.
+- Most items check themselves off automatically as you finish them, with a button pointing to your next step.
+- **Check in cars** shows a live count and stays open until every racer on the roster is checked in.
+- Once check-in begins, the checklist collapses into a single summary line above the roster (counting the four required steps, with any optional steps listed after). Click it anytime to expand it again.
+- **Print anything you need** fades out automatically once check-in starts, and **Set up awards** fades out if you lock the race without adding awards. Once every step is done or no longer needed, the checklist disappears.
 
-If you set the race up with the wizard, the first step is already done — the dens it made are
-there. If your pack does not use dens, skip that step: it counts as done as soon as you have racers.
+If you set the race up with the **Create New Race** wizard, the first step is already done — the dens it created are already there. If your pack does not use dens, skip that step: it counts as done as soon as you have racers.
 
 ## 7. Changing Your Dens
 
-Racers are grouped into racing groups, typically called "Dens" in Cub Scouting. The setup wizard has
-already made yours; this is where you change them — or add them, for a race that started with none.
+Racers are grouped into racing groups, typically called "Dens" in Cub Scouting. The **Create New Race** wizard has already made yours; this is where you change them — or add them, for a race that started with none.
 
 1. On the **Roster** page, click **⋯** at the top right of the roster and choose **Manage Dens**.
 2. Click the pencil beside a den to rename or recolor it, or **+ Add New Den** to add one.
 3. Each den is offered a car number range to itself — 100–199 for the first den, 200–299 for the next. Change or clear those numbers if you number cars some other way.
 
-![The racing group manager, listing the six dens the wizard made, each with its color and car number range](assets/screenshots/getting-started/04-racing-group-management.png)
+![The Manage Dens screen, listing the six dens the wizard made, each with its color and car number range](assets/screenshots/getting-started/04-racing-group-management.png)
 
 With your dens in place, your race is ready for racer registration and check-in!
 
@@ -193,7 +181,7 @@ Now that your race is set up, you can proceed to adding racers and managing the 
 
 - [Race Setup Guide](race-setup.md) — Adding racers and managing dens
 - [Race Day Operations Guide](race-day.md) — Check-in and running the race
-- [Observation & Audience Displays Guide](observation-displays.md) — Setting up kiosks and displays
+- [Audience Displays Guide](observation-displays.md) — Setting up TVs, projectors, and audience screens
 - [Instant Replay Guide](instant-replay.md) — Turning a phone into a finish-line camera
 
 You don't have to keep this page open while you work: every screen carries its

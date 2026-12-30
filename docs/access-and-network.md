@@ -33,7 +33,7 @@ cannot do is in [Roles and permissions](reference/roles-and-permissions.md).
 
 ## Setting the PINs
 
-**Settings → Access.**
+Open **System Settings → Access**.
 
 - **Operator PIN** — required for the rest to mean anything. Setting it is what
   turns access control on.
@@ -62,15 +62,15 @@ padlock to make a device forget its PIN again.
 
 > [!NOTE]
 > The page reloads once a PIN is accepted. That is expected: the live
-> connection has to be re-established with the new credential.
+> connection has to reconnect with your new permissions.
 
 ### Changing or removing a PIN
 
 ![The Access panel with an operator PIN set](assets/screenshots/settings/03-access-pins.png)
 
-**Settings → Access.** Type a new PIN over the old one to change it — you do
-not need the old one, and leaving the box blank keeps whatever is set rather
-than clearing it.
+Open **System Settings → Access**. Type a new PIN over the old one to change
+it — you do not need the old one, and leaving the box blank keeps whatever is
+set rather than clearing it.
 
 To turn a PIN off, click **Remove** beside it and then **Save Settings**. The
 box grays out and says what will happen; **Keep** puts it back if you change
@@ -92,58 +92,50 @@ for the exact steps.
 
 A display, a check-in tablet, or a phone voting on an award all need the same
 thing: an address that opens Trusty Track from *another* device, not just the
-one it is running on. The address in your own browser's bar can be the wrong
-one to hand out — on the machine running Trusty Track, it is often
-`http://localhost:8000`, which names that machine to itself and nothing else
-can open.
+one it is running on. The address in your own browser's bar is often
+`https://localhost:8000`, which only works on that same computer.
 
-**Try the name first: `trustytrack.local`.** Trusty Track advertises itself
-under that name on the local network — on the same `http://` or `https://`
-and `:port` your own browser's address bar shows, so if yours shows
-`https://localhost:8000`, try `https://trustytrack.local:8000` on the other
-device. It works out of the box on Windows 10 and later, macOS, iOS, and
-Android 12 and later, with nothing to install.
+**The easiest way:** let Trusty Track show you the address.
 
-> [!NOTE]
-> Two things can stop this. Some school or guest networks block the kind of
-> broadcast this relies on (the same networks that isolate devices from each
-> other, already flagged below) — the address below is what those need. And
-> a phone running Android 11 or earlier cannot resolve a `.local` name at
-> all, whatever the network allows.
+- **Inside the app:** open **Displays** in any race (under **Other devices**)
+  or the voting page's sharing screen (see
+  [Letting people vote](awards.md#letting-people-vote)). Both show the ready-to-use
+  address with a **Copy** button and a scannable QR code.
+- **Mac or Windows desktop app:** click the Trusty Track icon in your menu
+  bar or system tray to see the network address once the app has started.
 
-If that does not work, or for setting up a device that needs a plain IP address,
-the address is whatever this machine's own network settings say:
+**Typing the short name yourself: `trustytrack.local`.** Trusty Track
+advertises itself under that name on your local network, using the same
+`https://` (or `http://`) and `:port` shown in your browser's address bar —
+for example `https://trustytrack.local:8000`. It works out of the box on
+Windows 10 and later, macOS, iOS, and Android 12 and later.
 
 > [!NOTE]
-> Windows: open a command prompt and type `ipconfig` — look for "IPv4
-> Address". Mac: **System Settings → Wi-Fi → Details**. Raspberry Pi: type
-> `hostname -I` at a terminal. On any of them, it looks like
-> `192.168.___.___` or `10.___.___.___`. The full address to type into another
-> device's browser is that, with the same `http://` or `https://` and `:port`
-> your own browser's address bar shows for Trusty Track — for example
-> `http://192.168.1.42:8000` if yours shows `http://localhost:8000`.
+> Two things can stop `trustytrack.local` from working: some school or guest
+> Wi-Fi networks block devices from finding each other (see below), and
+> Android 11 or older does not support `.local` names. In those cases, use
+> the numeric IP address instead.
 
-Two places in the app offer to hand out an address for you, with a **Copy**
-button and a QR code, rather than making you type either form above:
-**Displays**, for connecting a wall display or a check-in tablet, and
-the voting page's sharing step (see
-[Letting people vote](awards.md#letting-people-vote)). Both show the `.local`
-name whenever Trusty Track successfully registered one, and fall back to the
-IP form otherwise — the same choice you would make by hand above, made once
-so you do not have to check whether it worked.
+**Fallback: finding the numeric IP address by hand.** If you need the plain
+number address:
 
-If you use the macOS or Windows desktop app, its menu-bar/tray icon shows the
-same `.local` address next to the plain network one, once the server has
-finished starting.
+- **Mac:** open **System Settings → Wi-Fi → Details**.
+- **Windows:** open Command Prompt, type `ipconfig`, and look for **IPv4
+  Address**.
+- **Raspberry Pi:** type `hostname -I` in a terminal.
+
+It looks like `192.168.___.___` or `10.___.___.___`. Type that into the other
+device's browser with the same `https://` (or `http://`) and `:port` shown on
+your own computer — for example `https://192.168.1.42:8000`.
 
 ## Which network to use
 
 In rough order of preference.
 
-**A dedicated access point.** A cheap travel router, not connected to anything
-else, with the Pi plugged into it. Nothing else is on the network, so the PIN is
-the second line of defence rather than the only one. This is also the most
-reliable option — see the note on wifi below.
+**A travel router.** A cheap travel router, not connected to anything else,
+with your computer or Raspberry Pi plugged into it. Nothing else is on the
+network, so the PIN is the second line of defense rather than the only one.
+This is also the most reliable option — see the note on wifi below.
 
 **Wired, where the screens allow it.** Ethernet to the displays removes the
 single largest source of trouble on race day.
@@ -151,9 +143,9 @@ single largest source of trouble on race day.
 **The venue's wifi.** Works, and is what most packs will use. Set a PIN.
 
 > [!WARNING]
-> A school or church guest network often isolates clients from each other, so
-> the displays cannot reach the Pi at all. Test this before the event, not on
-> the morning.
+> A school or church guest network often blocks devices on the Wi-Fi from
+> talking to each other, so the displays cannot reach your computer at all.
+> Test this before the event, not on the morning.
 
 ### About wifi and the displays
 
@@ -162,24 +154,80 @@ reconnect on their own and catch up — that is handled, and they will keep
 retrying for as long as it takes rather than giving up.
 
 What they cannot do is show a race they cannot reach. If the displays matter to
-your event, a dedicated access point is worth the twenty pounds.
+your event, a travel router is worth the around $25.
+
+## What is not protected
+
+Being straight about the limits:
+
+- **Reading is open to everyone**, by design. Anyone on the network can see the
+  standings, the roster and the live heat. That is what a display is.
+- **Connections are encrypted by default, using a local self-signed
+  certificate.** Trusty Track serves `https://` by default so camera features
+  work on phones and tablets, which is why browsers show a one-time security
+  warning. Traffic is only unencrypted if plain HTTP is turned on, or on
+  Docker's default plain HTTP.
+- **There are no user accounts** — one shared PIN per role, which is the right
+  size for a pack derby. The full detail is in
+  [Roles and permissions](reference/roles-and-permissions.md#what-is-not-protected).
+
+## The activity log
+
+Open **System Settings → Activity log**.
+
+Every operation anyone performs is recorded: what it was, when, which role did
+it, and — kept out of the way until you ask for it — which device. It is the
+answer to "who deleted that round", which until now had none.
+
+![The activity log](assets/screenshots/settings/04-activity-log.png)
+_The timeline, newest first. Each line carries the time, what was done, and which role did it; the details beneath name what it was done to._
+
+**Six filter buttons narrow the timeline to one subject** — Results, Schedule,
+Roster & check-in, Awards & voting, Displays & room, Setup & system — all
+selected by default, so nothing is hidden until you turn one off. A
+**Noteworthy only** checkbox beside them shows only major changes and
+blocked actions, making it faster to scan for what went wrong. Filters search
+the entire log, so **Load older entries** keeps loading matching rows.
+
+Four things worth knowing:
+
+- **Heat results say how they arrived** — *recorded by the timer*, or
+  *entered by hand*. That is the distinction a disputed time turns on.
+- **Refusals are recorded too**, in red, and say why — a role limit reads
+  differently from the same attempt refused by the public demo or by a
+  locked race, though nothing was deleted any of the three ways.
+- **No PIN is ever written down.**
+- **Load older entries** at the bottom of the page reaches further back than
+  what is shown at first, respecting whichever filter buttons and checkboxes
+  are currently on.
+
+**Live** keeps the page current on its own, for watching a race in progress
+on a second screen. It is off by default and remembered on this device — flip
+it on and new entries appear as a **N new entries** button rather than the
+page jumping while you are reading; click it to bring them in. The count only
+includes entries matching your current filters. Filtered to one race, Live
+watches that race; with no race filter, it watches every race. When Live is
+off, click **Refresh** for anything that happened since you opened the page.
+
+The log is operator-only. The rest of the rules — how long it keeps, what
+survives a race deletion — are in
+[Roles and permissions](reference/roles-and-permissions.md#the-activity-log).
 
 ## Streaming your event with OBS Studio
 
-Packs with a deployed parent, an out-of-town grandparent or a sick scout at
-home have been streaming derbies on YouTube, Facebook Live and Twitch for
-years. Trusty Track has a display view built for it: **Broadcast overlay**,
-a transparent graphic your streaming software composites over your camera
-feed — a lower-third bar naming the current heat and its line-up, a compact
-standings ticker, and a banner that reveals each heat's result. What it
-shows is covered in full at
+If you want to stream the event for family who cannot be there, Trusty Track
+has a display view built for it: **Broadcast overlay**, a transparent graphic
+that your streaming software overlays on top of your camera feed — a banner
+along the bottom naming the current heat and its line-up, a compact standings
+ticker, and a banner that reveals each heat's result. What it shows is
+covered in full at
 [Audience display views](reference/displays.md#broadcast-overlay); this is
 how to put it on your stream.
 
 **[OBS Studio](https://obsproject.com/) is free and is what these steps
 assume**, but any streaming program with a "Browser Source" — one that can
-show a web page, with a transparent background, inside your scene — will
-do the same job.
+show a web page with a transparent background inside your scene — will do the
+same job.
 
 1. Find [this machine's address](#finding-this-machines-address) the same
    way you would for a display or a check-in tablet.
@@ -187,7 +235,7 @@ do the same job.
    it.
 3. For the URL, take the address from step 1 and add
    `/race/<your race's number>/observation?view=overlay` to the end of it —
-   for example `http://192.168.1.42:8000/race/3/observation?view=overlay`.
+   for example `https://192.168.1.42:8000/race/3/observation?view=overlay`.
    Your race's number is in the address bar when you have that race open in
    Trusty Track.
 4. Set the source's width and height to match your canvas (1920×1080 for a
@@ -200,7 +248,7 @@ do the same job.
 
 **No PIN needed, and none of your streaming details ever reach Trusty
 Track.** A Browser Source is a display, the same as a screen taped to a
-wall — it can be watched, not driven — so it needs no credential, and
+wall — it can be watched, not driven — so it needs no PIN, and
 Trusty Track has no idea it is being streamed anywhere at all.
 
 **Turning the standings ticker off, or choosing which page it opens,
@@ -209,72 +257,3 @@ up in **Displays** the same as any other screen — find it in
 the list (it will have picked its own name, like every display does) and
 use its row to switch the ticker on or off. You never need to re-enter the
 URL in OBS for this; the running Browser Source picks up the change live.
-
-## What is not protected
-
-Being straight about the limits:
-
-- **Reading is open to everyone**, by design. Anyone on the network can see the
-  standings, the roster and the live heat. That is what a display is.
-- **Traffic is not encrypted**, and **there are no user accounts** — one
-  shared PIN per role, which is the right size for a pack derby. The honest
-  detail is in
-  [Roles and permissions](reference/roles-and-permissions.md#what-is-not-protected).
-
-## The activity log
-
-**Settings → Activity log**, or `/activity`.
-
-Every operation anyone performs is recorded: what it was, when, which role did
-it, and — kept out of the way until you ask for it — which device. It is the
-answer to "who deleted that round", which until now had none.
-
-A **← Back to settings** link sits top-left, the same one Timer check
-carries — this page is only ever reached from Settings, so one click
-returns you there rather than to whichever race you happened to have open
-in another tab.
-
-![The activity log](assets/screenshots/settings/04-activity-log.png)
-_The timeline, newest first. Each line carries the time, what was done, and which role did it; the details beneath name what it was done to._
-
-**Six chips narrow the timeline to one subject** — Results, Schedule,
-Roster & check-in, Awards & voting, Displays & room, Setup & system — all
-selected by default, so nothing is hidden until you deselect one. A
-**Noteworthy only** checkbox beside them keeps destructive or wide-reaching
-actions and anything that did not succeed, and drops the rest — the same
-"scanning for what went wrong" case the red refusals below already serve,
-narrowed further. Both filters are applied on the server, over the whole
-log rather than only the page already on screen, so **Load older entries**
-keeps paging through matching rows rather than running out early. Changing
-either chip or the checkbox starts the timeline back at its first page, the
-same as switching which race you are filtered to.
-
-Five things worth knowing:
-
-- **Heat results say how they arrived** — *recorded by the timer*, or
-  *entered by hand*. That is the distinction a disputed time turns on.
-- **Refusals are recorded too**, in red, and say why — a role limit reads
-  differently from the same attempt refused by the public demo or by a
-  locked race, though nothing was deleted any of the three ways.
-- **No PIN is ever written down.**
-- **Load older entries** at the foot of the page reaches further back than
-  what is shown at first, honouring whatever chips or the Noteworthy
-  checkbox are currently on.
-- **A category comes from the action alone** — the same lookup the chips
-  themselves read from — so old entries categorise retroactively, with
-  nothing to re-run.
-
-**Live** keeps the page current on its own, for watching a race in progress
-on a second screen. It is off by default and remembered on this device — flip
-it on and new entries appear as a **N new entries** chip rather than the page
-jumping while you are reading, so scrolling down or loading older entries is
-never disturbed; click the chip to bring them in. The count only ever
-includes entries the current chips and Noteworthy checkbox would actually
-show — an entry filtered out never inflates it. Filtered to one race, Live
-watches that race; with no race filter it watches every race on the install.
-Off, the page is exactly what it always was — click **Refresh** for anything
-that happened since you opened it.
-
-The log is operator-only. The rest of the rules — how long it keeps, what
-survives a race deletion — are in
-[Roles and permissions](reference/roles-and-permissions.md#the-activity-log).

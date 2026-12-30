@@ -17,15 +17,9 @@ shows the actual race.
 
 - A device with a camera — a phone propped on a tripod or a stack of books
   works fine, and so does a laptop's built-in webcam.
-- A recent browser: **Chrome, Edge, or Safari 16.4 or later** — on a phone,
-  a tablet or a computer, iOS included: every browser on iOS is Safari's
-  own engine under its own skin, whatever it calls itself, so there is
-  nothing to switch to or away from there. Firefox does not have the video
-  pipeline this feature is built on and is not supported. See
+- **Chrome, Edge, or Safari (16.4 or later)** — Firefox is not supported. See
   [Browser requirements](#browser-requirements) below.
-- Trusty Track reached over **HTTPS**, or on the same machine that is
-  running it (`localhost`). See [A note on HTTPS](#a-note-on-https).
-- Nothing to install — the camera page is a normal web page, like the
+- Nothing to install — the camera page opens right in the browser, like the
   audience display.
 
 ---
@@ -56,8 +50,7 @@ shows the actual race.
 ![The camera page, watching a track and ready to capture](assets/screenshots/instant-replay/01-camera-page.png)
 _The camera page: the track it is listening to and a status line saying
 what it is doing. A real camera also shows a live preview above the status
-line — this picture comes from the automated test harness, which has no
-camera to preview._
+line._
 
 5. Race a heat as normal. A few seconds after the result lands, the camera's
    status line says **uploaded** — the clip has already been cut and sent.
@@ -85,8 +78,9 @@ doing:
 - **Listening to *(track)*'s timer** — which track's results this camera is
   watching. Since a race runs on exactly one track, this is set
   automatically, with nothing to choose.
-- **buffer *N*s** — how much recent video it is currently holding, in
-  case a result lands. This climbs to about ten seconds and stays there.
+- **buffer *N*s** — how much recent video it is currently holding, so it
+  always has the last few seconds ready when a heat finishes. This climbs to
+  about ten seconds and stays there.
 - **last clip *time* ago** — when this camera's most recent clip was
   uploaded, so you can tell at a glance that it is still working.
 - **uploading… / uploaded / upload failed** — appears briefly around each
@@ -97,7 +91,7 @@ If more than one camera is plugged into the same device (a laptop with a
 built-in webcam and a USB one attached, say), a second dropdown lets you
 choose which one to use.
 
-**Show the replay here too** is a checkbox on the camera page itself — tick
+**Show the replay here too** is a checkbox on the camera page itself — check
 it and the camera's own screen also plays back the clip it just captured,
 useful for checking the framing without needing a second device nearby.
 
@@ -143,8 +137,9 @@ operator's own screen._
 With more than one camera pointed at the same track, each row on the
 Displays panel gets a small **↑ / ↓** beside its track line — pick which
 camera's clip plays first when a heat has more than one. Both the replay a
-display shows after a result and the camera picker in the ▶ modal (see
-[Keeping Clips Longer](#keeping-clips-longer) below) follow this order.
+display shows after a result and the camera menu in the replay pop-up window
+(**▶**) (see [Keeping Clips Longer](#keeping-clips-longer) below) follow this
+order.
 Two cameras nobody has ever reordered still play in a fixed, stable order of
 their own (there is always *some* order, never an arbitrary one) — the
 arrows only matter once there is a reason to prefer one camera's angle over
@@ -163,10 +158,7 @@ break](#highlights-during-a-break) either — that is the operator's own
 explicit choice for the break, not the ordinary after-heat replay this
 checkbox controls.
 
-There is no setting for *how many* times a clip plays or at what speed yet
-— every screen shows it twice, at half speed. That is a per-device setting
-stored in the browser rather than something the operator can change from
-across the room, and a future stage may add operator control over it.
+Every screen plays each automatic replay twice, at half speed.
 
 ---
 
@@ -184,7 +176,7 @@ close enough together stack their markers onto a second row of the strip
 rather than overlapping, so every lane stays its own, separately clickable
 marker.
 
-![The ▶ modal, frozen on a lane's finish with its time overlaid](assets/screenshots/instant-replay/12-finish-frame.png)
+![The replay pop-up window, frozen on a lane's finish with its time overlaid](assets/screenshots/instant-replay/12-finish-frame.png)
 _Clicking Lane 3's marker froze the clip there and printed its time — the
 same strip appears under every replay, clickable only on a clip somebody
 opened to look at._
@@ -197,13 +189,12 @@ promised, aimed at the part of the clip actually worth slowing down rather
 than the whole thing.
 
 **These markers are placed from the timer's own times, not read off the
-picture** — the camera's clock is corrected against the timer's to within
-about half a network round trip, and a video frame is roughly 1/30th of a
-second, so expect a marker within a frame or two of where a car actually
-crosses, not to the pixel. A car whose finish falls outside what a
-particular camera's clip actually captured (a second camera with a shorter
-buffer, say) simply gets no marker on that camera's own clip rather than
-one in the wrong place.
+picture.** The camera syncs its clock with the timer over the network, and
+video runs at about 30 frames per second, so expect each marker to land
+within a frame or two of where a car actually crosses, not to the exact
+pixel. A car whose finish falls outside what a particular camera's clip
+captured (a second camera with a shorter buffer, say) simply gets no marker
+on that camera's clip rather than one in the wrong place.
 
 ---
 
@@ -232,19 +223,11 @@ Two optional limits go with it, and either, both, or neither can be set:
   this size, the oldest ones are deleted until the total is back under it.
   Leave blank for no size limit.
 
-Leaving both blank keeps every clip for the whole event, unbounded — a real
-choice for a short event on a machine with plenty of storage, and one worth
-thinking about on a Raspberry Pi's SD card for a long one. A re-run heat
-keeps *both* its clips (the corrected run and the one it replaced) for as
-long as that heat itself is inside whichever bound is set — a re-run is
-history worth keeping, not a heat that should cost two slots. Deleting a
-heat or a round takes its stored clips with it, the same as the two
-retention limits above — nothing is left behind for a schedule change to
-serve back later.
-
-**Turning this on is not available on the public demo** — it means writing
-a file to disk on every upload, the same reason the demo has no cameras at
-all (see [Troubleshooting](#troubleshooting) below).
+Leaving both blank keeps every clip for the whole event — fine for a short
+event on a laptop with plenty of storage, though worth limiting on a
+Raspberry Pi's SD card for a long day. If you re-run a heat, Trusty Track
+keeps both the original clip and the re-run clip as long as that heat stays
+within your limits. Deleting a heat or a round deletes its stored clips too.
 
 ### Replaying an Earlier Heat
 
@@ -255,27 +238,22 @@ next to it on the **Schedule** tab:
 _Click it to open that heat's clip — or, with more than one camera,
 choose which one first._
 
-Clicking it opens the same player a display uses, in a small window: muted,
-with a camera picker if more than one camera has a clip for that heat.
+Clicking it opens the same player a display uses, in a pop-up window: muted,
+with a camera menu if more than one camera has a clip for that heat.
 Race Control's **Previous Heats** list offers the identical button for a
 heat that has just finished, without switching tabs.
 
 ### A Note on Privacy
 
-A stored clip is served the same way a racer's photograph already is: a
-web address with a long, unguessable name and no other gate on it, on any
-screen in the room including one nobody has typed an operator PIN into
-(see [Roles and Permissions](reference/roles-and-permissions.md)). That is
-deliberate and unchanged from the moment-of-broadcast case above — a video
-of the finish line is a video of children too, the same reasoning behind
-shortening a racer's name on public screens (see
-[Race and track settings](reference/race-settings.md#names-on-public-screens)).
-Keeping a clip longer does not make it any more exposed than it already was
-in the seconds after it played; it just means the address stays live
-longer. Stored clips are never included in a backup — see
-[Backups](reference/backups.md#what-a-backup-does-not-contain) — so
-restoring one starts with no stored clips at all, whatever was kept
-before.
+Stored clips work the same way as racer photos: anyone on the local network
+can watch them on a display without entering a PIN (see
+[Roles and Permissions](reference/roles-and-permissions.md)). Because finish-line
+videos may show children, keep that in mind on shared networks — turning on
+**Keep replay clips** simply keeps those clips available for the rest of the
+event instead of discarding them after the next heat. Stored clips are never
+included in a backup (see
+[Backups](reference/backups.md#what-a-backup-does-not-contain)), so restoring
+a backup starts with no stored clips.
 
 ---
 
@@ -289,7 +267,7 @@ it on and every screen showing this race — not only the ones with their own
 round's clips instead of the usual quiet preview of who races next.
 
 ![A break's overlay, playing a highlight clip with its caption and the countdown moved to a corner badge](assets/screenshots/instant-replay/11-intermission-highlights.png)
-_"Show replay highlights" is ticked by default whenever there is something
+_"Show replay highlights" is checked by default whenever there is something
 for it to play; the note underneath the checkbox says where to turn stored
 clips on when there isn't._
 
@@ -315,8 +293,8 @@ reel is worth the wait.
 A track running with **No Timer** (results typed in by hand) has no
 "the gate just opened" moment for a clip to anchor to. On a track like that,
 the camera instead cuts a fixed clip: about four seconds before the result
-is recorded, through a short follow-through after — the same shape DerbyNet
-uses for the same case. The camera's own status line says so:
+is recorded, through a short follow-through after. The camera's own status
+line says so:
 "no electronic timer — cutting a fixed clip around each result."
 
 Aim for consistency rather than precision here — since the cut is not tied
@@ -331,43 +309,36 @@ regardless of how long that particular heat actually took to run.
 | --- | --- |
 | Chrome, Edge (desktop or Android) | Yes |
 | Safari 16.4 or later (macOS) | Yes |
-| Safari 16.4+ and any iPhone/iPad browser (Chrome, Edge, Safari — all Safari's own engine on iOS) | Yes, via the canvas capture path — not yet verified on a physical iPhone; see [#1294](https://github.com/dknowles2/trusty-track/issues/1294) |
+| iPhone / iPad on iOS 16.4 or later (Safari, Chrome, or Edge) | Yes (not yet verified on a physical iPhone) |
 | Firefox | No |
 
-Every browser on iOS — Chrome, Edge, Safari, anything else the App Store
-offers — is Safari's own engine (WebKit) wearing a different name, so
-"switch browsers" is never the advice there. What actually distinguishes a
-supported iPhone or iPad from an unsupported one is its iOS *version*, not
-which app icon was tapped to get here.
+On iPhone and iPad, every browser app uses Safari underneath, so switching
+browser apps will not change whether replays work — what matters is having
+iOS 16.4 or later.
 
 The camera page checks this itself and says so plainly rather than failing
 partway through a heat — open it in an unsupported browser and it explains
-what to use instead before ever asking for camera permission. On an iPhone
-or iPad too old to support this feature at all, the message says to update
-iOS rather than naming a different browser, since no browser install would
-help.
-
----
-
-## A Note on HTTPS
-
-A browser only allows a page to use the camera over a secure connection —
-HTTPS, or a page served from the same machine (`localhost`). Trusty Track
-serves HTTPS by default (see
-[HTTPS, certificates, and plain HTTP](reference/roles-and-permissions.md#https-certificates-and-plain-http)),
-so this is normally nothing to think about. If HTTPS has been turned off
-(`TRUSTYTRACK_HTTP_ONLY`), the camera page says so directly and names the
-fix — either open the site on the computer actually running the server, or
-turn HTTPS back on.
+what to use instead before ever asking for camera permission. On an older
+iPhone or iPad, the message tells you to update iOS rather than switch
+browsers.
 
 ---
 
 ## Troubleshooting
 
-**The camera page won't ask for permission / the preview stays black.**
-Check the browser is one of the supported ones above, and that the address
-is reached over HTTPS (or is `localhost`) — both gates say so on the page
-itself rather than failing silently.
+**The camera page won't ask for permission / says HTTPS is required.**
+Browsers only allow a web page to use the camera over a secure (`https://`)
+connection, or on the same computer running Trusty Track (`localhost`).
+Trusty Track uses HTTPS by default with a local self-signed certificate, so
+this normally works out of the box. If HTTPS was turned off (or you are
+running the Docker image, which uses plain HTTP by default), the camera page
+tells you directly — either open the page on the computer running Trusty
+Track, or turn HTTPS back on (see
+[HTTPS, certificates, and plain HTTP](reference/roles-and-permissions.md#https-certificates-and-plain-http)).
+
+**The preview stays black.**
+Check that you are using one of the supported browsers above and that you
+allowed camera permission when the browser asked.
 
 **A heat finished and nothing uploaded.** Confirm the camera's status line
 names the right track — a camera listening to the wrong track never sees
@@ -381,9 +352,9 @@ reload, a dropped wifi connection) deliberately does not replay whatever
 heat was current when it reconnects — only a heat finished *after* it is
 back online.
 
-**The public demo has no cameras.** Uploading a clip writes a file to disk
-with no credential attached, the same reason the demo refuses photo
-uploads — see [The Public Demo](demo.md).
+**The public demo has no cameras.** Uploading a clip writes a file to disk,
+the same reason the demo turns off photo uploads and **Keep replay clips** —
+see [The Public Demo](demo.md).
 
 ---
 
