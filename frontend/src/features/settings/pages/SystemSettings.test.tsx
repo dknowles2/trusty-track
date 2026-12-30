@@ -186,6 +186,7 @@ describe('SystemSettings', () => {
                 // "leave alone" said explicitly, the same shape as
                 // `clearTerminology` just below.
                 keepReplays: false,
+                telemetryEnabled: true,
                 clearReplayRetentionHeats: true,
                 clearReplayRetentionMb: true,
                 // The terminology checkbox was never touched, so this is
