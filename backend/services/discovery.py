@@ -111,7 +111,8 @@ import os
 from collections.abc import Callable
 from pathlib import Path
 
-from zeroconf import NonUniqueNameException, ServiceInfo, Zeroconf
+from zeroconf import NonUniqueNameException, ServiceInfo
+from zeroconf.asyncio import AsyncZeroconf
 
 from backend import demo_mode
 from backend.services.network import lan_addresses
@@ -222,7 +223,7 @@ class MdnsResponder:
     """
 
     def __init__(
-        self, zeroconf: Zeroconf, infos: list[ServiceInfo], hostname: str
+        self, zeroconf: AsyncZeroconf, infos: list[ServiceInfo], hostname: str
     ) -> None:
         self._zeroconf = zeroconf
         self._infos = infos
@@ -231,19 +232,22 @@ class MdnsResponder:
         #: was merely *asked for*, per #723's first rule.
         self.hostname = hostname
 
-    def stop(self) -> None:
-        """Unregister and close. Safe to call from `main.py`'s shutdown path
-        even if the process is exiting uncleanly — best-effort, since there
-        is nobody left to read a failure here."""
+    async def stop(self) -> None:
+        """Unregister all advertised records and close the responder.
+
+        Safe to call from `main.py`'s shutdown path. Failures are logged and
+        ignored because the process is already exiting.
+        """
         for info in self._infos:
             try:
-                self._zeroconf.unregister_service(info)
+                task = await self._zeroconf.async_unregister_service(info)
+                await task
             except Exception:
                 logger.exception(
                     "Could not unregister an mDNS service (%s).", info.type
                 )
         try:
-            self._zeroconf.close()
+            await self._zeroconf.async_close()
         except Exception:
             logger.exception("Could not close the mDNS responder.")
 
@@ -261,8 +265,8 @@ def _candidate_port() -> int:
         return 8000
 
 
-def _register_browsable_record(
-    zeroconf: Zeroconf,
+async def _register_browsable_record(
+    zeroconf: AsyncZeroconf,
     service_type: str,
     candidate: str,
     server: str,
@@ -270,12 +274,11 @@ def _register_browsable_record(
     addresses: list[str],
     properties: dict[str, str],
 ) -> ServiceInfo | None:
-    """One of stage 2's two records, riding on the hostname `candidate` that
-    stage 1's own retry loop already won — see the module docstring for why
-    there is no separate collision negotiation here. Returns the registered
-    `ServiceInfo`, or `None` if this particular record could not be
-    registered; a failure here is logged and swallowed rather than raised,
-    since it must never undo the hostname claim stage 1 already made.
+    """Register one stage 2 browsable record on the hostname stage 1 won.
+
+    Returns the registered `ServiceInfo`, or `None` if registration fails.
+    Failures are logged and ignored so they never undo stage 1's hostname
+    claim.
     """
     info = ServiceInfo(
         service_type,
@@ -290,20 +293,24 @@ def _register_browsable_record(
         # `server`, nothing reads this *instance* name back, so a collision
         # (some other device also calling itself "trustytrack" over this
         # service type) can be resolved however the library likes.
-        zeroconf.register_service(info, allow_name_change=True)
+        task = await zeroconf.async_register_service(info, allow_name_change=True)
+        await task
     except Exception:
         logger.exception("Could not register %s over mDNS.", service_type)
         return None
     return info
 
 
-def start(
-    zeroconf_factory: Callable[[], Zeroconf] | None = None,
+async def start(
+    zeroconf_factory: Callable[[], AsyncZeroconf] | None = None,
     *,
     configured: bool = False,
     version: str = "unknown",
 ) -> MdnsResponder | None:
     """Advertise `HOSTNAME.local` on the LAN, or decline honestly.
+
+    Must be awaited on the running asyncio event loop. Uses `AsyncZeroconf`
+    so registration and shutdown never block the event loop thread.
 
     Returns `None` — never a responder claiming a name nobody confirmed —
     when: demo mode is on (`demo_mode.enabled()`; there is no LAN to
@@ -322,15 +329,12 @@ def start(
     claimed; they only ride along on a record that a failure to register
     never blocks stage 1 on (see `_register_browsable_record`).
 
-    `zeroconf_factory` exists so a test can supply a fake rather than a real
-    `Zeroconf()`, which binds a UDP socket and joins a multicast group the
-    moment it is constructed — `backend/tests/conftest.py`'s
-    `no_real_mdns` replaces the module-level `Zeroconf` name itself for
-    exactly that reason, the same shape `no_real_serial_ports` uses for
-    `services.timer.probe`. Referencing the (possibly-patched) module-level
-    name here, rather than binding it as this parameter's default value, is
-    what lets that monkeypatch take effect: a default argument is evaluated
-    once, at import time, before any fixture has run.
+    `zeroconf_factory` lets tests supply a fake rather than a real
+    `AsyncZeroconf()`, which binds a UDP socket and joins a multicast group
+    on construction. `backend/tests/conftest.py`'s `no_real_mdns` replaces
+    the module-level `AsyncZeroconf` name for that reason. Referencing the
+    module-level name here, rather than binding it as a default argument,
+    lets that monkeypatch take effect at call time.
     """
     if demo_mode.enabled():
         logger.info("Demo mode: not advertising over mDNS.")
@@ -349,7 +353,7 @@ def start(
         logger.info("No LAN address found; not advertising over mDNS.")
         return None
 
-    factory = zeroconf_factory or Zeroconf
+    factory = zeroconf_factory or AsyncZeroconf
     zeroconf = factory()
     port = _candidate_port()
 
@@ -363,12 +367,13 @@ def start(
             server=f"{candidate}.local.",
         )
         try:
-            zeroconf.register_service(info, allow_name_change=False)
+            task = await zeroconf.async_register_service(info, allow_name_change=False)
+            await task
         except NonUniqueNameException:
             continue
         except Exception:
             logger.exception("Could not register %s.local over mDNS.", candidate)
-            zeroconf.close()
+            await zeroconf.async_close()
             return None
         logger.info("Advertising this machine as %s.local", candidate)
 
@@ -381,7 +386,7 @@ def start(
                 {"version": version, "configured": "true" if configured else "false"},
             ),
         ):
-            browsable = _register_browsable_record(
+            browsable = await _register_browsable_record(
                 zeroconf, service_type, candidate, server, port, addresses, properties
             )
             if browsable is not None:
@@ -395,5 +400,5 @@ def start(
         _MAX_ATTEMPTS,
         HOSTNAME,
     )
-    zeroconf.close()
+    await zeroconf.async_close()
     return None

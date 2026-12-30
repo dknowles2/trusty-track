@@ -38,10 +38,15 @@ hidden_imports = [
 ]
 
 if sys.platform == 'darwin':
-    hidden_imports.append('rumps')
+    hidden_imports.extend(['rumps', 'AppKit', 'Foundation', 'objc'])
 elif sys.platform == 'win32':
-    hidden_imports.append('pystray')
-    hidden_imports.append('PIL.Image')
+    hidden_imports.extend([
+        'pystray',
+        'PIL.Image',
+        'PIL.ImageTk',
+        'tkinter',
+        'tkinter.ttk',
+    ])
 
 # Get icon path from environment or use defaults
 icon_path = os.environ.get('APP_ICON')

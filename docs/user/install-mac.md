@@ -40,7 +40,9 @@ If macOS blocks the app with a security warning (which can happen with older ver
 
 ## Step 4 — Use Trusty Track
 
-After opening the app, your browser will automatically open to **[https://localhost:8000](https://localhost:8000)**. This is a private address running directly on your Mac — no internet connection is needed. If your browser doesn't open within 30 seconds, open it and go to that address manually.
+After opening the app, a **Trusty Track** status window appears. Once it shows **Server is running**, click **Open Trusty Track in Browser** to open **[https://localhost:8000](https://localhost:8000)** (a private address running directly on your Mac — no internet connection is needed).
+
+Closing the status window keeps Trusty Track running in the menu bar. Click the **TrustyTrack** icon in your Dock or menu bar to bring the window back at any time.
 
 > [!WARNING]
 > **Your browser will warn you the first time**
@@ -70,9 +72,10 @@ The first time you run Trusty Track, a setup wizard walks you through setting up
 
 ## Quitting Trusty Track
 
-Trusty Track keeps running while open so other devices can stay connected. To quit it:
+Trusty Track keeps running while open so other devices can stay connected. Closing the status window hides it to the menu bar without stopping the server. To quit it:
 
-- Click the **TrustyTrack** icon in the menu bar (top of your screen, near the clock) and choose **Quit**.
+- Click **Quit Trusty Track** in the Trusty Track status window.
+- Or click the **TrustyTrack** icon in the menu bar (top of your screen, near the clock) and choose **Quit**.
 - Or right-click the **TrustyTrack** icon in your Dock and choose **Quit**.
 - Or press **⌘Q** while the app is active.
 
@@ -128,9 +131,9 @@ The app may be failing to start. Try:
 2. Paste this command and press **Return**: `/Applications/TrustyTrack.app/Contents/MacOS/TrustyTrack`
 3. Look for error messages in the output.
 
-### Browser doesn't open automatically
+### Clicking "Open Trusty Track in Browser" doesn't open a tab
 
-Go to `https://localhost:8000` in your browser manually — make sure to include **https**.
+Go to `https://localhost:8000` in your browser manually — make sure to include **https** (or `http://localhost:8000` if **Use Plain HTTP** is checked).
 
 ### App crashes on startup
 

@@ -447,7 +447,9 @@ async def lifespan(_app: FastAPI):
             from backend.version import __version__ as app_version
         except ImportError:
             app_version = "unknown"
-        MDNS_RESPONDER = discovery.start(configured=configured, version=app_version)
+        MDNS_RESPONDER = await discovery.start(
+            configured=configured, version=app_version
+        )
         if MDNS_RESPONDER:
             logger.info("Reachable at %s", MDNS_RESPONDER.hostname)
         else:
@@ -488,7 +490,7 @@ async def lifespan(_app: FastAPI):
             logger.warning("Timer manager did not stop cleanly on shutdown: %s", exc)
 
     if MDNS_RESPONDER:
-        MDNS_RESPONDER.stop()
+        await MDNS_RESPONDER.stop()
         MDNS_RESPONDER = None
 
 
