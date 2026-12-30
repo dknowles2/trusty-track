@@ -74,7 +74,7 @@ The first time you run Trusty Track, a setup wizard walks you through setting up
 
 Trusty Track keeps running while open so other devices can stay connected. Closing the status window hides it to the menu bar without stopping the server. To quit it:
 
-- Click **Quit** in the Trusty Track status window.
+- Click **Quit Trusty Track** in the Trusty Track status window.
 - Or click the **TrustyTrack** icon in the menu bar (top of your screen, near the clock) and choose **Quit**.
 - Or right-click the **TrustyTrack** icon in your Dock and choose **Quit**.
 - Or press **⌘Q** while the app is active.

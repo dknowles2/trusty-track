@@ -283,14 +283,7 @@ def _network_label() -> str:
     return f"Network: {NETWORK_URL} (or {_SCHEME}://{hostname}:{PORT})"
 
 
-def _current_window_state(
-    status: str, *, http_only: bool | None = None
-) -> StatusWindowState:
-    effective_http_only = (
-        http_only
-        if http_only is not None
-        else (HTTP_ONLY if _env_http_only is not None else _read_persisted_http_only())
-    )
+def _current_window_state(status: str) -> StatusWindowState:
     return build_status_window_state(
         status,
         local_url=APP_URL,
@@ -298,9 +291,7 @@ def _current_window_state(
         mdns_hostname=_mdns_hostname(),
         scheme=_SCHEME,
         port=PORT,
-        http_only=effective_http_only,
         version=TT_VERSION,
-        system=platform.system(),
     )
 
 
@@ -431,7 +422,6 @@ if sys.platform == "darwin":
             self._window = MacStatusWindow(
                 callbacks={
                     "open_browser": lambda: self._open_browser(None),
-                    "toggle_http_only": lambda: self._toggle_http_only(None),
                     "view_logs": lambda: self._view_logs(None),
                     "restart": lambda: self._restart(None),
                     "reset_db": lambda: self._reset_db(None),
@@ -483,9 +473,6 @@ if sys.platform == "darwin":
             new_value = not _read_persisted_http_only()
             _write_persisted_http_only(new_value)
             self._http_only_item.state = new_value
-            self._window.update(
-                _current_window_state(self._controller.status, http_only=new_value)
-            )
             rumps.alert(
                 title="Restart Required", message=_http_restart_message(new_value)
             )
@@ -545,7 +532,6 @@ elif sys.platform == "win32":
             self._window = WindowsStatusWindow(
                 callbacks={
                     "open_browser": lambda: self._open_browser(None, None),
-                    "toggle_http_only": lambda: self._toggle_http_only(None, None),
                     "view_logs": lambda: self._view_logs(None, None),
                     "restart": lambda: self._restart(None, None),
                     "reset_db": lambda: self._reset_db(None, None),
@@ -599,9 +585,6 @@ elif sys.platform == "win32":
             mb_iconinformation = 0x40
             new_value = not _read_persisted_http_only()
             _write_persisted_http_only(new_value)
-            self._window.update(
-                _current_window_state(self._status, http_only=new_value)
-            )
             ctypes.windll.user32.MessageBoxW(
                 0,
                 _http_restart_message(new_value),

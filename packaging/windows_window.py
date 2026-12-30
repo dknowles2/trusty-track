@@ -161,14 +161,6 @@ class WindowsStatusWindow:
         ttk.Separator(main, orient="horizontal").pack(fill="x", pady=(0, 12))
 
         # Controls
-        self._http_var = tk.BooleanVar(value=self._state.http_only)
-        ttk.Checkbutton(
-            main,
-            text="Use Plain HTTP (no certificate warnings)",
-            variable=self._http_var,
-            command=self._callbacks["toggle_http_only"],
-        ).pack(anchor="w", pady=(0, 10))
-
         btn_row = ttk.Frame(main)
         btn_row.pack(fill="x", pady=(0, 12))
         btn_row.columnconfigure((0, 1, 2), weight=1, uniform="actions")
@@ -182,21 +174,12 @@ class WindowsStatusWindow:
             btn_row, text="Reset Database…", command=self._callbacks["reset_db"]
         ).grid(row=0, column=2, sticky="ew", padx=(4, 0))
 
-        ttk.Separator(main, orient="horizontal").pack(fill="x", pady=(0, 10))
-
         # Footer
         footer = ttk.Frame(main)
         footer.pack(fill="x")
-        ttk.Label(
-            footer,
-            text=self._state.tray_hint,
-            style="Hint.TLabel",
-            wraplength=310,
-            justify="left",
-        ).pack(side="left", anchor="w")
-        ttk.Button(footer, text="Quit", width=10, command=self._callbacks["quit"]).pack(
-            side="right", anchor="e"
-        )
+        ttk.Button(
+            footer, text="Quit Trusty Track", command=self._callbacks["quit"]
+        ).pack(side="right", anchor="e")
 
     def _center_window(self) -> None:
         self._root.update_idletasks()
@@ -219,7 +202,6 @@ class WindowsStatusWindow:
         )
         self._local_var.set(state.local_url)
         self._network_var.set(state.network_display)
-        self._http_var.set(state.http_only)
 
     def _on_close_window(self) -> None:
         # Hide to the system tray rather than stopping the server.

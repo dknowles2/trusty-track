@@ -88,7 +88,7 @@ The first time you run Trusty Track, a setup wizard walks you through setting up
 
 Trusty Track keeps running in the background while open so other devices can stay connected. Closing the status window hides it to the system tray without stopping the server. To quit:
 
-- Click **Quit** in the Trusty Track status window.
+- Click **Quit Trusty Track** in the Trusty Track status window.
 - Or right-click the **TrustyTrack** icon in the system tray (bottom-right corner of your taskbar, near the clock) and click **Quit**. If you don't see it, click the small **^** arrow near the clock to show hidden icons.
 
 > [!NOTE]

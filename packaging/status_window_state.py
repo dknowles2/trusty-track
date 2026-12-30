@@ -2,8 +2,8 @@
 
 Both desktop launchers — macOS (`macos_window.py`, AppKit) and Windows
 (`windows_window.py`, tkinter) — render the same status window: live server
-status, local and LAN URLs, a primary "Open in Browser" button, and the
-controls that already live in the menu bar / system tray.
+status, local and LAN URLs, a primary "Open Trusty Track in Browser" button,
+and common server controls.
 
 Kept as a pure module sibling to `run_server.py` for the same reason
 `http_mode.py`, `log_viewer.py`, `alert_response.py`, and
@@ -46,16 +46,7 @@ class StatusWindowState:
     mdns_url: str | None
     preferred_network_url: str
     network_display: str
-    http_only: bool
     version: str
-    tray_hint: str
-
-
-def tray_hint_for_platform(system: str) -> str:
-    """Short footer note telling the user where the app stays after closing."""
-    if system == "Darwin":
-        return "Closing this window keeps Trusty Track running in the menu bar."
-    return "Closing this window keeps Trusty Track running in the system tray."
 
 
 def build_status_window_state(
@@ -66,9 +57,7 @@ def build_status_window_state(
     mdns_hostname: str | None,
     scheme: str,
     port: int,
-    http_only: bool,
     version: str,
-    system: str,
 ) -> StatusWindowState:
     """Build the immutable view model for the launcher status window."""
     normalized = status.strip().lower()
@@ -89,7 +78,5 @@ def build_status_window_state(
         mdns_url=mdns_url,
         preferred_network_url=preferred_network_url,
         network_display=network_display,
-        http_only=http_only,
         version=version,
-        tray_hint=tray_hint_for_platform(system),
     )

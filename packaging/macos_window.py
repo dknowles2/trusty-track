@@ -20,7 +20,7 @@ import objc
 from status_window_state import StatusWindowState
 
 _WINDOW_WIDTH = 468.0
-_WINDOW_HEIGHT = 398.0
+_WINDOW_HEIGHT = 356.0
 
 
 class _FlippedView(AppKit.NSView):
@@ -59,6 +59,12 @@ class _WindowController(Foundation.NSObject):
         nsapp = AppKit.NSApplication.sharedApplication()
         if nsapp.activationPolicy() != AppKit.NSApplicationActivationPolicyRegular:
             nsapp.setActivationPolicy_(AppKit.NSApplicationActivationPolicyRegular)
+        if self._icon_path and self._icon_path.exists():
+            app_icon = AppKit.NSImage.alloc().initWithContentsOfFile_(
+                str(self._icon_path)
+            )
+            if app_icon is not None:
+                nsapp.setApplicationIconImage_(app_icon)
         if self._window is None:
             self._build_window()
             self._apply_state(self._state)
@@ -112,9 +118,6 @@ class _WindowController(Foundation.NSObject):
     def resetCopyButton_(self, _timer) -> None:  # noqa: N802 - ObjC selector
         self._copy_button.setTitle_("Copy")
         self._copy_reset_timer = None
-
-    def onToggleHttpOnly_(self, _sender) -> None:  # noqa: N802 - ObjC selector
-        self._callbacks["toggle_http_only"]()
 
     def onViewLogs_(self, _sender) -> None:  # noqa: N802 - ObjC selector
         self._callbacks["view_logs"]()
@@ -252,56 +255,35 @@ class _WindowController(Foundation.NSObject):
         content.addSubview_(self._make_divider(pad, 266, inner_w))
 
         # Controls section
-        self._http_checkbox = AppKit.NSButton.alloc().initWithFrame_(
-            Foundation.NSMakeRect(pad, 278, inner_w, 22)
-        )
-        self._http_checkbox.setButtonType_(AppKit.NSButtonTypeSwitch)
-        self._http_checkbox.setTitle_("Use Plain HTTP (no certificate warnings)")
-        self._http_checkbox.setFont_(AppKit.NSFont.systemFontOfSize_(12))
-        self._http_checkbox.setTarget_(self)
-        self._http_checkbox.setAction_("onToggleHttpOnly:")
-        content.addSubview_(self._http_checkbox)
-
         gap = 8.0
         btn_w = (inner_w - 2 * gap) / 3.0
         content.addSubview_(
             self._make_button(
                 "View Logs",
-                Foundation.NSMakeRect(pad, 308, btn_w, 28),
+                Foundation.NSMakeRect(pad, 278, btn_w, 28),
                 "onViewLogs:",
             )
         )
         content.addSubview_(
             self._make_button(
                 "Restart Server",
-                Foundation.NSMakeRect(pad + btn_w + gap, 308, btn_w, 28),
+                Foundation.NSMakeRect(pad + btn_w + gap, 278, btn_w, 28),
                 "onRestart:",
             )
         )
         content.addSubview_(
             self._make_button(
                 "Reset Database…",
-                Foundation.NSMakeRect(pad + 2 * (btn_w + gap), 308, btn_w, 28),
+                Foundation.NSMakeRect(pad + 2 * (btn_w + gap), 278, btn_w, 28),
                 "onResetDb:",
             )
         )
 
-        content.addSubview_(self._make_divider(pad, 346, inner_w))
-
-        # Footer: hint + Quit
-        hint = self._make_label(
-            self._state.tray_hint,
-            Foundation.NSMakeRect(pad, 358, inner_w - 96, 30),
-            AppKit.NSFont.systemFontOfSize_(11),
-            color=AppKit.NSColor.secondaryLabelColor(),
-            wraps=True,
-        )
-        content.addSubview_(hint)
-
+        # Footer: Quit
         content.addSubview_(
             self._make_button(
-                "Quit",
-                Foundation.NSMakeRect(pad + inner_w - 84, 357, 84, 28),
+                "Quit Trusty Track",
+                Foundation.NSMakeRect(pad + inner_w - 140, 316, 140, 28),
                 "onQuit:",
             )
         )
@@ -322,11 +304,6 @@ class _WindowController(Foundation.NSObject):
         self._open_button.setEnabled_(state.can_open_browser)
         self._local_url_label.setStringValue_(state.local_url)
         self._network_url_label.setStringValue_(state.network_display)
-        self._http_checkbox.setState_(
-            AppKit.NSControlStateValueOn
-            if state.http_only
-            else AppKit.NSControlStateValueOff
-        )
 
     def _make_label(
         self,

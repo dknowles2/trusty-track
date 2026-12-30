@@ -42,9 +42,7 @@ def test_status_tone_and_open_button_state(status, expected_tone, expected_can_o
         mdns_hostname=None,
         scheme="https",
         port=8000,
-        http_only=False,
         version="2026.5.0",
-        system="Darwin",
     )
     assert state.status_tone == expected_tone
     assert state.can_open_browser is expected_can_open
@@ -58,9 +56,7 @@ def test_mdns_hostname_becomes_preferred_network_url():
         mdns_hostname="trustytrack.local",
         scheme="https",
         port=8000,
-        http_only=False,
         version="2026.5.0",
-        system="Darwin",
     )
     assert state.mdns_url == "https://trustytrack.local:8000"
     assert state.preferred_network_url == "https://trustytrack.local:8000"
@@ -76,18 +72,8 @@ def test_network_url_used_when_mdns_unavailable():
         mdns_hostname=None,
         scheme="http",
         port=8000,
-        http_only=True,
         version="2026.5.0",
-        system="Windows",
     )
     assert state.mdns_url is None
     assert state.preferred_network_url == "http://192.168.1.42:8000"
     assert state.network_display == "http://192.168.1.42:8000"
-    assert state.http_only is True
-
-
-def test_tray_hint_matches_platform_terminology():
-    mac = status_window_state.tray_hint_for_platform("Darwin")
-    win = status_window_state.tray_hint_for_platform("Windows")
-    assert "menu bar" in mac
-    assert "system tray" in win
