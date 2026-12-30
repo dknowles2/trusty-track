@@ -695,22 +695,6 @@ if __name__ == "__main__":
         app = TrustyTrackApp(controller)
         controller.start()
 
-        # Open the browser once on first successful startup.
-        def _auto_open() -> None:
-            for _ in range(60):
-                try:
-                    with urllib.request.urlopen(
-                        f"{APP_URL}/health", timeout=1, **_health_check_kwargs()
-                    ) as r:
-                        if r.status == 200:
-                            webbrowser.open(APP_URL)
-                            return
-                except Exception:
-                    pass
-                time.sleep(0.5)
-
-        threading.Thread(target=_auto_open, daemon=True).start()
-
         app.run()
 
         controller.stop()

@@ -48,7 +48,7 @@ To continue:
 
 The first time it starts, Windows will ask whether to allow Trusty Track on your network. Click **Allow** — this is what lets audience displays and a second volunteer's laptop connect. (If you click the wrong button, see Troubleshooting below.)
 
-After installation, a **Trusty Track** status window appears showing that the server is starting, and your browser opens automatically to **[https://localhost:8000](https://localhost:8000)**. This is a private address running directly on your PC — no internet connection is needed. If your browser does not open within 30 seconds, click **Open Trusty Track in Browser** in the status window (or go to that address manually).
+After installation, a **Trusty Track** status window appears. Once it shows **Server is running**, click **Open Trusty Track in Browser** to open **[https://localhost:8000](https://localhost:8000)** (a private address running directly on your PC — no internet connection is needed).
 
 Closing the status window keeps Trusty Track running in the system tray. Click the **TrustyTrack** icon in the system tray to bring the window back at any time.
 
@@ -146,9 +146,9 @@ This usually means the Windows Firewall prompt from Step 4 was dismissed or answ
 
 Make sure the installation completed without errors. Try re-running the installer.
 
-### App starts but browser doesn't open
+### Clicking "Open Trusty Track in Browser" doesn't open a tab
 
-Go to `https://localhost:8000` in your browser manually — make sure to include **https**.
+Go to `https://localhost:8000` in your browser manually — make sure to include **https** (or `http://localhost:8000` if **Use Plain HTTP** is checked).
 
 ### Antivirus flags the installer
 
