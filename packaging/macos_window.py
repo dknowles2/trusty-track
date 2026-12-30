@@ -53,17 +53,18 @@ class _WindowController(Foundation.NSObject):
         return self
 
     def buildAndShow_(self, _notification) -> None:  # noqa: N802 - ObjC selector
-        if self._window is None:
-            self._build_window()
-        self._apply_state(self._state)
         self.showWindow_(None)
 
     def showWindow_(self, _sender) -> None:  # noqa: N802 - ObjC selector
+        nsapp = AppKit.NSApplication.sharedApplication()
+        if nsapp.activationPolicy() != AppKit.NSApplicationActivationPolicyRegular:
+            nsapp.setActivationPolicy_(AppKit.NSApplicationActivationPolicyRegular)
         if self._window is None:
             self._build_window()
             self._apply_state(self._state)
         self._window.makeKeyAndOrderFront_(None)
-        AppKit.NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+        self._window.orderFrontRegardless()
+        nsapp.activateIgnoringOtherApps_(True)
 
     def applyPendingState_(self, _sender) -> None:  # noqa: N802 - ObjC selector
         with self._lock:
