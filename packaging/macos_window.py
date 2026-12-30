@@ -9,6 +9,7 @@ Window" in the menu bar brings it back.
 
 from __future__ import annotations
 
+import subprocess
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -17,6 +18,7 @@ from typing import Any
 import AppKit
 import Foundation
 import objc
+from log_reader import LogTailer, build_reveal_log_command
 from status_window_state import StatusWindowState
 
 _WINDOW_WIDTH = 468.0
@@ -410,3 +412,225 @@ def install_dock_reopen_handler(
         b"applicationShouldHandleReopen:hasVisibleWindows:",
         _handle_reopen,
     )
+
+
+_LOG_WINDOW_WIDTH = 760.0
+_LOG_WINDOW_HEIGHT = 480.0
+_LOG_TOOLBAR_HEIGHT = 44.0
+_LOG_POLL_SECONDS = 0.5
+
+
+class _LogWindowController(Foundation.NSObject):
+    """ObjC delegate/controller for the built-in macOS Logs window."""
+
+    def initWithLogPath_(self, log_path: Path):  # noqa: N802 - ObjC selector
+        self = objc.super(_LogWindowController, self).init()
+        if self is None:
+            return None
+        self._log_path = log_path
+        self._tailer = LogTailer(log_path)
+        self._window: Any = None
+        self._text_view: Any = None
+        self._copy_button: Any = None
+        self._autoscroll_checkbox: Any = None
+        self._poll_timer: Any = None
+        self._copy_reset_timer: Any = None
+        return self
+
+    def showWindow_(self, _sender) -> None:  # noqa: N802 - ObjC selector
+        nsapp = AppKit.NSApplication.sharedApplication()
+        if nsapp.activationPolicy() != AppKit.NSApplicationActivationPolicyRegular:
+            nsapp.setActivationPolicy_(AppKit.NSApplicationActivationPolicyRegular)
+        if self._window is None:
+            self._build_window()
+        self._poll_once()
+        self._start_polling()
+        self._window.makeKeyAndOrderFront_(None)
+        self._window.orderFrontRegardless()
+        nsapp.activateIgnoringOtherApps_(True)
+
+    def windowShouldClose_(self, sender) -> bool:  # noqa: N802 - ObjC selector
+        self._stop_polling()
+        sender.orderOut_(None)
+        return False
+
+    def onPollTimer_(self, _timer) -> None:  # noqa: N802 - ObjC selector
+        self._poll_once()
+
+    def onCopyLogs_(self, _sender) -> None:  # noqa: N802 - ObjC selector
+        if self._text_view is None:
+            return
+        text = str(self._text_view.string())
+        pb = AppKit.NSPasteboard.generalPasteboard()
+        pb.clearContents()
+        pb.setString_forType_(text, AppKit.NSPasteboardTypeString)
+        self._copy_button.setTitle_("Copied!")
+        if self._copy_reset_timer is not None:
+            self._copy_reset_timer.invalidate()
+        schedule_timer = Foundation.NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_  # noqa: E501
+        self._copy_reset_timer = schedule_timer(
+            1.5, self, "resetCopyButton:", None, False
+        )
+
+    def resetCopyButton_(self, _timer) -> None:  # noqa: N802 - ObjC selector
+        if self._copy_button is not None:
+            self._copy_button.setTitle_("Copy Logs")
+        self._copy_reset_timer = None
+
+    def onRevealLog_(self, _sender) -> None:  # noqa: N802 - ObjC selector
+        self._log_path.touch(exist_ok=True)
+        subprocess.Popen(build_reveal_log_command("Darwin", self._log_path))
+
+    def _start_polling(self) -> None:
+        if self._poll_timer is not None:
+            return
+        schedule_timer = Foundation.NSTimer.scheduledTimerWithTimeInterval_target_selector_userInfo_repeats_  # noqa: E501
+        self._poll_timer = schedule_timer(
+            _LOG_POLL_SECONDS, self, "onPollTimer:", None, True
+        )
+
+    def _stop_polling(self) -> None:
+        if self._poll_timer is not None:
+            self._poll_timer.invalidate()
+            self._poll_timer = None
+
+    def _poll_once(self) -> None:
+        if self._text_view is None:
+            return
+        update = self._tailer.poll()
+        if update.kind == "unchanged":
+            return
+        attrs = {
+            AppKit.NSFontAttributeName: AppKit.NSFont.monospacedSystemFontOfSize_weight_(  # noqa: E501
+                11.5, AppKit.NSFontWeightRegular
+            ),
+            AppKit.NSForegroundColorAttributeName: AppKit.NSColor.textColor(),
+        }
+        storage = self._text_view.textStorage()
+        if update.kind == "replace":
+            storage.setAttributedString_(
+                Foundation.NSAttributedString.alloc().initWithString_attributes_(
+                    update.text, attrs
+                )
+            )
+        else:
+            storage.appendAttributedString_(
+                Foundation.NSAttributedString.alloc().initWithString_attributes_(
+                    update.text, attrs
+                )
+            )
+        if self._autoscroll_checkbox.state() == AppKit.NSControlStateValueOn:
+            end_pos = storage.length()
+            self._text_view.scrollRangeToVisible_(Foundation.NSMakeRange(end_pos, 0))
+
+    def _build_window(self) -> None:
+        style = (
+            AppKit.NSWindowStyleMaskTitled
+            | AppKit.NSWindowStyleMaskClosable
+            | AppKit.NSWindowStyleMaskMiniaturizable
+            | AppKit.NSWindowStyleMaskResizable
+        )
+        rect = Foundation.NSMakeRect(0, 0, _LOG_WINDOW_WIDTH, _LOG_WINDOW_HEIGHT)
+        window = AppKit.NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+            rect, style, AppKit.NSBackingStoreBuffered, False
+        )
+        window.setTitle_("Trusty Track Logs")
+        window.setMinSize_(Foundation.NSMakeSize(520.0, 320.0))
+        window.setReleasedWhenClosed_(False)
+        window.setDelegate_(self)
+        window.center()
+
+        content = window.contentView()
+        bounds = content.bounds()
+        w = bounds.size.width
+        h = bounds.size.height
+
+        # Top toolbar pinned to top edge (standard bottom-up AppKit coords)
+        toolbar_y = h - _LOG_TOOLBAR_HEIGHT
+        toolbar = AppKit.NSView.alloc().initWithFrame_(
+            Foundation.NSMakeRect(0, toolbar_y, w, _LOG_TOOLBAR_HEIGHT)
+        )
+        toolbar.setAutoresizingMask_(
+            AppKit.NSViewWidthSizable | AppKit.NSViewMinYMargin
+        )
+        content.addSubview_(toolbar)
+
+        self._copy_button = AppKit.NSButton.alloc().initWithFrame_(
+            Foundation.NSMakeRect(14, 8, 104, 28)
+        )
+        self._copy_button.setTitle_("Copy Logs")
+        self._copy_button.setBezelStyle_(AppKit.NSBezelStyleRounded)
+        self._copy_button.setTarget_(self)
+        self._copy_button.setAction_("onCopyLogs:")
+        self._copy_button.setAutoresizingMask_(AppKit.NSViewMaxXMargin)
+        toolbar.addSubview_(self._copy_button)
+
+        reveal_button = AppKit.NSButton.alloc().initWithFrame_(
+            Foundation.NSMakeRect(126, 8, 130, 28)
+        )
+        reveal_button.setTitle_("Show in Finder")
+        reveal_button.setBezelStyle_(AppKit.NSBezelStyleRounded)
+        reveal_button.setTarget_(self)
+        reveal_button.setAction_("onRevealLog:")
+        reveal_button.setAutoresizingMask_(AppKit.NSViewMaxXMargin)
+        toolbar.addSubview_(reveal_button)
+
+        self._autoscroll_checkbox = AppKit.NSButton.alloc().initWithFrame_(
+            Foundation.NSMakeRect(w - 118, 11, 104, 22)
+        )
+        self._autoscroll_checkbox.setButtonType_(AppKit.NSButtonTypeSwitch)
+        self._autoscroll_checkbox.setTitle_("Auto-scroll")
+        self._autoscroll_checkbox.setFont_(AppKit.NSFont.systemFontOfSize_(12))
+        self._autoscroll_checkbox.setState_(AppKit.NSControlStateValueOn)
+        self._autoscroll_checkbox.setAutoresizingMask_(AppKit.NSViewMinXMargin)
+        toolbar.addSubview_(self._autoscroll_checkbox)
+
+        # Scrollable monospace log view filling the rest of the window
+        scroll_view = AppKit.NSScrollView.alloc().initWithFrame_(
+            Foundation.NSMakeRect(0, 0, w, toolbar_y)
+        )
+        scroll_view.setHasVerticalScroller_(True)
+        scroll_view.setHasHorizontalScroller_(False)
+        scroll_view.setAutohidesScrollers_(True)
+        scroll_view.setBorderType_(AppKit.NSBezelBorder)
+        scroll_view.setAutoresizingMask_(
+            AppKit.NSViewWidthSizable | AppKit.NSViewHeightSizable
+        )
+
+        content_size = scroll_view.contentSize()
+        text_view = AppKit.NSTextView.alloc().initWithFrame_(
+            Foundation.NSMakeRect(0, 0, content_size.width, content_size.height)
+        )
+        text_view.setMinSize_(Foundation.NSMakeSize(0.0, content_size.height))
+        text_view.setMaxSize_(Foundation.NSMakeSize(1e7, 1e7))
+        text_view.setVerticallyResizable_(True)
+        text_view.setHorizontallyResizable_(False)
+        text_view.setEditable_(False)
+        text_view.setSelectable_(True)
+        text_view.setRichText_(False)
+        text_view.setTextContainerInset_(Foundation.NSMakeSize(10.0, 8.0))
+        text_view.setBackgroundColor_(AppKit.NSColor.textBackgroundColor())
+        text_view.setAutoresizingMask_(AppKit.NSViewWidthSizable)
+        text_view.textContainer().setContainerSize_(
+            Foundation.NSMakeSize(content_size.width, 1e7)
+        )
+        text_view.textContainer().setWidthTracksTextView_(True)
+
+        scroll_view.setDocumentView_(text_view)
+        content.addSubview_(scroll_view)
+
+        self._text_view = text_view
+        self._window = window
+
+
+class MacLogWindow:
+    """Thin Python facade around `_LogWindowController` for `run_server.py`."""
+
+    def __init__(self, log_path: Path) -> None:
+        self._controller = _LogWindowController.alloc().initWithLogPath_(log_path)
+
+    def show(self) -> None:
+        """Open and bring the Logs window to the front (safe from any thread)."""
+        self._controller.performSelectorOnMainThread_withObject_waitUntilDone_(
+            "showWindow:", None, False
+        )
