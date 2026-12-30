@@ -49,7 +49,7 @@ def _pages() -> list[Path]:
     Discovered rather than listed: a page added here and forgotten is exactly
     the staleness this file exists to catch.
     """
-    return sorted(WWW_DIR.glob("*.html"))
+    return sorted(WWW_DIR.rglob("*.html"))
 
 
 def _references() -> list[str]:
@@ -126,11 +126,15 @@ def test_every_link_into_the_docs_lands_on_a_page(link: str):
 )
 def test_every_other_absolute_link_is_a_file_in_www(link: str):
     """The stylesheet and anything else served from the site's own root."""
-    target = WWW_DIR / (link.lstrip("/") or "index.html")
-    assert target.is_file(), f"{link} is not in www/"
+    rel = link.lstrip("/")
+    target = WWW_DIR / (rel or "index.html")
+    if link.endswith("/") and rel:
+        assert (target / "index.html").is_file(), f"{link} has no index.html in www/"
+    else:
+        assert target.is_file(), f"{link} is not in www/"
 
 
-@pytest.mark.parametrize("page", _pages(), ids=lambda p: p.name)
+@pytest.mark.parametrize("page", _pages(), ids=lambda p: str(p.relative_to(WWW_DIR)))
 def test_every_in_page_link_lands_on_an_id(page: Path):
     """A `#what` in the nav is only a link if something on that page has the id.
 
