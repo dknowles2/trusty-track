@@ -18,7 +18,13 @@ from typing import Any
 import AppKit
 import Foundation
 import objc
-from log_reader import LogTailer, build_reveal_log_command
+from log_reader import (
+    TIME_RANGE_OPTIONS,
+    LogTailer,
+    TimeRangeKey,
+    build_reveal_log_command,
+    filter_log_text,
+)
 from status_window_state import StatusWindowState
 
 _WINDOW_WIDTH = 468.0
@@ -414,9 +420,9 @@ def install_dock_reopen_handler(
     )
 
 
-_LOG_WINDOW_WIDTH = 760.0
-_LOG_WINDOW_HEIGHT = 480.0
-_LOG_TOOLBAR_HEIGHT = 44.0
+_LOG_WINDOW_WIDTH = 800.0
+_LOG_WINDOW_HEIGHT = 520.0
+_LOG_TOOLBAR_HEIGHT = 78.0
 _LOG_POLL_SECONDS = 0.5
 
 
@@ -429,10 +435,16 @@ class _LogWindowController(Foundation.NSObject):
             return None
         self._log_path = log_path
         self._tailer = LogTailer(log_path)
+        self._raw_text = ""
+        self._query = ""
+        self._time_range: TimeRangeKey = "all"
         self._window: Any = None
         self._text_view: Any = None
         self._copy_button: Any = None
         self._autoscroll_checkbox: Any = None
+        self._time_popup: Any = None
+        self._search_field: Any = None
+        self._count_label: Any = None
         self._poll_timer: Any = None
         self._copy_reset_timer: Any = None
         return self
@@ -481,6 +493,37 @@ class _LogWindowController(Foundation.NSObject):
         self._log_path.touch(exist_ok=True)
         subprocess.Popen(build_reveal_log_command("Darwin", self._log_path))
 
+    def onJumpTop_(self, _sender) -> None:  # noqa: N802 - ObjC selector
+        if self._autoscroll_checkbox is not None:
+            self._autoscroll_checkbox.setState_(AppKit.NSControlStateValueOff)
+        self._scroll_to_top()
+
+    def onJumpBottom_(self, _sender) -> None:  # noqa: N802 - ObjC selector
+        self._scroll_to_bottom()
+
+    def onToggleAutoScroll_(self, _sender) -> None:  # noqa: N802 - ObjC selector
+        if (
+            self._autoscroll_checkbox is not None
+            and self._autoscroll_checkbox.state() == AppKit.NSControlStateValueOn
+        ):
+            self._scroll_to_bottom()
+
+    def onTimeRangeChanged_(self, sender) -> None:  # noqa: N802 - ObjC selector
+        idx = int(sender.indexOfSelectedItem())
+        if 0 <= idx < len(TIME_RANGE_OPTIONS):
+            self._time_range = TIME_RANGE_OPTIONS[idx][0]
+            self._render_filtered()
+
+    def onSearchChanged_(self, sender) -> None:  # noqa: N802 - ObjC selector
+        self._query = str(sender.stringValue())
+        self._render_filtered()
+
+    def controlTextDidChange_(self, notification) -> None:  # noqa: N802 - ObjC selector
+        obj = notification.object()
+        if obj is self._search_field:
+            self._query = str(self._search_field.stringValue())
+            self._render_filtered()
+
     def _start_polling(self) -> None:
         if self._poll_timer is not None:
             return
@@ -494,34 +537,78 @@ class _LogWindowController(Foundation.NSObject):
             self._poll_timer.invalidate()
             self._poll_timer = None
 
+    def _scroll_to_top(self) -> None:
+        if self._text_view is not None:
+            self._text_view.scrollRangeToVisible_(Foundation.NSMakeRange(0, 0))
+
+    def _scroll_to_bottom(self) -> None:
+        if self._text_view is not None:
+            end_pos = self._text_view.textStorage().length()
+            self._text_view.scrollRangeToVisible_(Foundation.NSMakeRange(end_pos, 0))
+
+    def _text_attrs(self) -> dict[Any, Any]:
+        return {
+            AppKit.NSFontAttributeName: AppKit.NSFont.monospacedSystemFontOfSize_weight_(  # noqa: E501
+                11.5, AppKit.NSFontWeightRegular
+            ),
+            AppKit.NSForegroundColorAttributeName: AppKit.NSColor.textColor(),
+        }
+
+    def _is_filtered(self) -> bool:
+        return self._time_range != "all" or bool(self._query.strip())
+
+    def _update_count_label(self, matched: int, total: int) -> None:
+        if self._count_label is None:
+            return
+        if self._is_filtered():
+            self._count_label.setStringValue_(f"{matched} / {total} entries")
+        else:
+            noun = "entry" if total == 1 else "entries"
+            self._count_label.setStringValue_(f"{total} {noun}")
+
+    def _render_filtered(self) -> None:
+        if self._text_view is None:
+            return
+        result = filter_log_text(
+            self._raw_text, query=self._query, time_range=self._time_range
+        )
+        storage = self._text_view.textStorage()
+        storage.setAttributedString_(
+            Foundation.NSAttributedString.alloc().initWithString_attributes_(
+                result.text, self._text_attrs()
+            )
+        )
+        self._update_count_label(result.matched_entries, result.total_entries)
+        if self._autoscroll_checkbox.state() == AppKit.NSControlStateValueOn:
+            self._scroll_to_bottom()
+
     def _poll_once(self) -> None:
         if self._text_view is None:
             return
         update = self._tailer.poll()
         if update.kind == "unchanged":
             return
-        attrs = {
-            AppKit.NSFontAttributeName: AppKit.NSFont.monospacedSystemFontOfSize_weight_(  # noqa: E501
-                11.5, AppKit.NSFontWeightRegular
-            ),
-            AppKit.NSForegroundColorAttributeName: AppKit.NSColor.textColor(),
-        }
-        storage = self._text_view.textStorage()
+
         if update.kind == "replace":
-            storage.setAttributedString_(
-                Foundation.NSAttributedString.alloc().initWithString_attributes_(
-                    update.text, attrs
-                )
+            self._raw_text = update.text
+            self._render_filtered()
+            return
+
+        self._raw_text += update.text
+        if self._is_filtered():
+            self._render_filtered()
+            return
+
+        storage = self._text_view.textStorage()
+        storage.appendAttributedString_(
+            Foundation.NSAttributedString.alloc().initWithString_attributes_(
+                update.text, self._text_attrs()
             )
-        else:
-            storage.appendAttributedString_(
-                Foundation.NSAttributedString.alloc().initWithString_attributes_(
-                    update.text, attrs
-                )
-            )
+        )
+        result = filter_log_text(self._raw_text)
+        self._update_count_label(result.matched_entries, result.total_entries)
         if self._autoscroll_checkbox.state() == AppKit.NSControlStateValueOn:
-            end_pos = storage.length()
-            self._text_view.scrollRangeToVisible_(Foundation.NSMakeRange(end_pos, 0))
+            self._scroll_to_bottom()
 
     def _build_window(self) -> None:
         style = (
@@ -535,7 +622,7 @@ class _LogWindowController(Foundation.NSObject):
             rect, style, AppKit.NSBackingStoreBuffered, False
         )
         window.setTitle_("Trusty Track Logs")
-        window.setMinSize_(Foundation.NSMakeSize(520.0, 320.0))
+        window.setMinSize_(Foundation.NSMakeSize(600.0, 340.0))
         window.setReleasedWhenClosed_(False)
         window.setDelegate_(self)
         window.center()
@@ -545,7 +632,7 @@ class _LogWindowController(Foundation.NSObject):
         w = bounds.size.width
         h = bounds.size.height
 
-        # Top toolbar pinned to top edge (standard bottom-up AppKit coords)
+        # Two-row toolbar pinned to top edge (standard bottom-up AppKit coords)
         toolbar_y = h - _LOG_TOOLBAR_HEIGHT
         toolbar = AppKit.NSView.alloc().initWithFrame_(
             Foundation.NSMakeRect(0, toolbar_y, w, _LOG_TOOLBAR_HEIGHT)
@@ -555,8 +642,10 @@ class _LogWindowController(Foundation.NSObject):
         )
         content.addSubview_(toolbar)
 
+        # Row 1 (top, y = 42): Copy, Reveal on left; Top, Bottom, Auto-scroll on right
+        row1_y = 42.0
         self._copy_button = AppKit.NSButton.alloc().initWithFrame_(
-            Foundation.NSMakeRect(14, 8, 104, 28)
+            Foundation.NSMakeRect(14, row1_y, 100, 28)
         )
         self._copy_button.setTitle_("Copy Logs")
         self._copy_button.setBezelStyle_(AppKit.NSBezelStyleRounded)
@@ -566,7 +655,7 @@ class _LogWindowController(Foundation.NSObject):
         toolbar.addSubview_(self._copy_button)
 
         reveal_button = AppKit.NSButton.alloc().initWithFrame_(
-            Foundation.NSMakeRect(126, 8, 130, 28)
+            Foundation.NSMakeRect(122, row1_y, 128, 28)
         )
         reveal_button.setTitle_("Show in Finder")
         reveal_button.setBezelStyle_(AppKit.NSBezelStyleRounded)
@@ -575,15 +664,73 @@ class _LogWindowController(Foundation.NSObject):
         reveal_button.setAutoresizingMask_(AppKit.NSViewMaxXMargin)
         toolbar.addSubview_(reveal_button)
 
+        top_button = AppKit.NSButton.alloc().initWithFrame_(
+            Foundation.NSMakeRect(w - 280, row1_y, 68, 28)
+        )
+        top_button.setTitle_("Top")
+        top_button.setBezelStyle_(AppKit.NSBezelStyleRounded)
+        top_button.setTarget_(self)
+        top_button.setAction_("onJumpTop:")
+        top_button.setAutoresizingMask_(AppKit.NSViewMinXMargin)
+        toolbar.addSubview_(top_button)
+
+        bottom_button = AppKit.NSButton.alloc().initWithFrame_(
+            Foundation.NSMakeRect(w - 206, row1_y, 84, 28)
+        )
+        bottom_button.setTitle_("Bottom")
+        bottom_button.setBezelStyle_(AppKit.NSBezelStyleRounded)
+        bottom_button.setTarget_(self)
+        bottom_button.setAction_("onJumpBottom:")
+        bottom_button.setAutoresizingMask_(AppKit.NSViewMinXMargin)
+        toolbar.addSubview_(bottom_button)
+
         self._autoscroll_checkbox = AppKit.NSButton.alloc().initWithFrame_(
-            Foundation.NSMakeRect(w - 118, 11, 104, 22)
+            Foundation.NSMakeRect(w - 114, row1_y + 3, 100, 22)
         )
         self._autoscroll_checkbox.setButtonType_(AppKit.NSButtonTypeSwitch)
         self._autoscroll_checkbox.setTitle_("Auto-scroll")
         self._autoscroll_checkbox.setFont_(AppKit.NSFont.systemFontOfSize_(12))
         self._autoscroll_checkbox.setState_(AppKit.NSControlStateValueOn)
+        self._autoscroll_checkbox.setTarget_(self)
+        self._autoscroll_checkbox.setAction_("onToggleAutoScroll:")
         self._autoscroll_checkbox.setAutoresizingMask_(AppKit.NSViewMinXMargin)
         toolbar.addSubview_(self._autoscroll_checkbox)
+
+        # Row 2 (bottom, y = 8): Time range dropdown, Search box, entry count
+        row2_y = 8.0
+        time_label = AppKit.NSTextField.labelWithString_("Time:")
+        time_label.setFrame_(Foundation.NSMakeRect(14, row2_y + 4, 40, 18))
+        time_label.setFont_(AppKit.NSFont.systemFontOfSize_(12))
+        time_label.setAutoresizingMask_(AppKit.NSViewMaxXMargin)
+        toolbar.addSubview_(time_label)
+
+        self._time_popup = AppKit.NSPopUpButton.alloc().initWithFrame_pullsDown_(
+            Foundation.NSMakeRect(54, row2_y, 152, 26), False
+        )
+        for _key, label in TIME_RANGE_OPTIONS:
+            self._time_popup.addItemWithTitle_(label)
+        self._time_popup.setTarget_(self)
+        self._time_popup.setAction_("onTimeRangeChanged:")
+        self._time_popup.setAutoresizingMask_(AppKit.NSViewMaxXMargin)
+        toolbar.addSubview_(self._time_popup)
+
+        self._search_field = AppKit.NSSearchField.alloc().initWithFrame_(
+            Foundation.NSMakeRect(216, row2_y + 1, w - 360, 24)
+        )
+        self._search_field.setPlaceholderString_("Search logs…")
+        self._search_field.setDelegate_(self)
+        self._search_field.setTarget_(self)
+        self._search_field.setAction_("onSearchChanged:")
+        self._search_field.setAutoresizingMask_(AppKit.NSViewWidthSizable)
+        toolbar.addSubview_(self._search_field)
+
+        self._count_label = AppKit.NSTextField.labelWithString_("0 entries")
+        self._count_label.setFrame_(Foundation.NSMakeRect(w - 134, row2_y + 4, 120, 18))
+        self._count_label.setFont_(AppKit.NSFont.systemFontOfSize_(11))
+        self._count_label.setTextColor_(AppKit.NSColor.secondaryLabelColor())
+        self._count_label.setAlignment_(AppKit.NSTextAlignmentRight)
+        self._count_label.setAutoresizingMask_(AppKit.NSViewMinXMargin)
+        toolbar.addSubview_(self._count_label)
 
         # Scrollable monospace log view filling the rest of the window
         scroll_view = AppKit.NSScrollView.alloc().initWithFrame_(

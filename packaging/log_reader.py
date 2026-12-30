@@ -1,9 +1,9 @@
-"""Incremental log-file tailer and reveal-in-folder command builder.
+"""Incremental log-file tailer, filtering, and reveal-in-folder command builder.
 
 Used by the desktop app's built-in Logs window (`macos_window.py` and
-`windows_window.py`) to live-tail `server.log` efficiently and to reveal the
-file in Finder / File Explorer when an operator wants to attach it to a bug
-report.
+`windows_window.py`) to live-tail `server.log`, filter by time range or search
+text, and reveal the file in Finder / File Explorer when an operator wants to
+attach it to a bug report.
 
 Kept as a pure module sibling to `run_server.py` (like `http_mode.py`,
 `status_window_state.py`, and `log_viewer.py`) so it can be unit-tested on
@@ -12,12 +12,38 @@ every platform without importing `run_server.py` or any OS GUI toolkit.
 
 from __future__ import annotations
 
+import datetime
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-DEFAULT_MAX_INITIAL_BYTES = 256 * 1024
+DEFAULT_MAX_INITIAL_BYTES = 512 * 1024
 _TRUNCATION_BANNER = "… (showing latest log entries) …\n"
+
+# Standard Python `logging` `%(asctime)s` prefix: `2026-12-30 16:59:35,158`
+# (also accepts `.` as the fractional separator or omitted milliseconds).
+_TIMESTAMP_RE = re.compile(
+    r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})(?:[,.](\d{1,6}))?\b"
+)
+
+TimeRangeKey = Literal["all", "5m", "15m", "1h", "4h", "today"]
+
+TIME_RANGE_OPTIONS: tuple[tuple[TimeRangeKey, str], ...] = (
+    ("all", "All loaded"),
+    ("5m", "Last 5 minutes"),
+    ("15m", "Last 15 minutes"),
+    ("1h", "Last 1 hour"),
+    ("4h", "Last 4 hours"),
+    ("today", "Today"),
+)
+
+_TIME_RANGE_DELTAS: dict[str, datetime.timedelta] = {
+    "5m": datetime.timedelta(minutes=5),
+    "15m": datetime.timedelta(minutes=15),
+    "1h": datetime.timedelta(hours=1),
+    "4h": datetime.timedelta(hours=4),
+}
 
 
 @dataclass(frozen=True)
@@ -26,6 +52,107 @@ class LogUpdate:
 
     kind: Literal["unchanged", "append", "replace"]
     text: str
+
+
+@dataclass(frozen=True)
+class LogEntry:
+    """One log record, including any continuation/traceback lines."""
+
+    timestamp: datetime.datetime | None
+    text: str
+
+
+@dataclass(frozen=True)
+class FilteredLogs:
+    """Filtered view of a raw log buffer plus entry counts for the UI."""
+
+    text: str
+    matched_entries: int
+    total_entries: int
+
+
+def parse_log_entries(raw_text: str) -> list[LogEntry]:
+    """Group raw log text into timestamped entries (keeping tracebacks intact)."""
+    if not raw_text:
+        return []
+
+    entries: list[LogEntry] = []
+    current_ts: datetime.datetime | None = None
+    current_lines: list[str] = []
+
+    for line in raw_text.splitlines(keepends=True):
+        ts = _parse_line_timestamp(line)
+        if ts is not None:
+            if current_lines:
+                entries.append(LogEntry(current_ts, "".join(current_lines)))
+            current_ts = ts
+            current_lines = [line]
+        else:
+            current_lines.append(line)
+
+    if current_lines:
+        entries.append(LogEntry(current_ts, "".join(current_lines)))
+
+    return entries
+
+
+def _parse_line_timestamp(line: str) -> datetime.datetime | None:
+    match = _TIMESTAMP_RE.match(line)
+    if not match:
+        return None
+    try:
+        base = datetime.datetime.strptime(match.group(1), "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
+    frac = match.group(2)
+    if frac:
+        micros = int(frac.ljust(6, "0")[:6])
+        return base.replace(microsecond=micros)
+    return base
+
+
+def filter_log_text(
+    raw_text: str,
+    *,
+    query: str = "",
+    time_range: TimeRangeKey = "all",
+    now: datetime.datetime | None = None,
+) -> FilteredLogs:
+    """Filter raw log text by time range and case-insensitive search query."""
+    entries = parse_log_entries(raw_text)
+    total = len(entries)
+    if total == 0:
+        return FilteredLogs(text="", matched_entries=0, total_entries=0)
+
+    cutoff = _cutoff_for_range(time_range, now or datetime.datetime.now())
+    needle = query.strip().lower()
+
+    matched: list[str] = []
+    for entry in entries:
+        if cutoff is not None and (entry.timestamp is None or entry.timestamp < cutoff):
+            continue
+        if needle and needle not in entry.text.lower():
+            continue
+        matched.append(entry.text)
+
+    return FilteredLogs(
+        text="".join(matched),
+        matched_entries=len(matched),
+        total_entries=total,
+    )
+
+
+def _cutoff_for_range(
+    time_range: TimeRangeKey, now: datetime.datetime
+) -> datetime.datetime | None:
+    if time_range == "all":
+        return None
+    if time_range == "today":
+        return now.replace(hour=0, minute=0, second=0, microsecond=0)
+    delta = _TIME_RANGE_DELTAS.get(time_range)
+    if delta is None:
+        return None
+    return now - delta
 
 
 class LogTailer:
