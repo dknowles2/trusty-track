@@ -58,7 +58,7 @@ on:
       expected_version:
         description: >-
           What /health must report once the deploy is live. Empty means only
-          that it answers — unless the image carries a plain X.Y.Z tag, which
+          that it answers — unless the image carries a plain YYYY.M.PATCH tag, which
           is then expected.
         required: false
         type: string
@@ -76,7 +76,7 @@ on:
         options: [stable, main]
         default: stable
       expected_version:
-        description: "What /health must report afterwards. Optional; a plain X.Y.Z tag is checked without it."
+        description: "What /health must report afterwards. Optional; a plain YYYY.M.PATCH tag is checked without it."
         required: false
         type: string
         default: ""
@@ -166,10 +166,11 @@ jobs:
       # perfectly while ignoring everything this job just deployed, so the
       # check that only asked whether the demo was up reported success through
       # four releases that never reached a visitor. The caller says what to
-      # expect: the release passes its X.Y.Z, the main deploy passes the
-      # dev-style stamp it wrote into the image. Without one, a plain X.Y.Z
-      # tag on the image is expected — the by-hand case — and anything else
-      # is checked only for answering, and says so rather than passing quietly.
+      # expect: the release passes its YYYY.M.PATCH, the main deploy passes the
+      # dev-style stamp it wrote into the image. Without one, a plain
+      # YYYY.M.PATCH tag on the image is expected — the by-hand case — and
+      # anything else is checked only for answering, and says so rather than
+      # passing quietly.
       - name: Check the demo answers, on the version just deployed
         env:
           PROJECT: ${{ vars.DEMO_CLOUD_RUN_PROJECT }}
@@ -188,7 +189,7 @@ jobs:
             if [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
               EXPECTED="$TAG"
             else
-              echo "No expected version and [$IMAGE] carries no X.Y.Z tag; checking only that the demo answers."
+              echo "No expected version and [$IMAGE] carries no YYYY.M.PATCH tag; checking only that the demo answers."
             fi
           fi
 

@@ -5,27 +5,17 @@ timer. Best Paint, Most Original, Judges' Choice — somebody looks at the cars
 and decides. Trusty Track can hold those alongside the speed trophies, so the
 whole list is in one place when it is time to announce them.
 
-**Race → Awards.**
+Open the **Awards** tab from the top navigation bar of your race.
 
 ![The awards list, showing what each award is for and who currently holds it](assets/screenshots/awards/01-awards-list.png)
 
 ## The championship trophies are already here
 
-The moment your race has a final — built by the Round Wizard, or added
-afterward through **Add Round** — this page already has 1st, 2nd, 3rd (and
-however many more **Championship Trophies** on the race settings asks for)
-pointed at it, with nobody decided yet until the racing says so. If your
-pack races by den as well, each den gets its own set — and if the final
-draws from each den at once (a district or council derby's grand final,
-say), ticking **Also give one overall trophy** on the Round Wizard's
-Championships step adds one more set for whoever is fastest across the
-*whole* final, on top of the per-den ones. Nothing to type in by hand for
-the trophies every derby gives out; add Best Paint or any other award of
-your own the ordinary way, below.
+As soon as your race has a final (built by the Round Wizard or added through **Add Round**), this page automatically lists 1st, 2nd, 3rd, and any additional **Championship Trophies** from your race settings. No winner is shown until the final is raced. If your pack races by den, each den gets its own set — and if a final draws from every den (such as a district grand final), checking **Also give one overall trophy** in the Round Wizard adds one more set for the overall winner. You do not need to type these in by hand; add Best Paint or other custom awards below.
 
-Deleted them by mistake, or skipped the wizard entirely? The empty state
-here offers an **Add the N championship trophies** button that brings the
-same set back once a final exists — see [The Championship Trophies
+Deleted them by mistake, or skipped the wizard entirely? When the Awards page
+is empty, it offers an **Add the N championship trophies** button that brings
+the same set back once a final exists — see [The Championship Trophies
 number](reference/championship-rounds.md#the-championship-trophies-number)
 for the exact rule.
 
@@ -44,21 +34,19 @@ further input — it defaults to the last championship round, or the qualifying
 standings if the race has none yet. If you type a name that sounds like a
 speed award ("Fastest", "Champion", "Slowest", "2nd") while **Somebody we
 choose** is picked, the form offers a one-click switch to Speed-based rather
-than letting it save as a judged award that can never resolve.
+than letting it save as a judged award that will not update automatically from
+race times.
 
 ### Speed-based
 
 You describe the award rather than naming a winner: *which standings*, *which
 end*, *which position*, and optionally *which den*.
 
-- **Standings to use** — **Overall (qualifying rounds)**, or one round's. These
-  are not the same thing: overall standings cover the qualifying rounds only —
-  a championship round's field is picked *from* those standings, so a final's
-  times never feed back into them (see [Scoring](reference/scoring.md)). A new
-  speed award defaults to the last championship round when the race has one,
-  since a "Pack Champion" trophy almost always means the winner of the final —
-  pick **Overall (qualifying rounds)** instead if you want the fastest
-  qualifier rather than the finalist.
+- **Standings to use** — Choose **Overall (qualifying rounds)** or a specific
+  round. Overall standings cover qualifying rounds only; a championship
+  round's times stay separate (see [Scoring](reference/scoring.md)). New speed
+  awards default to the final championship round when one exists, or switch to
+  **Overall (qualifying rounds)** for the fastest qualifier.
 - **Counting from** — *The fastest car* or *The slowest car*. Most awards count
   from the fastest; see [The slowest car](#the-slowest-car) below.
 - **Position** — Fastest, 2nd, 3rd, and so on. Counting from the slowest, these
@@ -101,7 +89,7 @@ end of an event, which is normal and nothing is wrong.
 
 #### Starting from a ready-made award
 
-**Start from a ready-made award** offers the usual superlatives — Best Paint,
+**Start from a ready-made award** offers common ready-made awards — Best Paint,
 Most Original, Best Use of Color, Most Aerodynamic, Most Patriotic, Best
 Scout Spirit, Judges' Choice — so a pack that has never run one of these does
 not have to invent a name the night before. Choosing one fills in the name
@@ -125,24 +113,12 @@ walking the cars around with a clipboard.
 1. On the award, turn on **Let people vote for this**. It is on by default
    for a new judged award — turn it off for one your pack's leaders would
    rather decide privately.
-2. When you are ready, click **Open voting** (near the top of this page) —
-   grayed out until at least one award has **Let people vote for this** on,
-   so voting cannot open on an empty ballot. The button's label flips to
-   **Close voting**, and the text beside it says
-   "Voting is open." Share the address that appears next to it — a phone on
-   the venue wifi that opens it sees every car's number, name and photo, and
-   can vote for any award you have left on. Trusty Track works out an address
-   a phone can actually reach — not the one your own browser shows, if that
-   one would only work on this machine — and offers a **Copy** button and a
-   QR code beside it for handing to someone across the room. If it says it
-   could not find a working address, see
-   [finding this machine's address](access-and-network.md#finding-this-machines-address)
-   and check the phone can reach it before relying on it. **Project QR
-   code** opens the same code full-screen on a fresh display window, for a
-   gym-wall screen or an auxiliary TV instead of walking a phone around —
-   see [Audience display views](reference/displays.md#qr-code).
-3. Click **Close voting** before the ceremony. Nothing does this
-   for you — it is your call, the same way starting the ceremony itself is.
+2. When you are ready, click **Open voting** near the top of the page. (This button stays grayed out until at least one award has **Let people vote for this** turned on.) The button changes to **Close voting**, and the status beside it reads "Voting is open."
+3. Share the voting link or QR code shown beside the button. Anyone on the venue Wi-Fi who opens it sees every car's number, name, and photo and can vote for each open award. Use **Copy** to share the address, or click **Project QR code** to display the QR code full-screen on a wall TV or projector (see [Audience display views](reference/displays.md#qr-code)).
+4. Click **Close voting** before the ceremony. Nothing closes it automatically — you decide when voting ends.
+
+> [!NOTE]
+> Trusty Track automatically builds a network address that phones can reach. If it says it could not find a working address, see [finding this machine's address](access-and-network.md#finding-this-machines-address) and test the link on a phone before sharing it.
 
 **If some cars have no photo, this page tells you before you open voting.**
 A car with no photo shows its number in large type on its den's color
@@ -164,7 +140,8 @@ photo. Whoever is voting never sees who built it.
 **One shared phone or tablet can be used all day.** Nothing stops someone
 voting more than once from the same device — the assumption is a single
 iPad by the cars, passed from hand to hand, not a ballot tied to a person.
-What your pack decides that is worth is your call, not the app's.
+Your pack decides whether to allow multiple votes from one device or pass a
+shared tablet around.
 
 **A tap casts the vote right away**, with no "are you sure?" step — the
 confirmation names the car ("Thanks for voting for #7 Blue Streak!") so an
@@ -199,7 +176,7 @@ worked out. Off by default — nothing changes until you turn it on.
 **Which trophy a fast racer keeps depends on the running order above.**
 Whole-pack awards are decided before den awards, so the overall champion's
 den trophy is what rolls, never the other way round. Among awards of the
-same reach — two den trophies, say — the one you have placed *later* in the
+same level — two den trophies, say — the one you have placed *later* in the
 list is decided first, on the theory that a ceremony builds to its biggest
 trophy and the last one announced is the one nobody hands back. Put your
 pack-wide trophies at the bottom of the list and the den trophies above
@@ -210,7 +187,7 @@ Fastest — Jordan Mitchell (#7) already won Fastest Car."* — so you are never
 looking at an unexplained winner.
 
 **A judged award like Best Paint is never part of the roll-down, in either
-direction.** Choosing Best Paint is a person's decision, and a computed rule
+direction.** Choosing Best Paint is a person's decision, and an automatic rule
 never overrides it — turning this setting on will never move a judged
 award's winner, and a judged award never bumps a speed trophy out from
 under its own winner either. If the racer you pick for a judged award
@@ -232,16 +209,17 @@ missing. Edit it and choose which standings it reads and which place wins it.
 
 ## Announcing them
 
-**Present** opens the ceremony in a new tab, the same way **Launch Projector
-Mode** does — leaving your own tab on the Awards page. One award fills the
-screen at a time, with the winner's photo and — for a ready-made superlative
-or a speed award — its artwork. Click or press the right arrow for the next
-one — a presenter remote works too, since it sends the same keys.
+**Present** opens the ceremony in a new tab, the same way
+[Launch Projector Mode](observation-displays.md) does — leaving your own tab on
+the Awards page. One award fills the screen at a time, with the winner's photo
+and — for a ready-made award or a speed award — its artwork. Click or press
+the right arrow for the next one — a presenter remote works too, since it
+sends the same keys.
 
 ![One award filling the screen, with its winner](assets/screenshots/awards/04-ceremony-slide.png)
 
-It is an ordinary address (`/race/1/awards/present`), so you can also open it
-directly on the machine driving the projector.
+It opens at its own web address, so you can also copy that link directly to
+the computer driving the projector.
 
 ### Leaving the ceremony
 
@@ -288,11 +266,11 @@ them are, right up until the moment you announce them.
 the ceremony's own running order, so the stack comes off the printer in the
 order you will hand them out. An award still undecided prints too, with a
 blank line to write a name on, rather than being left out of the batch; a
-ready-made superlative or a speed award prints its artwork, and anything
+ready-made award or a speed award prints its artwork, and anything
 else prints plain. More in
 [Printed documents](reference/printing.md#certificates).
 
-Certificates are also one of the cards on the [print hub](printables.md) —
+Certificates are also one of the cards on the [Printables page](printables.md) —
 useful if you are printing pit passes, the results sheet and certificates
 together in one sitting rather than hunting down each button in turn.
 

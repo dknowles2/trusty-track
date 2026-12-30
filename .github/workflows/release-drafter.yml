@@ -10,7 +10,8 @@ on:
     branches:
       - main
   # Dependabot's automatic merges are made with the workflow token, and GitHub
-  # starts no `push` workflow for those, so once a day pick up what they left.
+  # starts no `push` workflow for those, so once a day pick up what they left
+  # and roll the CalVer month forward even if no PRs have merged.
   schedule:
     - cron: "17 9 * * *"
   # The "Run workflow" button: a refresh before tagging, or another go after a
@@ -47,26 +48,45 @@ jobs:
     concurrency:
       group: release-drafter
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Compute next CalVer version
+        id: calver
+        run: |
+          git fetch --tags --force --quiet
+          VERSION=$(python3 scripts/next_calver.py)
+          echo "Next CalVer version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       # The daily run does nothing when the newest merge is already listed
-      # under written notes. Rewriting anyway would throw away edits made by
-      # hand before tagging, and spend the Claude plan's limits on nothing.
-      # Straight after a release there is no draft, so the published notes are
-      # what it compares against.
+      # under written notes and the draft's CalVer tag matches the current
+      # month. Rewriting anyway would throw away edits made by hand before
+      # tagging, and spend the Claude plan's limits on nothing. When a new
+      # month starts, the draft's tag no longer matches `calver.outputs.version`,
+      # so it updates automatically even with no new PRs. Straight after a
+      # release there is no draft, so the published notes are what it compares
+      # against.
       - name: Is the draft already up to date?
         id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEXT_VERSION: ${{ steps.calver.outputs.version }}
         run: |
           STALE=true
           if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
             SUBJECT=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" \
               --jq '.commit.message | split("\n")[0]')
             NUMBER=$(sed -nE 's/.*\(#([0-9]+)\)$/\1/p' <<< "$SUBJECT")
-            BODY=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-              --jq '([.[] | select(.draft)] + .)[0].body // ""')
-            if [ -n "$NUMBER" ] && grep -qF "(#$NUMBER) @" <<< "$BODY" \
+            RELEASES=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100")
+            DRAFT_TAG=$(jq -r '[.[] | select(.draft)][0].tag_name // ""' <<< "$RELEASES")
+            BODY=$(jq -r '([.[] | select(.draft)] + .)[0].body // ""' <<< "$RELEASES")
+            if [ -n "$DRAFT_TAG" ] && [ "$DRAFT_TAG" != "$NEXT_VERSION" ]; then
+              echo "Draft tag ($DRAFT_TAG) differs from next CalVer ($NEXT_VERSION); updating."
+            elif [ -n "$NUMBER" ] && grep -qF "(#$NUMBER) @" <<< "$BODY" \
                 && grep -q '^## All changes' <<< "$BODY"; then
-              echo "#$NUMBER is already in the notes; nothing to do."
+              echo "#$NUMBER is already in the notes for ${DRAFT_TAG:-published release}; nothing to do."
               STALE=false
             fi
           fi
@@ -77,14 +97,13 @@ jobs:
         if: steps.check.outputs.stale == 'true'
         with:
           config-name: release-drafter.yml
+          commitish: main
+          version: ${{ steps.calver.outputs.version }}
           # Works out the list and saves nothing. The script below saves the
           # draft once, so written notes are never replaced by the bare list.
           dry-run: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: actions/checkout@v7
-        if: steps.check.outputs.stale == 'true'
 
       # A failure here is reported by the script, which still has to save the
       # plain list when there are no notes yet.

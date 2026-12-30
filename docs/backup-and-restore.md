@@ -9,13 +9,14 @@ Trusty Track can put all of it into a single file, and put it back.
 
 ## Taking a backup
 
-**Settings → Backup → Download a backup.** Backup is one of the sections
-listed down the left of the Settings page.
+Open **System Settings → Backup → Download a backup**. Backup is one of the
+sections listed down the left of the Settings page.
 
 ![The backup panel: download a backup, or restore from one](assets/screenshots/settings/02-backup-panel.png)
 
-The file lands in your browser's downloads folder, named for the moment it was
-taken. It contains everything: every race, racer, den, heat, result and photo.
+A `.zip` file lands in your browser's downloads folder, named for the moment
+it was taken. It contains everything: every race, racer, den, heat, result,
+and photo (stored instant-replay video clips are not included).
 
 Two moments are worth catching:
 
@@ -31,31 +32,25 @@ Two moments are worth catching:
 
 ## Restoring
 
-**Settings → Backup → Restore from a backup…**, then choose the file.
+Open **System Settings → Backup → Restore from a backup…**, then choose the
+`.zip` file.
 
 Trusty Track asks before it does anything, and names the file it is about to
 restore. Confirming replaces **everything** currently in the app.
 
-A message names when the restored backup was taken, then the page reloads —
-back on **Settings → Backup**, not the top of the settings page, so what
-just happened is still on screen once it does. Any other screen — a display
-on the wall, the check-in tablet, a second operator tab — notices the race
-list changed and refreshes it on its own, so a race picker never goes
-stale. If a screen was open to one particular race, though, it stays there
-rather than leaving on its own — that race's id may now belong to something
-else entirely — so reload it by hand once the restore is done.
+A message names when the restored backup was taken, then the page reloads
+back on **System Settings → Backup** so you can see the confirmation. Any
+other screen — a display on the wall, the check-in tablet, a second operator
+tab — updates its race list automatically. If a screen was open to one
+specific race, refresh it once the restore finishes.
 
 ### Undoing a restore
 
-What was replaced is kept on the machine, beside the restored copy:
-
-- `trusty-track.db.pre-restore`
-- `uploads.pre-restore/`
-
-Both are in the data folder (`~/.trustytrack` unless you have changed it).
-Anyone with access to the machine can put them back by renaming them. Only the
-most recent restore is kept this way, so if you restore twice, the first copy is
-gone.
+Trusty Track keeps a copy of your previous data right next to the restored
+files in case you ever restore the wrong backup by mistake. Only the most
+recent restore is saved this way. See
+[Undoing a restore](reference/backups.md#undoing-a-restore) for the recovery
+steps.
 
 ### When a restore is refused
 
@@ -76,7 +71,7 @@ one.
 
 ## What is in the file
 
-Everything: every race, racer, den, heat, result and photo, plus the
-[activity log](access-and-network.md#the-activity-log). What the zip holds,
-piece by piece, is in
-[the backup reference](reference/backups.md#what-is-in-the-file).
+Everything: every race, racer, den, heat, result, and photo, plus the
+[activity log](access-and-network.md#the-activity-log). Stored instant-replay
+video clips are not included in backups. What the `.zip` holds, piece by
+piece, is in [the backup reference](reference/backups.md#what-is-in-the-file).

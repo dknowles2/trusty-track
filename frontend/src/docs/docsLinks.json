@@ -94,6 +94,10 @@
     "path": "access-and-network",
     "title": "Access and your network"
   },
+  "settings-privacy": {
+    "path": "privacy",
+    "title": "Privacy & Usage Statistics"
+  },
   "settings-backup": {
     "path": "backup-and-restore",
     "title": "Backup and restore"

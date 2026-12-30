@@ -98,7 +98,7 @@ if (Get-Command uv -ErrorAction SilentlyContinue) {
 $VersionExpr = 'from backend.version import __version__; print(__version__)'
 $Version = & "$Venv\Scripts\python.exe" -c $VersionExpr 2>$null
 if (-not $Version) { $Version = "0.0.0" }
-Write-Host "Building Trusty Track v$Version for Windows..."
+Write-Host "Building Trusty Track $Version for Windows..."
 
 # -- 2. Frontend ---------------------------------------------------------------
 

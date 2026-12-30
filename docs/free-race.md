@@ -6,7 +6,7 @@ championships and statistics, so it cannot disturb the event.
 
 Use it for:
 
-- a shake-down run before doors open, to prove the track and the timer
+- a test run before doors open, to check the track and the timer
 - a parent's or a sibling's car
 - a demonstration for a scout who wants to see how the track works
 - the fun heats at the end, once the trophies are handed out
@@ -27,7 +27,7 @@ _The Free Race tab. The blue banner is on every screen in this mode — nothing 
 Free Race lists every lane the track has along the top of the setup screen —
 click one to switch it off. It lasts only as long as this tab stays open;
 leave the page or reload it and every lane comes back. Use it when a car is
-stuck in a lane, or to test one lane at a time on the bench.
+stuck in a lane, or to test one lane at a time during setup.
 
 ![The lane toggle row, with Lane 2 switched off](assets/screenshots/free-race/06-lane-toggle.png)
 _Lane 2 clicked off for this session — it turns white and drops out of every
@@ -71,11 +71,11 @@ or to run cars that are not on the roster.
 ![Anonymous lane setup](assets/screenshots/free-race/03-lane-setup-anonymous.png)
 _Anonymous mode. Nothing to pick and nothing to shuffle — one row per lane the track has._
 
-!!! note "Random draws from the checked-in racers only"
-
-    A **Random** draw is made from the racers whose cars have passed
-    inspection, so somebody who has not been checked in will never come up in
-    one. The **Manual** pickers list the whole roster, checked in or not.
+> [!NOTE]
+> **Random draws from checked-in racers only.** A **Random** draw pulls only
+> from racers whose cars have passed inspection, so someone who has not
+> checked in will never be picked. The **Manual** lists show the whole
+> roster, checked in or not.
 
 ---
 
@@ -89,7 +89,7 @@ _A staged free race heat. With a fake timer configured, the Fake Timer Controls 
 
 - **With a hardware timer**: release the cars as normal; times arrive on their own.
 - **With the fake timer**: click **Start Timer**. The heat finishes on its own a few seconds later, or click **Finish Heat** to end it at once.
-- **With no timer at all**: nothing is armed, and the main button is **Enter
+- **With no timer at all**: no timer is waiting for a run, and the main button is **Enter
   Results**. A free heat is exhibition — never scored — so this always asks
   for finishing order by hand rather than a time, whichever scoring method
   the race itself uses. See [No timer](reference/race-settings.md#no-timer).
@@ -104,27 +104,27 @@ Three buttons sit above the results:
 
 | Button | What it does |
 | --- | --- |
-| **Reset Heat** | Clears the times and re-arms the timer, so the same lane-up can race again |
+| **Reset Heat** | Clears the times and gets the timer ready to race again, so the same line-up can re-run |
 | **Edit** | Enter or correct times by hand — finishing order instead, on a track with no timer |
 | **Next Heat** | Goes back to lane setup for another run |
 
-**Next Heat** on a heat that never ran throws it away rather than leaving an
-empty record behind.
+Clicking **Next Heat** on a heat that never ran discards it cleanly without
+saving an empty heat.
 
 ---
 
 ## What the audience sees
 
 A free race heat takes the "currently racing" spot on the
-[Observation display](observation-displays.md), labelled **Exhibition** so
+[Audience display](observation-displays.md), labeled **Exhibition** so
 nobody mistakes it for part of the event, and its times appear in the results
 panel when it finishes. The leaderboard beside it does not move.
 
 The display follows the timer, so the spot goes to whatever is actually on the
-track. Arm a free race in the middle of an event and the audience sees it;
+track. Start a free race in the middle of an event and the audience sees it;
 finish it and the display returns to the scheduled heat. A free race you set up
 and then left alone does not take the spot, because it is not on the track —
-only an armed one is.
+only a started one is.
 
 ---
 
@@ -138,6 +138,6 @@ A free race heat is excluded from:
 - **Championship places** — a fast free race does not qualify anybody
 
 That exclusion is the whole point of the mode. If you want a run that *does*
-count, add a round from the **Schedule** tab instead. What the standings
-count is spelled out in
-[Scoring](reference/scoring.md#what-the-overall-standings-cover).
+count, add a round from the **Schedule** tab instead — see the
+[Race Day Operations Guide](race-day.md). What the standings count is spelled
+out in [Scoring](reference/scoring.md#what-the-overall-standings-cover).

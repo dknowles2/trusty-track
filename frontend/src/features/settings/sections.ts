@@ -14,7 +14,7 @@
 
 import { DEFAULT_TERMINOLOGY } from './terminologyDefaults';
 
-export type SectionId = 'general' | 'appearance' | 'access' | 'tracks' | 'advanced' | 'backup';
+export type SectionId = 'general' | 'appearance' | 'access' | 'tracks' | 'advanced' | 'privacy' | 'backup';
 
 export interface Section {
   id: SectionId;
@@ -57,6 +57,11 @@ export const SECTIONS: readonly Section[] = [
     blurb: 'Not for a first look — troubleshooting controls and replay storage, off by default.',
   },
   {
+    id: 'privacy',
+    label: 'Privacy',
+    blurb: 'Optional anonymous usage statistics — transparent, non-PII, and easy to opt out.',
+  },
+  {
     id: 'backup',
     label: 'Backup',
     blurb: 'The whole event in one file, and putting it back.',
@@ -80,6 +85,7 @@ export const FORM_SECTIONS: readonly SectionId[] = [
   'access',
   'tracks',
   'advanced',
+  'privacy',
 ];
 
 export const isFormSection = (id: SectionId): boolean => FORM_SECTIONS.includes(id);
@@ -109,7 +115,14 @@ export const isFormSection = (id: SectionId): boolean => FORM_SECTIONS.includes(
  * can still meet the setting) without competing with the track question for
  * attention.
  */
-export const WIZARD_FORM_ORDER: readonly SectionId[] = ['general', 'tracks', 'access', 'appearance', 'advanced'];
+export const WIZARD_FORM_ORDER: readonly SectionId[] = [
+  'general',
+  'tracks',
+  'access',
+  'appearance',
+  'advanced',
+  'privacy',
+];
 
 /**
  * Which sections a nav should offer.

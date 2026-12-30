@@ -1,6 +1,6 @@
 # Race Stats Guide
 
-The Stats page gives you a deeper look at race performance — beyond just the final standings. It shows per-racer statistics, lane fairness analysis, den comparisons, memorable moments from the event, and CSV exports for your records.
+The Stats page gives you a deeper look at race performance — beyond just the final standings. It shows per-racer statistics, lane fairness analysis, den comparisons, memorable moments from the event, and spreadsheet exports (CSV) for your records.
 
 > [!NOTE]
 > **Prerequisite:** At least one heat must be completed before the Stats page shows data. If no heats have been run yet, the page will display "No heat results recorded yet."
@@ -13,7 +13,7 @@ The Stats page gives you a deeper look at race performance — beyond just the f
 
 ## Navigating to the Stats Page
 
-Click the **Stats** tab in the race navigation bar at the top of any race page. The Stats page is read-only — it shows results that were recorded on the Race Control page.
+Click the **Stats** tab in the race navigation bar at the top of any race page. The Stats page is for viewing only — you cannot edit results here. It shows results recorded on the Race Control page.
 
 ![Stats Tab in Navigation](assets/screenshots/race-stats/01-stats-tab-nav.png)
 _Click the Stats tab in the race navigation bar to open the Stats page._
@@ -29,7 +29,7 @@ At the top of the page, three summary cards give you a quick snapshot of the rac
 - **Heats Completed** — how many heats have been run out of the total scheduled (e.g., "12 / 16").
 
 ![Overview Cards](assets/screenshots/race-stats/02-overview-cards.png)
-_The three overview cards at the top of the Stats page show scoring strategy, racer count, and heat completion progress._
+_The three overview cards at the top of the Stats page show scoring method, racer count, and heat completion progress._
 
 ---
 
@@ -54,7 +54,7 @@ _The Lane Fairness section. Blue bars rise above the line for faster-than-averag
 
 The Per-Racer Stats table shows every racer's numbers: heats completed,
 fastest and slowest time, average, and how consistent their times were.
-Every column except **Den** sorts — click its header, and click again to
+You can sort by any column except **Den** — click its header, and click again to
 reverse. While the race is still going, the heading itself says how many of
 the roster have raced so far — "(3 of 19 have raced)" — and disappears once
 everyone has.
@@ -140,9 +140,7 @@ files that open in Excel, Google Sheets, or any spreadsheet:
 ![Export Buttons](assets/screenshots/race-stats/07-export-buttons.png)
 _The Export section at the bottom of the page. Both buttons download CSV files that open in any spreadsheet application._
 
-The final placings export from the **Standings** page instead — **Export
-CSV** beside the round selector, holding whatever standings the page is
-showing.
+To export the final rankings, go to the **Standings** page and click **Export CSV** beside the round selector. It downloads whichever standings table you are viewing.
 
 The exact columns in all three files are in
 [Stats and exports](reference/stats-and-exports.md#the-csv-exports).
@@ -153,9 +151,14 @@ The exact columns in all three files are in
 
 The Stats page updates automatically while the race is in progress. As each heat is completed in Race Control, the charts and tables refresh within a few seconds — no manual refresh needed.
 
-This means you can keep the Stats page open on a separate screen during the race and use it as a running analysis view for pack leadership, while the race operator uses the Race Control page to run heats.
+This means you can keep the Stats page open on a separate screen during the race and use it as a live stats screen for pack leadership, while the race operator uses the Race Control page to run heats.
 
 The **Heats Completed** card at the top shows the current progress, so you always know how much of the race remains.
 
 ![Stats During Live Race](assets/screenshots/race-stats/08-stats-live-partial.png)
 _The Stats page during an in-progress race, with the Heats Completed card showing partial completion. The page refreshes automatically as heats finish._
+
+## See Also
+
+- [Awards](awards.md) — Set up speed and judged trophies, run phone voting, and present the ceremony
+- [Printables](printables.md) — Print the results sheet, certificates, and other race-day handouts
