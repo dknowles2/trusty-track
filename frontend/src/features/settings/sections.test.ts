@@ -9,6 +9,7 @@ describe('which sections are offered', () => {
             'access',
             'tracks',
             'advanced',
+            'privacy',
             'backup',
         ]);
     });
@@ -29,6 +30,7 @@ describe('which sections are offered', () => {
             'access',
             'tracks',
             'advanced',
+            'privacy',
         ]);
     });
 
@@ -59,7 +61,7 @@ describe('which sections are offered', () => {
         // Tracks (lane count) are the two fields that change anything before
         // a heat runs, and both come ahead of Access and Appearance, which
         // do not.
-        expect(WIZARD_FORM_ORDER).toEqual(['general', 'tracks', 'access', 'appearance', 'advanced']);
+        expect(WIZARD_FORM_ORDER).toEqual(['general', 'tracks', 'access', 'appearance', 'advanced', 'privacy']);
         // Same members as the sectioned page's form order, just reshuffled —
         // nothing is added or removed for the wizard.
         expect([...WIZARD_FORM_ORDER].sort()).toEqual(

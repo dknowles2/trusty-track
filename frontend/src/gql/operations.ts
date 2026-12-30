@@ -103,6 +103,7 @@ export type InitialConfigInput = {
   racingGroupSingular?: string | null | undefined;
   replayRetentionHeats?: number | null | undefined;
   replayRetentionMb?: number | null | undefined;
+  telemetryEnabled?: boolean | null | undefined;
   tracks: Array<TrackInput>;
   vehicleArtworkKey?: string | null | undefined;
   vehiclePlural?: string | null | undefined;
@@ -1250,6 +1251,11 @@ export type GetRaceIntermissionQueryVariables = Exact<{
 
 export type GetRaceIntermissionQuery = { race: { id: number, replayCount: number, intermission: { active: boolean, remainingSeconds: number, paused: boolean, label: string | null, endsAt: string | null, highlights: boolean }, highlightsSummary: { clipCount: number, roundNumber: number, roundName: string | null } | null } | null, initialConfig: { keepReplays: boolean } };
 
+export type TelemetryPreviewQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type TelemetryPreviewQuery = { telemetryPreview: string };
+
 export type SetLaneOutagesMutationVariables = Exact<{
   trackId: number;
   lanes: Array<number> | number;
@@ -1306,7 +1312,7 @@ export type ActivityLogLiveQuery = { auditLog: Array<{ id: number, at: string, a
 export type GetInitialConfigQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type GetInitialConfigQuery = { initialConfig: { initialized: boolean, version: string, organizationName: string | null, debugMode: boolean, pinRequired: boolean, checkinPinSet: boolean, isOperator: boolean, demoMode: boolean, displayTheme: string, printablesTheme: string, racingGroupSingular: string | null, racingGroupPlural: string | null, organizationSingular: string | null, organizationPlural: string | null, vehicleSingular: string | null, vehiclePlural: string | null, vehicleArtworkKey: string | null, nameDisplay: string | null, keepReplays: boolean, replayRetentionHeats: number | null, replayRetentionMb: number | null, tracks: Array<{ id: number, name: string, laneCount: number, lengthFeet: number | null, timerType: string, serialPort: string | null, timerProfile: string | null, remoteStartInstalled: boolean, reverseLanes: boolean, scaleRatio: number, showScaleSpeed: boolean, laneColors: Array<string>, laneOutages: Array<number>, historicalRecords: Array<{ id: number, timeSeconds: number, racerName: string, carNumber: number | null, raceName: string | null, raceDate: string | null }> }> } };
+export type GetInitialConfigQuery = { initialConfig: { initialized: boolean, version: string, organizationName: string | null, debugMode: boolean, pinRequired: boolean, checkinPinSet: boolean, isOperator: boolean, demoMode: boolean, displayTheme: string, printablesTheme: string, racingGroupSingular: string | null, racingGroupPlural: string | null, organizationSingular: string | null, organizationPlural: string | null, vehicleSingular: string | null, vehiclePlural: string | null, vehicleArtworkKey: string | null, nameDisplay: string | null, keepReplays: boolean, replayRetentionHeats: number | null, replayRetentionMb: number | null, telemetryEnabled: boolean, telemetryLastSentAt: string | null, telemetryEnvDisabled: boolean, tracks: Array<{ id: number, name: string, laneCount: number, lengthFeet: number | null, timerType: string, serialPort: string | null, timerProfile: string | null, remoteStartInstalled: boolean, reverseLanes: boolean, scaleRatio: number, showScaleSpeed: boolean, laneColors: Array<string>, laneOutages: Array<number>, historicalRecords: Array<{ id: number, timeSeconds: number, racerName: string, carNumber: number | null, raceName: string | null, raceDate: string | null }> }> } };
 
 export type GetTimerModelsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -1318,14 +1324,14 @@ export type CreateInitialConfigMutationVariables = Exact<{
 }>;
 
 
-export type CreateInitialConfigMutation = { createInitialConfig: { initialized: boolean, organizationName: string | null, debugMode: boolean, pinRequired: boolean, checkinPinSet: boolean, displayTheme: string, printablesTheme: string, racingGroupSingular: string | null, racingGroupPlural: string | null, organizationSingular: string | null, organizationPlural: string | null, vehicleSingular: string | null, vehiclePlural: string | null, vehicleArtworkKey: string | null, nameDisplay: string | null, tracks: Array<{ id: number, name: string }> } };
+export type CreateInitialConfigMutation = { createInitialConfig: { initialized: boolean, organizationName: string | null, debugMode: boolean, pinRequired: boolean, checkinPinSet: boolean, displayTheme: string, printablesTheme: string, racingGroupSingular: string | null, racingGroupPlural: string | null, organizationSingular: string | null, organizationPlural: string | null, vehicleSingular: string | null, vehiclePlural: string | null, vehicleArtworkKey: string | null, nameDisplay: string | null, telemetryEnabled: boolean, telemetryLastSentAt: string | null, telemetryEnvDisabled: boolean, tracks: Array<{ id: number, name: string }> } };
 
 export type UpdateInitialConfigMutationVariables = Exact<{
   config: Types.InitialConfigInput;
 }>;
 
 
-export type UpdateInitialConfigMutation = { updateInitialConfig: { initialized: boolean, organizationName: string | null, debugMode: boolean, pinRequired: boolean, checkinPinSet: boolean, displayTheme: string, printablesTheme: string, racingGroupSingular: string | null, racingGroupPlural: string | null, organizationSingular: string | null, organizationPlural: string | null, vehicleSingular: string | null, vehiclePlural: string | null, vehicleArtworkKey: string | null, nameDisplay: string | null, keepReplays: boolean, replayRetentionHeats: number | null, replayRetentionMb: number | null } };
+export type UpdateInitialConfigMutation = { updateInitialConfig: { initialized: boolean, organizationName: string | null, debugMode: boolean, pinRequired: boolean, checkinPinSet: boolean, displayTheme: string, printablesTheme: string, racingGroupSingular: string | null, racingGroupPlural: string | null, organizationSingular: string | null, organizationPlural: string | null, vehicleSingular: string | null, vehiclePlural: string | null, vehicleArtworkKey: string | null, nameDisplay: string | null, keepReplays: boolean, replayRetentionHeats: number | null, replayRetentionMb: number | null, telemetryEnabled: boolean, telemetryLastSentAt: string | null, telemetryEnvDisabled: boolean } };
 
 export type SetDebugModeMutationVariables = Exact<{
   enabled: boolean;

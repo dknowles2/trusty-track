@@ -4,21 +4,21 @@ Trusty Track can read finish times directly from an electronic finish line, so
 nobody has to watch the lanes and write times down.
 
 If you want to try the software first, use the [Fake Timer](fake-timer.md)
-instead. If you genuinely have no timer for race day, set the track's
+instead. If you do not have an electronic timer for race day, set the track's
 **Timer Type** to **No timer** rather than Fake — see
 [No timer](reference/race-settings.md#no-timer).
 
 > [!TIP]
 > Do this the week before the derby, not ten minutes before the first heat.
-> The whole page below exists so that a problem surfaces on your bench, with
-> time to fix it, rather than at the track with a queue behind the gate.
+> That way, if something goes wrong, you have time to fix it before there is
+> a line of cars waiting at the starting gate.
 
 ## The short version
 
 For most people, connecting a timer is four steps:
 
 1. Plug the timer's USB cable into the machine running Trusty Track.
-2. In **Settings → Tracks**, set the track's **Timer Type** to
+2. In **System Settings → Tracks**, set the track's **Timer Type** to
    **Plugged into this machine**. Leave **Serial Port** blank.
 3. Open **System Settings → Timer check**.
 4. When it says **Ready**, you are done.
@@ -47,27 +47,22 @@ its manual if you have it, genuinely helps.
 
 ## Two ways to connect
 
-Both are chosen per track in **Settings → Tracks**, on the track's card under
+Both are chosen per track in **System Settings → Tracks**, on the track's card under
 **Timer**.
 
-![A track's timer settings: the connection under Timer Type, the model picker beneath it, and the remote start gate and reverse lanes settings below that](assets/screenshots/timers/01-timer-settings.png)
+![A track's timer settings: the connection under Timer Type, the model dropdown beneath it, and the remote start gate and reverse lanes settings below that](assets/screenshots/timers/01-timer-settings.png)
 _Everything about a track's timer lives on the track's own card in System Settings: how it connects, which model it is, whether a remote start gate is fitted, and whether its cable is wired backwards._
 
 ### Plugged into the machine running Trusty Track
 
 **Plugged into this machine.** The timer's USB cable goes into the machine
-running Trusty Track — typically the Raspberry Pi at the venue. This is the
-setup to prefer when you have the choice: nothing depends on which laptop is
-open or which browser it runs.
+running Trusty Track — typically the laptop or Raspberry Pi at the venue. This
+is the setup to prefer when you have the choice: nothing depends on which
+laptop is open or which browser it runs.
 
 Leave **Serial Port** blank. When Trusty Track starts it checks each USB socket
 in turn, asks whatever is plugged in to identify itself, and connects to the
 one that answers. You do not need to know anything about ports or paths.
-
-Fill the port in only if you have a reason to: a timer on a built-in serial
-port rather than USB, or a machine where you want to be certain which device
-gets used. A port you enter by hand is used exactly as you typed it — the app
-does not go looking elsewhere.
 
 ### Plugged into the laptop running the browser
 
@@ -76,34 +71,27 @@ into the computer you are operating from, and the browser passes what it says
 along. Nothing extra to install.
 
 > [!NOTE]
-> This uses the browser's Web Serial support, so it needs **Chrome or Edge** —
-> Safari and Firefox do not have it.
+> This requires **Chrome or Edge** — Safari and Firefox cannot connect to a
+> USB timer through the browser.
 
 The browser asks you to pick the serial port the first time. After that, the
 software identifies the timer exactly as it does when plugged in directly, so
-you do not have to tell it which model you have. If nothing recognisable
+you do not have to tell it which model you have. If nothing recognizable
 answers, it takes about ten seconds to work through the models it knows before
 falling back to assuming a Micro Wizard.
 
 ## Checking it works
 
-**System Settings → Timer check**, or go to `/timer-check`.
+Open **System Settings → Timer check**.
 
 This page shows every track's timer live: what state it is in, which device
 answered, and where it was found. You do not need a race set up to use it.
 
-If you have more than one track, **Settings → Tracks** has a **Check this
-timer** link at the foot of each track's card, which takes you straight to that
-track's panel.
+If you have more than one track, **System Settings → Tracks** has a **Check this
+timer** link at the bottom of each track's card, which takes you straight to
+that track's panel.
 
-A link sits top-left to take you back where you came from. Reach this page
-from **Settings** — the nav link, or a track's own **Check this timer**
-link — and it reads **← Back to settings**, one click back to the page you
-were on. Reach it instead from a race's own "Not ready to race yet" panel
-(its **Check it** link next to the timer row) and it reads **← Back to
-_your race_**, returning you to that race rather than to Settings.
-
-![The timer check page with a healthy timer: Ready in green, the identified device, its provenance note, the test panel, and the serial traffic beneath](assets/screenshots/timers/02-timer-check-ready.png)
+![The timer check page with a healthy timer: Ready in green, the identified device, its testing-status note, the test panel, and the raw timer log beneath](assets/screenshots/timers/02-timer-check-ready.png)
 _A healthy timer: **Ready**, the device it identified itself as, and — in the yellow note — how well that device's support has actually been tested._
 
 **Ready** is what you want: the timer answered and is waiting for a heat.
@@ -126,16 +114,14 @@ Track talking, lines marked `←` are the timer answering. Arrows going out
 with nothing ever coming back means the cable or the port is wrong. More in
 [the timer reference](reference/timers.md#the-serial-log).
 
-The same log follows you onto the race screen: with **Debugging Mode** on
-(System Settings → Advanced), the Race tab docks it in the right-hand column
-during a heat, with a **Timer State Machine** panel — a live history of the
-timer's own state changes — directly beneath it.
-
 ## When something goes wrong
 
-**Nothing is found.** The timer check page says which ports it tried. Only USB
-ports are searched — a timer on a built-in serial port has to have its path
-entered by hand.
+**Nothing is found.** The timer check page lists which USB ports it tried. Only
+USB ports are searched automatically — if your timer uses a built-in serial
+port instead of USB, or you need to force a specific port, enter its path in
+**System Settings → Tracks → Serial Port** (for example, `COM3` on Windows or
+`/dev/ttyUSB0` on Linux and Raspberry Pi). When you enter a port by hand,
+Trusty Track uses that exact port and does not search others.
 
 **"Results overdue".** The gate opened and the timer never reported a finish.
 The Micro Wizard gives up roughly ten seconds after the gate opens, so this
@@ -146,9 +132,9 @@ it has, then enter anything missing by hand.
 **The times are recorded against the wrong racers.** Stop and check the lane
 numbering: lane 1 in Trusty Track must be the lane the timer calls `A`.
 
-**A heat was armed and then the schedule changed.** The timer disarms itself
-and says so, rather than recording times against cars that have moved.
-Re-arm the heat and run it again.
+**A heat was ready to race and then the schedule changed.** The timer resets
+itself and says so, rather than recording times against cars that have moved.
+Get the heat ready again and run it.
 
 **The browser-connected timer suddenly says it is disconnected.** With the
 timer plugged into the laptop running the browser, only one tab can be
@@ -156,6 +142,10 @@ connected to it at a time — opening Race Control on a second device, or
 reloading the page, takes it over. The tab that lost it says so; reload it
 to reconnect, and make sure only one device is driving that timer at once.
 More in [the timer reference](reference/timers.md#one-connection-at-a-time).
+
+**Need deeper timer logs during a race?** Turn on **Debugging Mode** in
+**System Settings → Advanced** to show the live timer log and state history
+beside the Race tab. See [the timer reference](reference/timers.md#the-serial-log).
 
 ## Testing your timer and telling us
 
@@ -191,8 +181,8 @@ out of the untested column.
 Most people never touch this. Leave **Timer Model** on *Detect automatically*.
 Pick one yourself only when:
 
-- **Yours is the NewBold family or a FastTrack P-series** — neither answers a
-  probe command, so the picker marks them *must be chosen*.
+- **Yours is the NewBold family or a FastTrack P-series** — neither responds to
+  automatic detection, so the dropdown marks them *must be chosen*.
 - **You would rather the app did not send its short "who are you?" question**
   to whatever is plugged in.
 
@@ -202,24 +192,24 @@ something other than the fake timer. The details are in
 
 ## Launching a heat from the screen
 
-Some tracks have a solenoid fitted to the start gate, wired to the timer.
-Where that is the case, a **Release Start Gate** button appears on the race
-screen once a heat is armed.
+Some tracks have an electronic start-gate release (solenoid) wired to the
+timer. Where that is the case, a **Release Start Gate** button appears on the
+race screen once a heat is ready to race.
 
 Two things have to be true first:
 
-1. **The track has the hardware** — tick **This track has a remote start
-   gate** on the track's card in System Settings. Only tick it if the
-   release is actually fitted.
-2. **The timer model has a command for it.** The Micro Wizard, the PDT and
-   both Derby Magic profiles do; the other nine do not.
+1. **The track has the hardware** — check **This track has a remote start
+   gate** on the track's card in System Settings. Only check it if the
+   release is actually installed.
+2. **The timer model supports it.** The Micro Wizard, the PDT, and both Derby
+   Magic models do; the other nine do not.
 
 More in [the timer reference](reference/timers.md#the-remote-start-gate).
 
 > [!WARNING]
 > **This has not been tested against hardware**, and it is the only part
 > that moves something physical. Try it with an empty track before you try
-> it with a queue.
+> it with a line of cars waiting.
 
 ## If the timer's cable runs backwards
 
@@ -228,7 +218,7 @@ plugged it in. If that order is the reverse of how the track itself is
 numbered — the timer's lane 1 is actually the track's lane 4 — every result
 lands on the wrong car.
 
-Rather than rewiring the timer or renumbering the track, tick **The timer's
+Rather than rewiring the timer or renumbering the track, check **The timer's
 cable is wired backwards** on the track's card in System Settings, under
 **Timer**. Every result from then on is flipped to match the track. More
 in [the timer reference](reference/timers.md#reverse-lane-numbering).
@@ -238,10 +228,11 @@ in [the timer reference](reference/timers.md#reverse-lane-numbering).
 A sensor fails, a connector comes loose, and one lane of the track stops
 reporting. It happens, usually on the morning of the event.
 
-**Settings → Tracks → Lanes in service.** Untick the lane on the track it
-belongs to, and every round you generate from then on is scheduled around it:
-the remaining lanes are used, everybody still races the same number of times,
-and the heats name the lanes that actually exist rather than renumbering them.
+Open **System Settings → Tracks → Lanes in service**. Uncheck the lane on the
+track it belongs to, and every round you generate from then on is scheduled
+around it: the remaining lanes are used, everybody still races the same number
+of times, and the heats name the lanes that actually exist rather than
+renumbering them.
 
 ![Lane 3 out of service, inside the track's own card](assets/screenshots/settings/01-lanes-in-service.png)
 
@@ -249,12 +240,12 @@ Unlike the rest of the track's settings, this applies as soon as you click it
 rather than when you press **Save Settings** — a lane going out of service is
 something that happens to you mid-event, not something you plan.
 
-Tick the lane again when it is fixed, and the next round uses it. A track with
+Check the lane again when it is fixed, and the next round uses it. A track with
 no working lanes generates no schedule at all, and the settings page says so.
 
 ### What happens to the round you are in the middle of
 
-It depends on how far it has got:
+It depends on how far along it is:
 
 - A round not yet started is rebuilt for the lanes that remain.
 - A round part-way through keeps every completed heat; the dead lane is
@@ -264,3 +255,8 @@ It depends on how far it has got:
 
 The full rules are in
 [Changes in the middle of a race](reference/mid-race-changes.md#a-lane-stops-working).
+
+## What's Next?
+
+- [Race Day Operations Guide](race-day.md) — running check-in, building heats, and racing with your timer
+- [Timers Reference](reference/timers.md) — supported timer models, status meanings, and troubleshooting details

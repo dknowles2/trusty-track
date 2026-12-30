@@ -54,7 +54,7 @@ theme:
 # straight onto a guide from a search result never sees that page, and the
 # same beacon counts them, so the line belongs somewhere every docs page
 # renders rather than only on the docs home.
-copyright: This documentation site counts visits. Trusty Track itself never does.
+copyright: This documentation site counts visits. See <a href="/docs/privacy/">Privacy &amp; Usage Statistics</a> for optional app stats.
 
 extra:
   homepage: https://trusty-track.com/
@@ -107,13 +107,14 @@ nav:
     - Hardware Timer: hardware-timer.md
     - Fake Timer: fake-timer.md
   - Displays and Printouts:
-    - Observation Displays: observation-displays.md
+    - Audience Displays: observation-displays.md
     - Instant Replay (Finish-line Camera): instant-replay.md
     - Printables: printables.md
     - Themes: reference/themes.md
   - Network and Backups:
     - Access and Your Network: access-and-network.md
     - Backup and Restore: backup-and-restore.md
+    - Privacy & Usage Statistics: privacy.md
   - Reference:
     - Look Something Up: reference/index.md
     - Scoring: reference/scoring.md

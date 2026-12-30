@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Community Usage Statistics — Trusty Track</title>
+  <meta name="description" content="Anonymous, aggregated community usage statistics from participating Trusty Track Pinewood Derby installs: race sizes, hardware timers, seasonality, feature adoption, and fastest scale speeds." />
+  <link rel="canonical" href="https://trusty-track.com/stats/" />
+  <link rel="icon" href="/docs/assets/favicon.png" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/stats/stats.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="stats-nav">
+    <div class="stats-nav-inner">
+      <a class="stats-brand" href="/">
+        <img src="/docs/assets/logo.png" alt="" width="34" height="34" />
+        <span>Trusty Track</span>
+      </a>
+      <nav aria-label="Primary">
+        <a href="/docs/">Docs</a>
+        <a href="https://demo.trusty-track.com">Demo</a>
+        <a href="/stats/" aria-current="page" class="active">Stats</a>
+        <a class="stats-gh" href="https://github.com/dknowles2/trusty-track">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <div class="stats-ribbon" aria-hidden="true"></div>
+
+  <main id="main" class="stats-wrap">
+    <section class="stats-hero">
+      <div>
+        <h1>Community Usage Statistics</h1>
+        <p class="stats-lead">
+          Anonymous, aggregated statistics from participating Trusty Track installs.
+        </p>
+        <div class="stats-meta">
+          <span class="badge-green">No personal info · IP addresses never saved</span>
+          <span id="updated-at">Loading latest snapshot…</span>
+        </div>
+      </div>
+      <div class="stats-actions">
+        <a class="stats-btn stats-btn-primary" href="https://stats.trusty-track.com/data.json" target="_blank" rel="noopener noreferrer">
+          ↓ Raw summary data (JSON)
+        </a>
+        <a class="stats-btn stats-btn-outline" href="/docs/privacy/">
+          What we collect &amp; opt-out →
+        </a>
+      </div>
+    </section>
+
+    <div id="stats-status" class="stats-banner" role="status" aria-live="polite">
+      Loading community statistics…
+    </div>
+
+    <div id="stats-content" hidden>
+      <!-- Top KPI Row -->
+      <section class="kpi-grid" aria-label="Summary metrics">
+        <article class="kpi-card">
+          <div class="kpi-label">Active Installs</div>
+          <div class="kpi-val" id="kpi-installs">—</div>
+          <div class="kpi-sub" id="kpi-window">Reporting in the last 90 days</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Completed Races</div>
+          <div class="kpi-val" id="kpi-races">—</div>
+          <div class="kpi-sub">Excludes practice &amp; demo races</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Racers Timed</div>
+          <div class="kpi-val" id="kpi-racers">—</div>
+          <div class="kpi-sub" id="kpi-median-racers">Median racers per race</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Fastest Scale Speed</div>
+          <div class="kpi-val" id="kpi-fastest-mph">—</div>
+          <div class="kpi-sub" id="kpi-fastest-detail">Hardware-timed runs only</div>
+        </article>
+      </section>
+
+      <!-- Fastest Runs & Race Size Distribution -->
+      <section class="mid-grid">
+        <article class="stats-card">
+          <div class="card-head">
+            <h2>Fastest Hardware-Timed Runs by Track Length</h2>
+            <span class="card-tag">1:25 scale speed</span>
+          </div>
+          <div class="table-wrap">
+            <table class="stats-table">
+              <thead>
+                <tr>
+                  <th scope="col">Track Length</th>
+                  <th scope="col" class="num">Fastest Time</th>
+                  <th scope="col" class="num">Median Best</th>
+                  <th scope="col" class="num">Top Scale Speed</th>
+                  <th scope="col" class="num">Races</th>
+                </tr>
+              </thead>
+              <tbody id="fastest-tbody"></tbody>
+            </table>
+          </div>
+          <p class="card-foot">
+            Hardware timers only · Excludes Fake Timer, practice races, and obvious timer glitches.
+          </p>
+        </article>
+
+        <article class="stats-card">
+          <div class="card-head">
+            <h2>Race Size Distribution</h2>
+            <span class="card-tag" id="race-size-tag">Racers per race</span>
+          </div>
+          <div class="chart-scroll">
+            <ul id="race-size-chart" class="vbar-chart" aria-label="Race size distribution"></ul>
+          </div>
+          <p class="card-foot">
+            Includes Cub Scout pack derbies, Awana Grand Prix, school &amp; district races.
+          </p>
+        </article>
+      </section>
+
+      <!-- Seasonality & Day of Week -->
+      <section class="timing-grid">
+        <article class="stats-card">
+          <div class="card-head">
+            <h2>When Races Happen — By Month</h2>
+            <span class="card-tag">Month only — exact dates never collected</span>
+          </div>
+          <div class="chart-scroll">
+            <ul id="month-chart" class="vbar-chart compact" aria-label="Races by month"></ul>
+          </div>
+        </article>
+
+        <article class="stats-card">
+          <div class="card-head">
+            <h2>Race Day of Week</h2>
+            <span class="card-tag">Exact dates never collected</span>
+          </div>
+          <div class="chart-scroll">
+            <ul id="dow-chart" class="vbar-chart compact" aria-label="Races by day of week"></ul>
+          </div>
+        </article>
+      </section>
+
+      <!-- Feature Adoption, Timers, Install Method -->
+      <section class="bot-grid">
+        <article class="stats-card">
+          <div class="card-head">
+            <h2>Feature Adoption</h2>
+            <span class="card-tag">% of active installs</span>
+          </div>
+          <div id="features-list" class="hbar-list"></div>
+        </article>
+
+        <article class="stats-card">
+          <div class="card-head">
+            <h2>Hardware Timers</h2>
+            <span class="card-tag">Configured tracks</span>
+          </div>
+          <div id="timers-list" class="hbar-list"></div>
+          <div id="lanes-chips" class="mini-chips"></div>
+        </article>
+
+        <article class="stats-card">
+          <div class="card-head">
+            <h2>Install Method</h2>
+            <span class="card-tag">Active installs</span>
+          </div>
+          <div id="installs-list" class="hbar-list"></div>
+          <div id="network-chips" class="mini-chips"></div>
+        </article>
+      </section>
+    </div>
+
+    <footer class="stats-footer">
+      <span>
+        Source:
+        <a href="https://stats.trusty-track.com/data.json" target="_blank" rel="noopener noreferrer">
+          <code>https://stats.trusty-track.com/data.json</code>
+        </a>
+        · Combined totals only (no individual pack data)
+      </span>
+      <a href="/">trusty-track.com</a>
+    </footer>
+  </main>
+
+  <script type="module" src="/stats/stats.js"></script>
+</body>
+</html>

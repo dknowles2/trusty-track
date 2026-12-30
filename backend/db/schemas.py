@@ -230,6 +230,10 @@ class InitialConfigCreate(BaseModel):
     replay_retention_mb: int | None = None
     clear_replay_retention_heats: bool = False
     clear_replay_retention_mb: bool = False
+    # Opt-out toggle for anonymous usage statistics (#1540), persisted
+    # atomically in `crud.create_initial_config` before the first commit so a
+    # partial failure can never leave an opted-out install enabled.
+    telemetry_enabled: bool | None = None
 
     @field_validator(*TERMINOLOGY_WORD_FIELDS)
     @classmethod

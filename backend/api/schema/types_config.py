@@ -170,6 +170,16 @@ class InitialConfigStatus:
     #: operator typed before turning the setting back on.
     replay_retention_heats: int | None = None
     replay_retention_mb: int | None = None
+    #: Anonymous usage statistics opt-out state (#1540). Enabled by default
+    #: once first-run setup completes; nothing is ever sent before setup is
+    #: saved.
+    telemetry_enabled: bool = True
+    #: ISO 8601 UTC timestamp of the last successful snapshot send, or null
+    #: when nothing has been sent yet.
+    telemetry_last_sent_at: str | None = None
+    #: True when environment flags (`TRUSTYTRACK_TELEMETRY=0`, `DO_NOT_TRACK=1`,
+    #: or demo mode) force usage statistics off regardless of the stored toggle.
+    telemetry_env_disabled: bool = False
 
 
 @strawberry.input
@@ -239,6 +249,9 @@ class InitialConfigInput:
     replay_retention_mb: int | None = None
     clear_replay_retention_heats: bool = False
     clear_replay_retention_mb: bool = False
+    #: Opt-out toggle for anonymous usage statistics (#1540). Absent means
+    #: leave unchanged on update, or default to True on initial setup.
+    telemetry_enabled: bool | None = None
 
 
 @strawberry.type

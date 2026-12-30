@@ -399,6 +399,7 @@ export type InitialConfigInput = {
   racingGroupSingular?: InputMaybe<Scalars['String']['input']>;
   replayRetentionHeats?: InputMaybe<Scalars['Int']['input']>;
   replayRetentionMb?: InputMaybe<Scalars['Int']['input']>;
+  telemetryEnabled?: InputMaybe<Scalars['Boolean']['input']>;
   tracks: Array<TrackInput>;
   vehicleArtworkKey?: InputMaybe<Scalars['String']['input']>;
   vehiclePlural?: InputMaybe<Scalars['String']['input']>;
@@ -427,6 +428,9 @@ export type InitialConfigStatus = {
   replayRetentionMb?: Maybe<Scalars['Int']['output']>;
   resolvedNameDisplay: Scalars['String']['output'];
   role: Role;
+  telemetryEnabled: Scalars['Boolean']['output'];
+  telemetryEnvDisabled: Scalars['Boolean']['output'];
+  telemetryLastSentAt?: Maybe<Scalars['String']['output']>;
   terminology: Terminology;
   tracks: Array<Track>;
   vehicleArtworkKey?: Maybe<Scalars['String']['output']>;
@@ -1131,6 +1135,7 @@ export type Query = {
   scenes: Array<Scene>;
   schedulingAlgorithms: Array<SchedulingAlgorithmOption>;
   suggestDisplayName: Scalars['String']['output'];
+  telemetryPreview: Scalars['String']['output'];
   timerModels: Array<TimerModel>;
   timerStatus?: Maybe<TimerStatus>;
   tracks: Array<Track>;

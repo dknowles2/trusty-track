@@ -23,6 +23,9 @@ dependencies = [
     # `trustytrack.local` over mDNS on macOS, Windows and Docker, where
     # there is no avahi to lean on the way the Pi install already does.
     "zeroconf>=0.140",
+    # `backend/services/telemetry.py` (#1540) — async HTTP client for
+    # optional anonymous usage statistics snapshots.
+    "httpx",
 ]
 readme = "README.md"
 requires-python = ">=3.11"
@@ -41,7 +44,6 @@ dev = [
     # in-process way to do it; keep a subprocess only when the CLI itself is
     # the subject.
     "pytest-xdist",
-    "httpx",
     "ruff",
     "mypy",
     "pyinstaller",

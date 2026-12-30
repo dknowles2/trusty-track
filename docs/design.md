@@ -218,7 +218,8 @@ The backend exposes a **GraphQL API** at `/graphql` (using Strawberry) for all d
 -   `racer(racerId)` — Get a single racer.
 -   `tracks()` — List configured tracks.
 -   `organizations()` — List organizations.
--   `initialConfig()` — Initial configuration status (organization + track). Carries `terminology` (the organization's default words, resolved) and the raw `racingGroupSingular`/`racingGroupPlural`/`organizationSingular`/`organizationPlural`/`vehicleSingular`/`vehiclePlural`/`vehicleArtworkKey` overrides the settings form reads back (#496 stage 3; #551 adds the vehicle term and its picture).
+-   `initialConfig()` — Initial configuration status (organization + track). Carries `terminology` (the organization's default words, resolved) and the raw `racingGroupSingular`/`racingGroupPlural`/`organizationSingular`/`organizationPlural`/`vehicleSingular`/`vehiclePlural`/`vehicleArtworkKey` overrides the settings form reads back (#496 stage 3; #551 adds the vehicle term and its picture), plus anonymous usage statistics state (`telemetryEnabled`, `telemetryLastSentAt`, `telemetryEnvDisabled`, #1540).
+-   `telemetryPreview()` — Exact JSON snapshot this install sends (or would send) for anonymous usage statistics (#1540). Operator-only.
 -   `rounds(raceId)` — List rounds for a race.
 -   `advancementStatus(raceId, roundId)` — Check round advancement eligibility.
 -   `raceStats(raceId)` — Lane fairness, per-racer aggregates, top moments, racing group comparison, and the track's all-time records (`trackRecords`: the fastest cars across every race on this race's track, computed on read by `services/records.py`). Carries `topScaleMph` (#610 stage 4) — the fastest-heat highlight's time converted through `domain.scale_speed.scale_mph`, null under the track's own scale-speed settings.

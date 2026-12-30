@@ -2,7 +2,7 @@
 
 Trusty Track includes a **Fake Timer** — a pretend timer that starts heats and makes up finishing times, no hardware needed. It is ideal for a practice run the night before or trying the software out.
 
-If you actually plan to run your race with no timer — calling out finishing order by eye, say — the Fake Timer is the wrong choice: it invents a time a few seconds after every heat starts, which looks exactly like a real result. Use **No Timer** instead, covered in [Race and Track Settings](reference/race-settings.md#no-timer); it turns off arming entirely and makes hand-entering the result the main control on the Race screen.
+If you actually plan to run your race with no timer — calling out finishing order by eye, say — the Fake Timer is the wrong choice: it invents a time a few seconds after every heat starts, which looks exactly like a real result. Use **No Timer** instead, covered in [Race and Track Settings](reference/race-settings.md#no-timer); it skips waiting on a timer and makes hand-entering the result the main control on the Race screen.
 
 ## 1. Choosing the Fake Timer
 
@@ -21,11 +21,11 @@ _The timer section of a track's card in System Settings, with **Fake Timer (Manu
 
 With the Fake Timer chosen, open the **Race Control** page for a race and switch to the **Race** view.
 
-When you enter a heat, you will see the **Fake Timer Controls** panel docked below the current heat. If **Debugging Mode** is on (System Settings → Advanced), the **Timer State Machine** panel — a live history of the timer's own state changes — docks directly beneath those controls, since a fake timer has no wire for a serial log to tail.
+When you enter a heat, you will see the **Fake Timer Controls** panel below the current heat.
 
 ### Workflow
 
-1.  **Prepare the Heat**: Ensure racers are assigned to lanes. The heat's status line shows **Ready**, with the timer's own state (for example, **Timer: Staged**) as muted text beside it, and **Next Heat** stays disabled until this heat has a result.
+1.  **Prepare the Heat**: Ensure racers are assigned to lanes. The heat's status line shows **Ready**, with the timer's own state (for example, **Timer: Staged**) in lighter gray beside it, and **Next Heat** stays grayed out until this heat has a result.
 2.  **Start the Timer**: Click the **Start Timer** button (the one with the green arrow) on the control panel.
     *   The race status will change to **"Racing..."** and the elapsed time counter will start running.
     *   This stands in for the real start gate opening.
@@ -39,5 +39,10 @@ _The panel docked below the current heat, on the Race tab. It collapses to its t
 
 ## Tips
 
-*   **No "Start Heat" Button**: Unlike previous versions, there is no generic "Start Heat" button on the main dashboard. You must use the Fake Timer Controls to initiate the race.
-*   **It Finishes Itself**: Starting is manual, finishing is not. Three to five seconds after you press "Start Timer", the heat records its own results, the same as if you had pressed "Finish Heat". That is deliberate — it lets you click through a whole round at about the pace a real one runs.
+*   **Use Start Timer to begin a heat**: There is no generic "Start Heat" button on the main dashboard. Use the **Start Timer** button in the Fake Timer Controls to start each heat.
+*   **It Finishes Itself**: Starting is manual, finishing is not. Three to five seconds after you press **Start Timer**, the heat records its own results, the same as if you had pressed **Finish Heat**. That is deliberate — it lets you click through a whole round at about the pace a real one runs.
+
+## What's Next?
+
+- [Connecting a Hardware Timer](hardware-timer.md) — switch to your real track timer when you are ready
+- [Race Day Operations Guide](race-day.md) — walk through check-in, scheduling, and running heats
