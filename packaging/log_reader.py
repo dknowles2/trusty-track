@@ -142,6 +142,29 @@ def filter_log_text(
     )
 
 
+def find_match_ranges(text: str, query: str) -> list[tuple[int, int]]:
+    """Return non-overlapping `(start, end)` character offsets of `query` in `text`.
+
+    Case-insensitive, matching the same needle `filter_log_text` uses so
+    highlighted spans match the filtered results one-for-one.
+    """
+    needle = query.strip().lower()
+    if not needle or not text:
+        return []
+
+    haystack = text.lower()
+    step = len(needle)
+    ranges: list[tuple[int, int]] = []
+    pos = 0
+    while True:
+        idx = haystack.find(needle, pos)
+        if idx == -1:
+            break
+        ranges.append((idx, idx + step))
+        pos = idx + step
+    return ranges
+
+
 def _cutoff_for_range(
     time_range: TimeRangeKey, now: datetime.datetime
 ) -> datetime.datetime | None:

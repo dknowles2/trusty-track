@@ -21,6 +21,7 @@ from log_reader import (
     TimeRangeKey,
     build_reveal_log_command,
     filter_log_text,
+    find_match_ranges,
 )
 from PIL import Image, ImageTk
 from status_window_state import StatusWindowState
@@ -376,6 +377,9 @@ class _WindowsLogWindow:
             padx=8,
             pady=6,
         )
+        self._text.tag_configure(
+            "search_match", background="#fff2a8", foreground="#000000"
+        )
         scrollbar = ttk.Scrollbar(body, orient="vertical", command=self._text.yview)
         self._text.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
@@ -429,14 +433,18 @@ class _WindowsLogWindow:
             self._count_var.set(f"{total} {noun}")
 
     def _render_filtered(self) -> None:
+        query = self._search_var.get()
         result = filter_log_text(
             self._raw_text,
-            query=self._search_var.get(),
+            query=query,
             time_range=self._time_range,
         )
         self._text.configure(state="normal")
         self._text.delete("1.0", "end")
         self._text.insert("end", result.text)
+        if query.strip():
+            for start, end in find_match_ranges(result.text, query):
+                self._text.tag_add("search_match", f"1.0+{start}c", f"1.0+{end}c")
         self._text.configure(state="disabled")
         self._update_count_label(result.matched_entries, result.total_entries)
         if self._autoscroll_var.get():

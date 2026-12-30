@@ -24,6 +24,7 @@ from log_reader import (
     TimeRangeKey,
     build_reveal_log_command,
     filter_log_text,
+    find_match_ranges,
 )
 from status_window_state import StatusWindowState
 
@@ -621,12 +622,25 @@ class _LogWindowController(Foundation.NSObject):
         result = filter_log_text(
             self._raw_text, query=self._query, time_range=self._time_range
         )
-        storage = self._text_view.textStorage()
-        storage.setAttributedString_(
-            Foundation.NSAttributedString.alloc().initWithString_attributes_(
+        attributed = (
+            Foundation.NSMutableAttributedString.alloc().initWithString_attributes_(
                 result.text, self._text_attrs()
             )
         )
+        if self._query.strip():
+            highlight_color = (
+                AppKit.NSColor.systemYellowColor().colorWithAlphaComponent_(  # noqa: E501
+                    0.45
+                )
+            )
+            for start, end in find_match_ranges(result.text, self._query):
+                attributed.addAttribute_value_range_(
+                    AppKit.NSBackgroundColorAttributeName,
+                    highlight_color,
+                    Foundation.NSMakeRange(start, end - start),
+                )
+        storage = self._text_view.textStorage()
+        storage.setAttributedString_(attributed)
         self._update_count_label(result.matched_entries, result.total_entries)
         if self._autoscroll_checkbox.state() == AppKit.NSControlStateValueOn:
             self._scroll_to_bottom()

@@ -130,6 +130,17 @@ def test_filter_log_text_by_time_range():
     assert all_loaded.matched_entries == 4
 
 
+def test_find_match_ranges_returns_case_insensitive_non_overlapping_spans():
+    text = "Timer error: TIMER timeout on timer"
+    assert log_reader.find_match_ranges(text, "timer") == [
+        (0, 5),
+        (13, 18),
+        (30, 35),
+    ]
+    assert log_reader.find_match_ranges(text, "   ") == []
+    assert log_reader.find_match_ranges("", "timer") == []
+
+
 def test_reveal_log_command_for_mac_and_windows():
     path = Path("/tmp/TrustyTrack/server.log")
     assert log_reader.build_reveal_log_command("Darwin", path) == [
