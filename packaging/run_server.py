@@ -407,7 +407,7 @@ if sys.platform == "darwin":
                 self._http_only_item,
                 rumps.MenuItem("View Logs", callback=self._view_logs),
                 None,
-                rumps.MenuItem(f"Trusty Track v{TT_VERSION}", callback=None),
+                rumps.MenuItem(f"Trusty Track {TT_VERSION}", callback=None),
                 rumps.MenuItem("Quit TrustyTrack", callback=self._quit),
             ]
 
@@ -593,7 +593,7 @@ elif sys.platform == "win32":
                 ),
                 pystray.MenuItem("View Logs", self._view_logs),
                 pystray.Menu.SEPARATOR,
-                pystray.MenuItem(f"Trusty Track v{TT_VERSION}", None),
+                pystray.MenuItem(f"Trusty Track {TT_VERSION}", None),
                 pystray.MenuItem("Quit TrustyTrack", self._quit),
             )
             self._icon_obj = pystray.Icon(

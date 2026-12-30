@@ -2,7 +2,7 @@
 ; Produces a Windows installer for Trusty Track.
 ;
 ; Run with:
-;   iscc TrustyTrack.iss /DMyAppVersion=1.0.0
+;   iscc TrustyTrack.iss /DMyAppVersion=2026.12.0
 
 #ifndef MyAppVersion
   #define MyAppVersion "0.0.0"
