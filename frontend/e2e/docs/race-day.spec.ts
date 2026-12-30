@@ -405,7 +405,7 @@ test('take screenshots', async ({ page }) => {
     // line is inside the fake timer panel, which is collapsed for every
     // screenshot now — so the signal is the state the panel's title bar keeps
     // showing either way.
-    await expect(page.locator('.fake-timer-mole').getByText('ARMED')).toBeVisible({
+    await expect(page.locator('.fake-timer-mole').getByText('Staged')).toBeVisible({
         timeout: 30000,
     });
 
@@ -585,7 +585,7 @@ test('take screenshots', async ({ page }) => {
 
     // The last qualifying heat, run on screen — so the client *watches* the
     // round become decided and raises the summary. See the note above.
-    await expect(page.locator('.fake-timer-mole').getByText('ARMED')).toBeVisible({
+    await expect(page.locator('.fake-timer-mole').getByText('Staged')).toBeVisible({
         timeout: 30000,
     });
     await runFakeHeat(page, await nextUnrunHeatId(page, raceId));
@@ -633,7 +633,7 @@ test('take screenshots', async ({ page }) => {
     // there while waiting means the arming is watched through a covered page.
     await dismissRoundSummary(page);
 
-    await expect(page.locator('.fake-timer-mole').getByText('ARMED')).toBeVisible({
+    await expect(page.locator('.fake-timer-mole').getByText('Staged')).toBeVisible({
         timeout: 30000,
     });
     await runFakeHeat(page, await nextUnrunHeatId(page, raceId));

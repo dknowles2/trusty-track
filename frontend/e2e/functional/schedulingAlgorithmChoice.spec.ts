@@ -130,5 +130,5 @@ test('an uncovered shape greys the Perfect-N option with a reason', async ({ pag
 
     const perfectN = page.getByLabel('Perfect-N chart');
     await expect(perfectN).toBeDisabled();
-    await expect(page.getByText(/No Perfect-N chart is published for 6 cars on 4 lanes/)).toBeVisible();
+    await expect(page.getByText(/No Perfect-N chart is available for 6 cars on 4 lanes/)).toBeVisible();
 });
