@@ -4,6 +4,7 @@ import { useQuery, useMutation, gql } from 'urql';
 import BackupPanel from '../components/BackupPanel';
 import PinFieldRow from '../components/PinFieldRow';
 import SettingsNav from '../components/SettingsNav';
+import TelemetryPanel from '../components/TelemetryPanel';
 import ThemePicker from '../components/ThemePicker';
 import VehiclePicker from '../components/VehiclePicker';
 import AppearancePreview from '../components/AppearancePreview';
@@ -49,6 +50,7 @@ const SECTION_DOCS_KEY: Record<SectionId, DocsKey> = {
   access: 'settings-access',
   tracks: 'settings-tracks',
   advanced: 'settings-advanced',
+  privacy: 'settings-privacy',
   backup: 'settings-backup',
 };
 import { NAME_DISPLAY_OPTIONS } from '../../core/displayName';
@@ -95,6 +97,9 @@ const GET_INITIAL_CONFIG = gql`
       keepReplays
       replayRetentionHeats
       replayRetentionMb
+      telemetryEnabled
+      telemetryLastSentAt
+      telemetryEnvDisabled
       tracks {
         id
         name
@@ -151,6 +156,9 @@ const CREATE_INITIAL_CONFIG = gql`
       vehiclePlural
       vehicleArtworkKey
       nameDisplay
+      telemetryEnabled
+      telemetryLastSentAt
+      telemetryEnvDisabled
       tracks {
         id
         name
@@ -180,6 +188,9 @@ const UPDATE_INITIAL_CONFIG = gql`
       keepReplays
       replayRetentionHeats
       replayRetentionMb
+      telemetryEnabled
+      telemetryLastSentAt
+      telemetryEnvDisabled
     }
   }
 `;
@@ -346,6 +357,12 @@ export default function SystemConfig() {
   const [replayRetentionHeats, setReplayRetentionHeats] = useState('');
   const [replayRetentionMb, setReplayRetentionMb] = useState('');
 
+  // Anonymous usage statistics (#1540) — enabled by default once setup is
+  // saved, with an explicit opt-out shown before the first save.
+  const [telemetryEnabled, setTelemetryEnabled] = useState(true);
+  const [telemetryLastSentAt, setTelemetryLastSentAt] = useState<string | null>(null);
+  const [telemetryEnvDisabled, setTelemetryEnvDisabled] = useState(false);
+
   const [tracks, setTracks] = useState<TrackFields[]>([blankTrack('Main Track')]);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -441,6 +458,9 @@ export default function SystemConfig() {
       setReplayRetentionMb(
         data.initialConfig.replayRetentionMb != null ? String(data.initialConfig.replayRetentionMb) : '',
       );
+      setTelemetryEnabled(data.initialConfig.telemetryEnabled ?? true);
+      setTelemetryLastSentAt(data.initialConfig.telemetryLastSentAt ?? null);
+      setTelemetryEnvDisabled(!!data.initialConfig.telemetryEnvDisabled);
       // Seeded from the *raw* override fields, not the resolved `terminology`
       // — seeding from the resolved words would show "Den" as this
       // install's own custom word and offer no way to tell it apart from
@@ -567,6 +587,14 @@ export default function SystemConfig() {
           // (`weight_limit_oz`'s own `clearWeightLimit` shape) rather than
           // an omitted field, since omitted already means "leave alone".
           keepReplays,
+          // When env flags force telemetry off, Initial Setup persists false
+          // (matching the unchecked box the operator sees) while editing omits
+          // the field so unrelated saves preserve the stored DB preference.
+          ...(telemetryEnvDisabled
+            ? isEditing
+              ? {}
+              : { telemetryEnabled: false }
+            : { telemetryEnabled }),
           ...(replayRetentionHeats.trim() === ''
             ? { clearReplayRetentionHeats: true }
             : { replayRetentionHeats: Number(replayRetentionHeats) }),
@@ -895,7 +923,7 @@ export default function SystemConfig() {
    * returned tree, and a React element that is never included is never
    * mounted — its own component functions never run.
    */
-  const formSections: Record<'general' | 'appearance' | 'access' | 'tracks' | 'advanced', ReactNode> = {
+  const formSections: Record<'general' | 'appearance' | 'access' | 'tracks' | 'advanced' | 'privacy', ReactNode> = {
     general: (
       <section aria-labelledby="settings-general" data-testid="general-panel">
         <SectionHeading id="general" sectioned={sectioned} />
@@ -1325,6 +1353,24 @@ export default function SystemConfig() {
             <div style={{ marginTop: '1rem' }}>{replayControls}</div>
           </details>
         )}
+      </section>
+    ),
+
+    privacy: (
+      <section aria-labelledby="settings-privacy" data-testid="privacy-panel">
+        {sectioned ? (
+          <SectionHeading id="privacy" sectioned={sectioned} />
+        ) : (
+          <h2 style={{ marginBottom: '0.5rem' }}>Anonymous Usage Statistics</h2>
+        )}
+        <TelemetryPanel
+          enabled={telemetryEnabled}
+          envDisabled={telemetryEnvDisabled}
+          lastSentAt={telemetryLastSentAt}
+          isEditing={isEditing}
+          disabled={!isOperator}
+          onChange={setTelemetryEnabled}
+        />
       </section>
     ),
   };

@@ -113,6 +113,7 @@ describe('docsKey usage matches docsLinks.json in both directions', () => {
     usedKeys.add('settings-access');
     usedKeys.add('settings-tracks');
     usedKeys.add('settings-advanced');
+    usedKeys.add('settings-privacy');
     usedKeys.add('settings-backup');
 
     for (const file of files) {
