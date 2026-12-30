@@ -1,0 +1,99 @@
+{
+  "days": {
+    "2026-12-30": {
+      "captured_at": "2026-12-30T16:50:42Z",
+      "releases": {
+        "v1.0.0": {
+          "docker_compose": 0,
+          "macos": 0,
+          "other": 0,
+          "published_at": "2026-03-01T15:07:39Z",
+          "raspberry_pi": 0,
+          "total": 0,
+          "windows": 0
+        },
+        "v1.1.1": {
+          "docker_compose": 1,
+          "macos": 3,
+          "other": 0,
+          "published_at": "2026-08-30T23:46:18Z",
+          "raspberry_pi": 0,
+          "total": 7,
+          "windows": 3
+        },
+        "v1.1.2": {
+          "docker_compose": 1,
+          "macos": 7,
+          "other": 0,
+          "published_at": "2026-08-31T01:53:49Z",
+          "raspberry_pi": 0,
+          "total": 16,
+          "windows": 8
+        },
+        "v1.2.0": {
+          "docker_compose": 3,
+          "macos": 11,
+          "other": 0,
+          "published_at": "2026-09-06T13:02:29Z",
+          "raspberry_pi": 0,
+          "total": 26,
+          "windows": 12
+        },
+        "v1.3.0": {
+          "docker_compose": 1,
+          "macos": 2,
+          "other": 0,
+          "published_at": "2026-09-14T00:41:14Z",
+          "raspberry_pi": 0,
+          "total": 7,
+          "windows": 4
+        },
+        "v1.4.0": {
+          "docker_compose": 1,
+          "macos": 3,
+          "other": 0,
+          "published_at": "2026-09-18T17:51:19Z",
+          "raspberry_pi": 0,
+          "total": 8,
+          "windows": 4
+        },
+        "v1.4.1": {
+          "docker_compose": 1,
+          "macos": 2,
+          "other": 0,
+          "published_at": "2026-09-20T20:43:55Z",
+          "raspberry_pi": 1,
+          "total": 7,
+          "windows": 3
+        },
+        "v1.5.0": {
+          "docker_compose": 3,
+          "macos": 50,
+          "other": 0,
+          "published_at": "2026-09-21T20:03:25Z",
+          "raspberry_pi": 1,
+          "total": 85,
+          "windows": 31
+        },
+        "v1.6.0": {
+          "docker_compose": 0,
+          "macos": 2,
+          "other": 0,
+          "published_at": "2026-12-29T04:04:54Z",
+          "raspberry_pi": 0,
+          "total": 3,
+          "windows": 1
+        }
+      },
+      "totals": {
+        "docker_compose": 11,
+        "macos": 80,
+        "other": 0,
+        "raspberry_pi": 2,
+        "total": 159,
+        "windows": 66
+      }
+    }
+  },
+  "repo": "dknowles2/trusty-track"
+}
