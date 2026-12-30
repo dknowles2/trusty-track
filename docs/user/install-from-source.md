@@ -2,10 +2,14 @@
 
 This guide is for developers and advanced users who want to run Trusty Track by cloning the repository and building it locally.
 
+> [!TIP]
+> **Not a developer?** Use the [macOS App](install-mac.md) or [Windows App](install-windows.md) instead — they install with a normal double-click and need no terminal commands.
+
 ## Prerequisites
 
 Before you begin, ensure you have the following installed on your system:
 
+- **macOS, Linux, or Windows with Windows Subsystem for Linux (WSL)** (the shell scripts require a Unix-like shell)
 - **Python 3.11 or higher**
 - **Node.js 22 or higher**
 - **Git**
@@ -20,20 +24,33 @@ Before you begin, ensure you have the following installed on your system:
    ```
 
 2. **Run the installation script:**
-   This script will create a Python virtual environment, install backend dependencies, and build the React frontend.
+   This script creates a Python virtual environment, installs backend dependencies, and builds the React frontend.
    ```bash
    ./scripts/install.sh
    ```
 
 ## Running the Application
 
-Once installed, you can start the application with a single command:
+Once installed, start the application with a single command:
 
 ```bash
 ./scripts/serve.sh
 ```
 
-The application will be available at [https://localhost:8005](https://localhost:8005). `serve.sh` always runs over HTTPS with a self-signed certificate it generates on first run, so your browser will warn that the certificate isn't trusted — that's expected for a local install; accept it to continue.
+The application is available at [https://localhost:8005](https://localhost:8005). `serve.sh` always runs over HTTPS with a self-signed certificate it generates on first run, so your browser will warn that the certificate isn't trusted — that's expected for a local install; accept it to continue.
+
+> [!NOTE]
+> Running from source uses port **8005**, unlike the packaged macOS, Windows, Docker, and Raspberry Pi installs, which use port **8000**.
+
+## Stopping and Updating
+
+- **Stop the server:** Press **Ctrl+C** in the terminal where `./scripts/serve.sh` is running.
+- **Update to the latest code:** Stop the server, then run:
+
+  ```bash
+  git pull
+  ./scripts/install.sh
+  ```
 
 ## Configuration
 
@@ -52,3 +69,8 @@ TRUSTYTRACK_DATA_DIR=/opt/trusty-data ./scripts/serve.sh
 
 You can verify that the server is running by visiting the health check endpoint:
 [https://localhost:8005/health](https://localhost:8005/health)
+
+## What's next?
+
+- Follow the [Getting Started guide](../getting-started.md) to set up your first race.
+- See the [Development guide](../development.md) if you plan to make changes or run the test suite.

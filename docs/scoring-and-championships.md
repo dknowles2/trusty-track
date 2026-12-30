@@ -23,7 +23,7 @@ Every car's score is its **average time**, and the fastest average wins.
 Pick this if you have an electronic timer (including the built-in practice
 timer). It is the default for good reasons:
 
-- The averages stay fair even when things go sideways — a late arrival, a
+- The averages stay fair even when things go wrong — a late arrival, a
   lane that stops working — because an average does not care how many heats
   each car ran.
 - Exact times make ties rare, and give every family a number to take home
@@ -42,7 +42,7 @@ all you need is somebody at the finish line calling the order, typed
 straight into the race screen. Set the track's **Timer Type** to **No
 timer** (see [Race and Track Settings](reference/race-settings.md#no-timer))
 and that becomes the main way results are recorded, rather than a fallback
-behind a timer that never arms.
+behind a timer you do not have.
 
 Two things to know about points, both handled for you:
 
@@ -77,11 +77,10 @@ mean when they say "fastest run wins." A car that's quick once and unlucky
 twice places on the once; the other heats simply don't count against it.
 Needs a timer.
 
-- A bad run — a wheel comes off, the car jumps the lane — is not penalised
+- A bad run — a wheel comes off, the car jumps the lane — is not penalized
   at all, because it was never a candidate for the racer's best time.
-- A car that never finishes a single heat has no time to offer, and sorts
-  below every car that finished at least one — never finishing is worse
-  than a bad average, not merely absent from it.
+- A car that never finishes a single heat has no recorded time, so it ranks
+  below every car that finished at least one.
 - Like Timed, it doesn't care how many heats each car ran, so a lane outage
   or a late arrival never sets a round aside.
 
@@ -94,7 +93,7 @@ meaning off. Set it to `1` or more and each car's worst counted results are
 set aside before scoring, under whichever of the four methods you picked.
 
 It's the honest version of what Timed, Points and Cumulative time already
-do about a bad run. Today, without it, a DNF is scored as a flat
+do about a bad run. Without it, a Did Not Finish (DNF) is scored as a flat
 9.999-second penalty, or as last place — a number invented because the
 scoring math needs one. Turn dropping on, and the run a wheel came off in
 is usually the run that gets dropped: rather than inventing a bad number for
@@ -103,12 +102,10 @@ one had never been scheduled.
 
 Two things worth knowing before you turn it on:
 
-- **It only fires once every car who has raced has the same number of
-  counted heats, with at least one to spare.** If a lane outage or a late
-  arrival has left the field uneven, nothing is dropped, and the standings
-  say so — dropping one run each from cars with different heat counts would
-  just move the unfairness Points and Cumulative time already guard
-  against one heat later, so Trusty Track refuses to do it.
+- **It only applies once every racer has the same number of counted heats,
+  with at least one to spare.** If a lane outage or a late arrival leaves
+  racers with different heat counts, nothing is dropped and the Standings
+  page says so.
 - **It does nothing under Fastest single run.** That method already keeps
   only a car's best time; there is no "worst" left to drop that could ever
   change which one that is.
@@ -123,51 +120,24 @@ way. Ties happen a lot with points and only rarely with times.
 Whether anything beyond that gets decided is up to the race's **Tiebreaker**
 setting, next to Scoring on the race form. The default, **Leave it shared**,
 is a judgment call left to you, same as always: settle it with a
-[race-off](reference/scoring.md#settling-a-tie-with-a-race-off), or by
+[run-off](reference/scoring.md#settling-a-tie-with-a-race-off), or by
 correcting a time if one was recorded wrong.
 
-If you'd rather Trusty Track settle it automatically, which of the other
-four to pick depends on how the race is scored. **Fastest single heat** is
-tautological under **Fastest single run** scoring — that comparison is
-exactly what produced the tie in the first place — and nowhere else.
-**Lowest total time** is tautological under **Cumulative time** scoring
-*only* while nothing is being dropped; it is never ruled out under
-**Timed (average)**, for a reason worth stating plainly since it is easy to
-assume otherwise:
+If you'd rather Trusty Track settle ties automatically, pick the tiebreaker
+that matches your scoring method:
 
-- **Timed (average) races** want **Fastest single heat** — the traditional
-  pinewood answer, and what most packs mean by "fastest run wins". **Lowest
-  total time** can help too, and often does: Timed keeps a round a lane
-  outage or a latecomer disrupted rather than dropping it, so two tied cars
-  can average the same time on a *different* number of counted heats, and
-  their raw totals then differ even though their averages don't.
-- **Cumulative time races** want **Fastest single heat**. **Lowest total
-  time** does nothing here *if* worst runs aren't being dropped — it is
-  exactly what Cumulative time already scores by — but once a drop is
-  active, Cumulative time scores the total *after* dropping while this
-  method still compares the raw, undropped total, and the two can disagree.
-- **Fastest single run races** want **Lowest total time**, if consistency
-  across every heat should count for more than the one great run the
-  scoring itself already ranks by. **Fastest single heat** does nothing
-  here, with or without a drop — dropping the worst (highest) values can
-  never remove the best one.
-- **Points races with a timer running** can use either **Fastest single
-  heat** or **Lowest total time**, since a time is still being recorded
-  even though it is not the score.
-- **Points races on a track with no timer** — see
-  [No timer](reference/race-settings.md#no-timer) — have no time to compare,
-  so **Fastest single heat** and **Lowest total time** will never fire.
-  **Countback** (most 1st places, then most 2nds…) is the one that works
-  from places alone, which every points race has whether or not a timer is
-  running.
-- **Head-to-head** suits a small, close field — den-sized rounds where the
-  tied cars are likely to have actually raced each other more than once.
-  In a large field it resolves less often, since two tied cars may never
-  have shared a heat.
+| Scoring method | Best automatic tiebreaker | Notes |
+| --- | --- | --- |
+| **Timed (average)** | **Fastest single heat** | **Lowest total time** also works if racers ran different heat counts (for example, after a lane outage or late arrival). |
+| **Cumulative time** | **Fastest single heat** | **Lowest total time** does nothing (checks the exact same time) unless you are also dropping worst runs. |
+| **Fastest single run** | **Lowest total time** | Breaks a tie using consistency across all heats. **Fastest single heat** does nothing (checks the exact same time). |
+| **Points (with a timer)** | **Fastest single heat** or **Lowest total time** | Both work because times are still recorded even though points decide the rank. |
+| **Points (no timer)** | **Countback** | Compares most 1st places, then most 2nds, and so on. Time-based tiebreakers will not apply without a timer. |
+| **Small, close rounds** | **Head-to-head** | Compares heats where the tied cars raced each other directly. Works best in small den rounds; in large packs, tied cars may never have shared a heat. |
 
-Choosing a method that cannot help is not blocked — Trusty Track warns
-rather than refuses, right in the race form's Ties fieldset, naming the
-reason it won't fire for that race.
+Choosing a method that cannot help is not blocked — Trusty Track warns you
+right in the race form's **Ties** section and explains why it will not apply
+for that race.
 
 Whichever is picked, a tie the method cannot settle — identical times, cars
 that never met, no data at all — is reported rather than guessed at. The
@@ -226,7 +196,7 @@ way, you choose where its racers come from and how many:
   automatically; with Add Round, pick the earlier round from the list. The
   last cars standing from an elimination round can feed a final the same
   way — and if the wizard's own qualifying round in step 1 was Elimination,
-  its *first* championship round chains to it automatically too, since an
+  its *first* championship round automatically pulls racers from it too, since an
   elimination round has no "each den" or "overall" standings to draw a
   final from otherwise.
 
@@ -273,7 +243,7 @@ walkthrough.
 ## Standings and trophies are different things
 
 The Standings page is the ranking. The [Awards](awards.md) page is the
-hardware — and it is where "how many trophies" actually lives. Speed awards
+trophies — and it is where "how many trophies" actually lives. Speed awards
 like Fastest Car or Fastest Wolf are always worked out from the standings as
 they are *right now*, so correcting a time moves the trophy with it, right
 up until you announce it. Judged awards like Best Paint are chosen by
@@ -282,8 +252,8 @@ people and never move on their own.
 One number that used to trip people up: **Championship Trophies** on the
 race settings decides how many cars go into the final, and it is also how
 many trophies get created for you — the moment that final exists, Trusty
-Track seeds 1st, 2nd, 3rd (and so on) onto the Awards page automatically, so
+Track automatically creates 1st, 2nd, 3rd (and so on) on the Awards page, so
 there is nothing to add by hand for the trophies every pack gives out. It
-only seeds once; adding Best Paint or any other trophy of your own afterward
+only creates them once; adding Best Paint or any other trophy of your own afterward
 is exactly the same as always. See [The Championship Trophies
 number](reference/championship-rounds.md#the-championship-trophies-number).

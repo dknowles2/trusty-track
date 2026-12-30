@@ -101,12 +101,13 @@ Full documentation lives at **[trusty-track.com/docs](https://trusty-track.com/d
 | [Race Stats](https://trusty-track.com/docs/race-stats/) | Lane fairness, per-racer numbers, and CSV exports |
 | [Hardware Timer](https://trusty-track.com/docs/hardware-timer/) | Connecting an electronic finish line and running diagnostics |
 | [Fake Timer](https://trusty-track.com/docs/fake-timer/) | Practicing the whole race without a physical track |
-| [Observation Displays](https://trusty-track.com/docs/observation-displays/) | Setting up audience screens and projectors |
+| [Audience Displays](https://trusty-track.com/docs/observation-displays/) | Setting up audience screens and projectors |
 | [Instant Replay](https://trusty-track.com/docs/instant-replay/) | Using a phone or laptop as a finish-line replay camera |
 | [Printables](https://trusty-track.com/docs/printables/) | Pit passes, driver's licenses, check-in codes, and car labels |
 | [Themes](https://trusty-track.com/docs/reference/themes/) | Choosing looks for the app, wall displays, and printouts |
 | [Access and Your Network](https://trusty-track.com/docs/access-and-network/) | PINs, local networking, display permissions, and activity log |
 | [Backup and Restore](https://trusty-track.com/docs/backup-and-restore/) | Saving an event to one zip file and restoring it |
+| [Privacy & Usage Statistics](https://trusty-track.com/docs/privacy/) | How your data stays offline, plus optional anonymous usage stats |
 | [Reference](https://trusty-track.com/docs/reference/) | Detailed rules, settings, timer lists, and glossary |
 
 ### Developer Documentation

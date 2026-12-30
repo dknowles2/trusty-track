@@ -1,6 +1,8 @@
 # Installing Trusty Track
 
-Trusty Track can be installed in several different ways depending on your technical comfort level and how you plan to use it.
+**Most volunteers should use the [macOS App](install-mac.md) or [Windows App](install-windows.md).** They install like any normal desktop app and work right away on race day, with no command line required.
+
+If you want a permanent home-server setup or a dedicated plug-in box, Docker and Raspberry Pi options are also available.
 
 ---
 
@@ -8,23 +10,23 @@ Trusty Track can be installed in several different ways depending on your techni
 
 | Method | Difficulty | Best for |
 |--------|-----------|----------|
-| [macOS App](install-mac.md) | Easy | Mac users who want to double-click and go |
-| [Windows App](install-windows.md) | Easy | Windows users who want to double-click and go |
-| [Docker](install-docker.md) | Medium | Running a permanent instance on a home server or NAS |
-| [Raspberry Pi](install-raspberry-pi.md) | Medium | A dedicated plug-in appliance that starts automatically |
-| [From Source](install-from-source.md) | Advanced | Developers who want to modify the code |
+| [macOS App](install-mac.md) | Easy (Recommended) | Running a derby from a Mac laptop or desktop |
+| [Windows App](install-windows.md) | Easy (Recommended) | Running a derby from a Windows laptop or desktop |
+| [Docker](install-docker.md) | Technical | Running Trusty Track permanently on a home server or network storage box (NAS) |
+| [Raspberry Pi](install-raspberry-pi.md) | Technical | Building a dedicated plug-in box that starts automatically when powered on |
+| [From Source](install-from-source.md) | Developer | Developers who want to modify the code |
 
 ---
 
 ## Quick recommendations
 
-**"I want to try it out on my Mac or Windows PC"**
+**"I want to run a derby from my Mac or Windows laptop (recommended)"**
 → Download the [macOS app](install-mac.md) or [Windows app](install-windows.md).
 
 **"I want to run it permanently on my home network"**
-→ Use [Docker](install-docker.md) on any server or NAS, or set up a [Raspberry Pi](install-raspberry-pi.md).
+→ Use [Docker](install-docker.md) on a home server or network storage box (NAS), or set up a [Raspberry Pi](install-raspberry-pi.md).
 
-**"I want a dedicated plug-in appliance for race day"**
+**"I want a dedicated plug-in box for race day"**
 → Set up a [Raspberry Pi](install-raspberry-pi.md).
 
 **"I'm a developer"**
@@ -34,10 +36,10 @@ Trusty Track can be installed in several different ways depending on your techni
 
 ## System requirements
 
-| Method | OS | RAM | Disk |
-|--------|-----|-----|------|
+| Method | Operating System | Memory (RAM) | Disk Space |
+|--------|------------------|--------------|------------|
 | macOS App | macOS 12 (Monterey) or later | 512 MB | 200 MB |
 | Windows App | Windows 10 or later (64-bit) | 512 MB | 200 MB |
-| Docker | Any OS with Docker Engine | 256 MB | 200 MB + data |
-| Raspberry Pi | Raspberry Pi OS Lite (64-bit, Bookworm) | 1 GB recommended | 4 GB SD card minimum |
-| From Source | macOS, Linux, Windows (WSL) | 512 MB | 500 MB |
+| Docker | Any computer with Docker installed | 256 MB | 200 MB + race data |
+| Raspberry Pi | Raspberry Pi OS Lite (64-bit) | 2 GB or more recommended | 8 GB SD card minimum |
+| From Source | macOS, Linux, or Windows (using Windows Subsystem for Linux / WSL) | 512 MB | 500 MB |
