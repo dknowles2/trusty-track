@@ -71,7 +71,7 @@ Setup](race-setup.md) if this is your first race.
 ## The schedule: by rank, then a grand final
 
 Once your roster is checked in, open the Schedule tab and click **Start
-Round Creation Wizard**, the same as any race. For a district or council
+Race Schedule Wizard**, the same as any race. For a district or council
 derby, it no longer opens on "everyone races together" — it already knows
 what you are setting up:
 
@@ -80,7 +80,7 @@ what you are setting up:
   den" race uses.
 - **Step 2**'s championship round opens on **Each Rank**, with **Number to
   pick** defaulting to 2 per rank (never fewer than your race's own
-  **Championship Trophies** setting) — the grand final's field. A
+  **Championship Finalists** setting) — the grand final's field. A
   second checkbox, **Also give one overall trophy**, is already checked:
   besides a champion for each rank, it automatically adds a trophy for
   whoever is fastest across the whole grand final — the event's overall winner.

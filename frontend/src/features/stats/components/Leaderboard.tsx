@@ -524,7 +524,7 @@ export default function Leaderboard({ raceId }: LeaderboardProps) {
           <thead>
             <tr style={{ background: 'var(--scouting-blue)', color: 'var(--on-primary-color)' }}>
               <th className="lb-col-rank" style={{ padding: '12px', textAlign: 'left', width: '60px' }}>Rank</th>
-              <th className="lb-col-avatar" style={{ padding: '12px', textAlign: 'center', width: '60px' }}>Avatar</th>
+              <th className="lb-col-avatar" style={{ padding: '12px', textAlign: 'center', width: '60px' }}>Photo</th>
               <th className="lb-col-car" style={{ padding: '12px', textAlign: 'left', width: '80px' }}>{vehicle} #</th>
               <th style={{ padding: '12px', textAlign: 'left' }}>Name</th>
               <th className="lb-col-den" style={{ padding: '12px', textAlign: 'left' }}>{group}</th>
@@ -700,10 +700,18 @@ export default function Leaderboard({ raceId }: LeaderboardProps) {
           : selectedRound?.advancementFromBottom
           ? scoringStrategy === 'TIMED'
             ? 'Higher average time wins this round'
-            : 'Higher total points win this round (1st place = 1 point, 2nd = 2 points, etc.)'
+            : scoringStrategy === 'CUMULATIVE_TIME'
+              ? 'Higher total time wins this round'
+              : scoringStrategy === 'FASTEST_TIME'
+                ? 'Slower best time wins this round'
+                : 'Higher total points win this round (1st place = 1 point, 2nd = 2 points, etc.)'
           : scoringStrategy === 'TIMED'
             ? 'Lower average time is better'
-            : 'Lower total points is better (1st place = 1 point, 2nd = 2 points, etc.)'
+            : scoringStrategy === 'CUMULATIVE_TIME'
+              ? 'Lower total time is better'
+              : scoringStrategy === 'FASTEST_TIME'
+                ? 'Faster best time is better'
+                : 'Lower total points is better (1st place = 1 point, 2nd = 2 points, etc.)'
         }
       </div>
     </div>

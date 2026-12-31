@@ -11,11 +11,11 @@ Open the **Awards** tab from the top navigation bar of your race.
 
 ## The championship trophies are already here
 
-As soon as your race has a final (built by the Round Wizard or added through **Add Round**), this page automatically lists 1st, 2nd, 3rd, and any additional **Championship Trophies** from your race settings. No winner is shown until the final is raced. If your pack races by den, each den gets its own set — and if a final draws from every den (such as a district grand final), checking **Also give one overall trophy** in the Round Wizard adds one more set for the overall winner. You do not need to type these in by hand; add Best Paint or other custom awards below.
+As soon as your race has a final (built by the Round Wizard or added through **Add Round**), this page automatically lists 1st, 2nd, 3rd, and any additional **Championship Finalists** from your race settings. No winner is shown until the final is raced. If your pack races by den, each den gets its own set — and if a final draws from every den (such as a district grand final), checking **Also give one overall trophy** in the Round Wizard adds one more set for the overall winner. You do not need to type these in by hand; add Best Paint or other custom awards below.
 
 Deleted them by mistake, or skipped the wizard entirely? When the Awards page
 is empty, it offers an **Add the N championship trophies** button that brings
-the same set back once a final exists — see [The Championship Trophies
+the same set back once a final exists — see [The Championship Finalists
 number](reference/championship-rounds.md#the-championship-trophies-number)
 for the exact rule.
 

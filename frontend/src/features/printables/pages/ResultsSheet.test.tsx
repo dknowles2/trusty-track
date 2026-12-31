@@ -156,7 +156,7 @@ describe('ResultsSheet', () => {
         expect(headings).toEqual(['Results sheet', 'Overall standings', 'Grand Finals']);
         expect(screen.getByText('Zack Quick')).toBeInTheDocument();
         expect(
-            screen.getByText('Qualifying rounds only — the championship result is above.'),
+            screen.getByText('Qualifying rounds only — championship results are below.'),
         ).toBeInTheDocument();
     });
 

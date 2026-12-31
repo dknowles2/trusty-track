@@ -187,7 +187,9 @@ class TestRefusingAnArchive:
         with zipfile.ZipFile(buffer, "w") as zf:
             zf.writestr("something.txt", "hello")
         buffer.seek(0)
-        with pytest.raises(backup.ArchiveError, match="no manifest"):
+        with pytest.raises(
+            backup.ArchiveError, match="missing Trusty Track backup information"
+        ):
             self._restore(buffer, data_dir)
 
     def test_an_archive_from_a_newer_trusty_track(
@@ -308,7 +310,7 @@ class TestRefusingAnArchive:
         assert manifest.schema_revision != "9999_future"
         buffer.seek(0)
 
-        with pytest.raises(backup.ArchiveError, match="schema 9999_future"):
+        with pytest.raises(backup.ArchiveError, match="newer version of Trusty Track"):
             self._restore(buffer, data_dir)
 
     def test_a_member_that_would_write_outside_the_data_directory(
@@ -328,9 +330,7 @@ class TestRefusingAnArchive:
         # above (#888).
         monkeypatch.setattr(backup, "MAX_ARCHIVE_DATABASE_BYTES", 4)
         archive = _make_archive(data_dir, source_engine)
-        with pytest.raises(
-            backup.ArchiveError, match="larger than this install accepts"
-        ):
+        with pytest.raises(backup.ArchiveError, match="larger than the .* MB limit"):
             self._restore(archive, data_dir)
 
     def test_an_upload_member_larger_than_the_cap_is_refused(
@@ -339,9 +339,7 @@ class TestRefusingAnArchive:
         (data_dir / "uploads" / "racer.png").write_bytes(b"a rather large photograph")
         monkeypatch.setattr(backup, "MAX_ARCHIVE_UPLOAD_BYTES", 4)
         archive = _make_archive(data_dir, source_engine)
-        with pytest.raises(
-            backup.ArchiveError, match="larger than this install accepts"
-        ):
+        with pytest.raises(backup.ArchiveError, match="larger than the .* MB limit"):
             self._restore(archive, data_dir)
 
     def test_an_oversized_member_is_refused_before_anything_is_staged(

@@ -112,7 +112,7 @@ class SpeedRule:
 
     def __post_init__(self) -> None:
         if self.place < 1:
-            raise ValueError(f"place is 1-based; got {self.place}")
+            raise ValueError(f"Place must be 1 or higher (got {self.place}).")
 
     @property
     def is_round_scoped(self) -> bool:

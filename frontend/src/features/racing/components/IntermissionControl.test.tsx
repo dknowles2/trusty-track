@@ -243,7 +243,7 @@ describe('the highlights checkbox (#177 stage 3)', () => {
     render(<IntermissionControl raceId={1} />);
 
     expect(screen.queryByTestId('intermission-highlights-checkbox')).toBeNull();
-    expect(screen.getByText(/Turn on stored clips in Settings/)).toBeInTheDocument();
+    expect(screen.getByText(/Turn on Keep replay clips in System Settings/)).toBeInTheDocument();
   });
 
   it('is absent, with the same note, when stored clips are on but the race has no clip yet', () => {
@@ -251,7 +251,7 @@ describe('the highlights checkbox (#177 stage 3)', () => {
     render(<IntermissionControl raceId={1} />);
 
     expect(screen.queryByTestId('intermission-highlights-checkbox')).toBeNull();
-    expect(screen.getByText(/Turn on stored clips in Settings/)).toBeInTheDocument();
+    expect(screen.getByText(/Turn on Keep replay clips in System Settings/)).toBeInTheDocument();
   });
 
   it('is offered, checked by default, once both conditions hold', () => {

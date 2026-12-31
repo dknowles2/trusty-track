@@ -150,7 +150,7 @@ function exportHeatResults(heatResults: HeatResultRow[], raceName: string, vehic
 }
 
 function exportRacerStats(racerStats: RacerStat[], raceName: string, groupWord = 'Den', vehicleWord = 'Car') {
-  const header: CsvRow = [`${vehicleWord} #`, 'First Name', 'Last Name', groupWord, 'Heats', 'Min (s)', 'Avg (s)', 'Max (s)', 'Std Dev'];
+  const header: CsvRow = [`${vehicleWord} #`, 'First Name', 'Last Name', groupWord, 'Heats', 'Min (s)', 'Avg (s)', 'Max (s)', 'Consistency'];
   const rows = racerStats.map(r => [
     r.carNumber,
     r.firstName,
@@ -211,7 +211,7 @@ export default function RaceStats() {
   // table columns below are hidden by a stylesheet (#1147).
   const isNarrow = useNarrowViewport(600);
 
-  if (!raceId || isNaN(id)) return <div>Invalid Race ID</div>;
+  if (!raceId || isNaN(id)) return <div>Race not found.</div>;
 
   const { data, fetching, error } = result;
   const stats: RaceStatsData | null = data?.raceStats ?? null;
@@ -300,6 +300,9 @@ export default function RaceStats() {
               </div>
             ) : (
               <>
+                <p style={{ color: 'var(--text-muted-color)', fontSize: '0.85rem', margin: '0 0 0.75rem' }}>
+                  Compares each lane to the track average. Positive Advantage % means a faster lane.
+                </p>
                 <div className="race-stats__chart-wrapper">
                   <ResponsiveContainer width="100%" height={220}>
                     <BarChart data={stats.laneStats} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
@@ -340,7 +343,7 @@ export default function RaceStats() {
                       <th>Lane</th>
                       <th>Avg Time</th>
                       <th>Heats Run</th>
-                      <th>Advantage %</th>
+                      <th title="Positive = faster lane">Advantage %</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -398,8 +401,12 @@ export default function RaceStats() {
                     <th className="rs-col-max sortable" onClick={() => handleSort('maxTime')}>
                       Max{sortIndicator('maxTime')}
                     </th>
-                    <th className="rs-col-stddev sortable" onClick={() => handleSort('stdDev')}>
-                      Std Dev{sortIndicator('stdDev')}
+                    <th
+                      className="rs-col-stddev sortable"
+                      onClick={() => handleSort('stdDev')}
+                      title="Time spread in seconds (lower means more consistent runs)"
+                    >
+                      Consistency{sortIndicator('stdDev')}
                     </th>
                   </tr>
                 </thead>
@@ -431,6 +438,9 @@ export default function RaceStats() {
                 </tbody>
               </table>
             </div>
+            <p style={{ color: 'var(--text-muted-color)', fontSize: '0.85rem', margin: '0.5rem 0 0' }}>
+              Consistency is the spread of a racer&apos;s times in seconds (lower is more consistent).
+            </p>
           </div>
 
           {/* Top Moments — both highlights (fastest heat, closest race) are
@@ -465,7 +475,7 @@ export default function RaceStats() {
                         {hl.type === 'FASTEST_HEAT' && hl.time != null
                           ? hl.time.toFixed(3) + 's'
                           : hl.margin != null
-                            ? `Δ ${hl.margin.toFixed(3)}s`
+                            ? `By ${hl.margin.toFixed(3)}s`
                             : '—'}
                       </div>
                       {hl.type === 'FASTEST_HEAT' && formatScaleMph(stats.topScaleMph) && (

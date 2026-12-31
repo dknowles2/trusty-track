@@ -297,7 +297,7 @@ export const RoundConfigModal: React.FC<RoundConfigModalProps> = ({
             <input
               id="roundName"
               type="text"
-              placeholder={effectiveType === 'GENERAL' ? "e.g. Quality Round" : "e.g. Finals"}
+              placeholder={effectiveType === 'GENERAL' ? "e.g. Qualifying Round" : "e.g. Finals"}
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="form-control"
@@ -418,7 +418,7 @@ export const RoundConfigModal: React.FC<RoundConfigModalProps> = ({
               {!fromBottom && (
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted-color)', fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: '5px' }}>
                   <Icon path={mdiInformation} size={0.6} color="var(--text-muted-color)" />
-                  Minimum pick count ({championshipTrophies}) enforced by trophy config.
+                  Minimum pick count ({championshipTrophies}) matches your championship trophy setting.
                 </div>
               )}
 

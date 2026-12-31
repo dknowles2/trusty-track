@@ -146,7 +146,7 @@ describe('collapsing the panel out of the way', () => {
         expect(screen.queryByText('Finish Heat')).not.toBeInTheDocument();
         // Still identifiable, and still says what the timer is doing.
         expect(screen.getByText('Fake Timer Controls')).toBeInTheDocument();
-        expect(screen.getByText('IDLE')).toBeInTheDocument();
+        expect(screen.getByText('Ready')).toBeInTheDocument();
     });
 
     it('remembers being collapsed across a remount', async () => {

@@ -71,17 +71,17 @@ The **Standings** tab shows the current leaderboard and updates after each compl
 
 To stay readable from across the room, the table keeps four core columns: **rank**, **racer**, **average time or points**, and **runs**. On wider screens, a racer's den category also appears under their name. For the full table with car numbers and dens, open the **Standings** tab in the main race navigation bar.
 
-Switch to the **Timing Stats** tab to see the results of the most recently recorded heat: every car that ran it, in finishing order, with its place and its time — plus a rough real-world scale speed beside it, on a track that has [scale speed](reference/race-settings.md#scale-speed) turned on.
+Switch to the **Last Heat's Times** tab to see the results of the most recently recorded heat: every car that ran it, in finishing order, with its place and its time — plus a rough real-world scale speed beside it, on a track that has [scale speed](reference/race-settings.md#scale-speed) turned on.
 
 ### When the track record falls
 
 If a heat beats the track record, both audience views say so on their own —
-a banner over the projector's results overlay, and one above the Timing
-Stats results — naming the new time, who set it, and the record it beat.
+a banner over the projector's results overlay, and one above the Last Heat's
+Times results — naming the new time, who set it, and the record it beat.
 Gold is the accent color in the default **Field Uniform** theme; a different
 [Display theme](reference/themes.md) uses a different color.
 
-![The record banner on the Timing Stats view](assets/screenshots/observation/10-record-banner.png)
+![The record banner on the Last Heat's Times view](assets/screenshots/observation/10-record-banner.png)
 _The banner names the new time and the record it beat — including records
 [entered from past years](race-stats.md#records-from-before-trusty-track)._
 
@@ -177,20 +177,20 @@ its own with nothing under it. More in
 
 ---
 
-### Broadcast overlay
+### Livestream overlay {#broadcast-overlay}
 
 If you stream the event for family who cannot be there, this view is built
 for it. Unlike every other screen on this page it has no background of its
 own — nothing to screenshot, since it disappears everywhere it is not
 actively drawing something — so your camera feed shows behind it in your
 streaming software. It draws a bar naming the
-current heat and its line-up, an optional top-5 standings ticker, and a
+current heat and its lineup, an optional top-5 standings bar, and a
 banner that reveals each heat's result and lingers for ten seconds.
 
 Setting it up in OBS Studio is step-by-step in
 [Streaming your event with OBS Studio](access-and-network.md#streaming-your-event-with-obs-studio);
 what it shows in full is in
-[Broadcast overlay](reference/displays.md#broadcast-overlay).
+[Livestream overlay](reference/displays.md#broadcast-overlay).
 
 ---
 

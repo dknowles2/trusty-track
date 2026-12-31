@@ -355,7 +355,7 @@ class TestBlankWordIsRefused:
 
         res = response.json()
         assert "errors" in res
-        assert "Racing group singular cannot be blank." in str(res["errors"])
+        assert "Racing group name (singular) cannot be blank." in str(res["errors"])
         db.refresh(race)
         assert race.racing_group_singular is None
 
@@ -391,7 +391,7 @@ class TestBlankWordIsRefused:
 
         res = response.json()
         assert "errors" in res
-        assert "Racing group singular cannot be blank." in str(res["errors"])
+        assert "Racing group name (singular) cannot be blank." in str(res["errors"])
         # Refused whole: no race was written, not a race with a blank word.
         assert (
             db.query(models.Race)
@@ -500,7 +500,7 @@ class TestBlankWordIsRefused:
         # builds an `InitialConfigCreate` the same way every other resolver
         # this issue touched builds its own schema object.
         message = res["errors"][0]["message"]
-        assert message == "Organization singular cannot be blank."
+        assert message == "Organization name (singular) cannot be blank."
         assert "validation error for" not in message
         assert "type=value_error" not in message
         # Refused before anything was written — no organization exists to
@@ -539,7 +539,7 @@ class TestBlankWordIsRefused:
         res = response.json()
         assert "errors" in res
         message = res["errors"][0]["message"]
-        assert message == "Racing group singular cannot be blank."
+        assert message == "Racing group name (singular) cannot be blank."
         assert crud.get_tracks(db) == []
         assert db.query(models.Organization).count() == 0
 
@@ -572,7 +572,7 @@ class TestBlankWordIsRefused:
 
         res = response.json()
         assert "errors" in res
-        assert "racing group plural cannot be blank" in str(res["errors"])
+        assert "Racing group name (plural) cannot be blank." in str(res["errors"])
         db.refresh(organization)
         assert organization.racing_group_plural is None
 

@@ -889,8 +889,7 @@ export default function SystemConfig() {
               style={{ width: '8rem', padding: '0.4rem', borderRadius: '4px', border: '1px solid var(--input-border-color)' }}
             />
             <FieldHelp id="replay-retention-heats-help" forceOpen={!sectioned}>
-              heats' clips. Leave blank to keep every heat's clips,
-              unbounded.
+              heats' clips. Leave blank for no limit.
             </FieldHelp>
           </div>
           <div>
@@ -967,7 +966,7 @@ export default function SystemConfig() {
             style={{ color: 'var(--text-muted-color)', display: 'block', marginBottom: '0.75rem' }}
             forceOpen={!sectioned}
           >
-            A starting point for the words below — answer nothing and this install stays Den/Pack/Car, exactly as it always has.
+            A starting point for the words below — leave as is and Trusty Track stays Den/Pack/Car, the standard default.
           </FieldHelp>
           {/* `auto-fit`/`minmax` rather than a fixed `1fr 1fr` (#1150): a
               phone-width column wraps every radio's helper text at under
@@ -1328,7 +1327,7 @@ export default function SystemConfig() {
             onChange={(e) => setDebugMode(e.target.checked)}
             style={{ width: '1.2rem', height: '1.2rem', cursor: 'pointer' }}
           />
-          <label htmlFor="debug_mode" style={{ fontWeight: 'bold', cursor: 'pointer' }}>Debugging Mode</label>
+          <label htmlFor="debug_mode" style={{ fontWeight: 'bold', cursor: 'pointer' }}>Troubleshooting Mode</label>
           <small style={{ color: 'var(--text-muted-color)', marginLeft: 'auto' }}>When enabled, additional timer controls and logs are shown during races.</small>
         </div>
         {isEditing ? (
@@ -1381,7 +1380,7 @@ export default function SystemConfig() {
           "back" target of its own, the same as before this existed. */}
       <BackLink />
       <h1>{isEditing ? 'System Settings' : 'Initial Setup'}</h1>
-      <p>{isEditing ? 'Update your racing environment settings.' : "Welcome to Trusty Track! Let's set up your racing environment."}</p>
+      <p>{isEditing ? 'Update settings for your derby.' : "Welcome to Trusty Track! Let's set up your derby."}</p>
 
       {error && <div style={{ color: 'var(--error)', marginBottom: '1rem', padding: '0.5rem', border: '1px solid var(--error)', borderRadius: '4px' }}>{error}</div>}
 

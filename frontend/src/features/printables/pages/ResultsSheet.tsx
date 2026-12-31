@@ -244,7 +244,7 @@ export default function ResultsSheet() {
                             {isOverall && (
                                 <p className="results-note">
                                     {hasChampionshipTable
-                                        ? 'Qualifying rounds only — the championship result is above.'
+                                        ? 'Qualifying rounds only — championship results are below.'
                                         : 'Qualifying rounds only.'}
                                 </p>
                             )}

@@ -138,7 +138,7 @@ test("the connected badge and the unsupported notice share Reset's geometry too"
 
             const connected = document.createElement('div');
             connected.className = 'proxy-connector-status connected proxy-connector-status--inline';
-            connected.innerHTML = '<span>Hardware Timer Proxy Active</span>';
+            connected.innerHTML = '<span>USB Timer Connected</span>';
             row.appendChild(connected);
 
             const unsupported = document.createElement('div');

@@ -32,7 +32,7 @@ test('turning on Debugging Mode shows the timer state-machine transitions panel 
 
     await page.goto('/system-settings');
     await page.getByTestId('settings-nav-advanced').click();
-    await page.getByLabel('Debugging Mode').check();
+    await page.getByLabel('Troubleshooting Mode').check();
     await page.getByRole('button', { name: 'Save Settings' }).click();
     await expect(page.getByText('Settings saved')).toBeVisible();
 
@@ -120,7 +120,7 @@ test('turning on Debugging Mode shows the timer state-machine transitions panel 
         // Shared, install-wide state (#1079) — leave it as this run found it.
         await page.goto('/system-settings');
         await page.getByTestId('settings-nav-advanced').click();
-        await page.getByLabel('Debugging Mode').uncheck();
+        await page.getByLabel('Troubleshooting Mode').uncheck();
         await page.getByRole('button', { name: 'Save Settings' }).click();
         await expect(page.getByText('Settings saved')).toBeVisible();
     }

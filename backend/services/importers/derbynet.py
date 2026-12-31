@@ -26,13 +26,12 @@ from backend.domain.roster_import import ParsedRoster, RosterImportError
 from backend.services.importers.sqlite_tables import file_kind, open_sqlite_tables
 
 NOT_A_DATABASE_MESSAGE = (
-    "That file is not a DerbyNet database. DerbyNet keeps its data as a "
-    "single SQLite file — from its Administer Race page's Backup Database "
-    "link, or the .sqlite file in its data directory."
+    "That file is not a DerbyNet database. In DerbyNet, use the Backup "
+    "Database link on the Administer Race page to download its database "
+    "file (.sqlite)."
 )
 NO_ROSTER_MESSAGE = (
-    "That database has no racer table (RegistrationInfo), so it is not a "
-    "DerbyNet database."
+    "That database has no racer table, so it is not a DerbyNet database."
 )
 
 

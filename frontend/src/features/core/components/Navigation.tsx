@@ -25,6 +25,7 @@ import logoUrl from '../../../assets/logo_transparent.png';
 import { UnlockButton } from './UnlockButton';
 import { useChrome } from '../../../context/ChromeContext';
 import { clearLastRace, readLastRace, writeLastRace, type RememberedRace } from '../lastRace';
+import { errorText } from '../../../utils/errors';
 
 // The JS breakpoint used to be a strict `< 768`, one pixel narrower than the
 // CSS `@media (max-width: 768px)` rules (`.mobile-hide`, the settings nav's
@@ -262,7 +263,7 @@ export default function Navigation() {
       navigate(`/race/${newRace.id}`);
     } catch (e) {
       console.error("Failed to create race", e);
-      showAlert("Failed to create race", "Error");
+      showAlert(errorText(e, "Failed to create race"), "Error");
     }
   };
 
@@ -463,7 +464,7 @@ export default function Navigation() {
                 onMouseLeave={(e) => ! (location.pathname === '/system-settings') && (e.currentTarget.style.background = 'transparent')}
               >
                 <Icon path={mdiCog} size={0.9} />
-                <span style={{ fontSize: '0.9rem', fontWeight: 'bold' }}>Settings</span>
+                <span style={{ fontSize: '0.9rem', fontWeight: 'bold' }}>System Settings</span>
               </Link>
             </div>
           )}

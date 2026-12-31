@@ -49,7 +49,7 @@ export default function TelemetryPanel({
 
   function statusSummary(): string {
     if (envDisabled) {
-      return 'Disabled by environment variable or demo mode.';
+      return 'Turned off by a startup setting or demo mode.';
     }
     if (!isEditing) {
       return enabled
@@ -118,10 +118,10 @@ export default function TelemetryPanel({
             </strong>
             <span style={{ fontSize: '0.85rem', color: 'var(--text-muted-color)', display: 'block' }}>
               {envDisabled
-                ? 'Disabled by environment configuration (TRUSTYTRACK_TELEMETRY=0, DO_NOT_TRACK=1, or demo mode).'
+                ? 'Turned off by a startup setting (TRUSTYTRACK_TELEMETRY=0, DO_NOT_TRACK=1) or demo mode.'
                 : isEditing
-                  ? 'Reports run in the background when online and fail silently offline on race day. Unchecking clears your anonymous install ID.'
-                  : 'Uncheck to opt out before anything is sent. Reports run in the background when online and fail silently offline on race day. Change anytime in Settings → Privacy.'}
+                  ? 'Reports run quietly in the background when online and never show an error when offline. Unchecking deletes your anonymous ID.'
+                  : 'Uncheck to opt out before anything is sent. Reports run quietly in the background when online and never show an error when offline. Change anytime in System Settings → Privacy.'}
             </span>
           </span>
         </label>
@@ -170,7 +170,7 @@ export default function TelemetryPanel({
           Public stats dashboard &#8599;
         </a>
         <a href={PUBLIC_AGGREGATED_DATA_URL} target="_blank" rel="noopener noreferrer">
-          Aggregated data (JSON) &#8599;
+          Combined summary data (JSON) &#8599;
         </a>
       </div>
 
@@ -191,17 +191,16 @@ export default function TelemetryPanel({
       <Modal
         isOpen={previewOpen}
         onClose={() => setPreviewOpen(false)}
-        title="Data Sent by This Install"
+        title="Exact Data Sent"
         maxWidth="640px"
       >
         <p style={{ marginTop: 0, fontSize: '0.88rem', color: 'var(--text-muted-color)' }}>
-          This is the <strong>exact JSON snapshot</strong> Trusty Track sends to{' '}
-          <code>stats.trusty-track.com</code>. Your IP address is discarded at the edge and never
-          stored.
+          This is the <strong>exact anonymous report</strong> Trusty Track sends to{' '}
+          <code>stats.trusty-track.com</code>. Your IP address is never saved.
         </p>
 
         {previewResult.fetching ? (
-          <p data-testid="telemetry-preview-loading">Loading snapshot preview...</p>
+          <p data-testid="telemetry-preview-loading">Loading report preview...</p>
         ) : previewResult.error ? (
           <p data-testid="telemetry-preview-error" style={{ color: 'var(--error)' }}>
             {errorText(previewResult.error, 'Could not load preview.')}
@@ -246,7 +245,7 @@ export default function TelemetryPanel({
               Public dashboard &#8599;
             </a>
             <a href={PUBLIC_AGGREGATED_DATA_URL} target="_blank" rel="noopener noreferrer">
-              Aggregated JSON &#8599;
+              Combined data (JSON) &#8599;
             </a>
           </div>
           <button type="button" className="secondary-btn" onClick={() => setPreviewOpen(false)}>

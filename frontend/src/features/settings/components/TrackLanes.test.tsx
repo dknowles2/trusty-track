@@ -82,7 +82,7 @@ describe('TrackLanes', () => {
     it('says the change applies immediately, unlike the rest of the card', () => {
         renderLanes([], 4);
         expect(
-            screen.getByText(/applies straight away, and affects rounds generated from now on/),
+            screen.getByText(/applies immediately, and affects rounds created from now on/),
         ).toBeInTheDocument();
     });
 

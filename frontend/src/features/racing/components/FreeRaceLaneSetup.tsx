@@ -44,7 +44,7 @@ export type Mode = 'random' | 'manual' | 'anonymous';
 const MODES: { key: Mode; label: string; icon: string }[] = [
   { key: 'random', label: 'Random', icon: mdiDice5 },
   { key: 'manual', label: 'Manual', icon: mdiPencil },
-  { key: 'anonymous', label: 'Anonymous', icon: mdiIncognito },
+  { key: 'anonymous', label: 'Open Track', icon: mdiIncognito },
 ];
 
 interface FreeRaceLaneSetupProps {
@@ -674,7 +674,7 @@ export const FreeRaceLaneSetup: React.FC<FreeRaceLaneSetupProps & { racers: Reco
             }}
           >
             <Icon path={mdiFlagCheckered} size={0.8} />{' '}
-            {mode === 'anonymous' ? 'Start Anonymous Heat' : 'Start Free Race Heat'}
+            {mode === 'anonymous' ? 'Start Open Track Heat' : 'Start Free Race Heat'}
           </button>
         </div>
       </div>

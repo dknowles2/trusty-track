@@ -19,7 +19,7 @@ For most people, connecting a timer is four steps:
 
 1. Plug the timer's USB cable into the machine running Trusty Track.
 2. In **System Settings → Tracks**, set the track's **Timer Type** to
-   **Plugged into this machine**. Leave **Serial Port** blank.
+   **USB timer plugged into the Trusty Track computer**. Leave **Serial Port** blank.
 3. Open **System Settings → Timer check**.
 4. When it says **Ready**, you are done.
 
@@ -55,7 +55,7 @@ _Everything about a track's timer lives on the track's own card in System Settin
 
 ### Plugged into the machine running Trusty Track
 
-**Plugged into this machine.** The timer's USB cable goes into the machine
+**USB timer plugged into the Trusty Track computer.** The timer's USB cable goes into the machine
 running Trusty Track — typically the laptop or Raspberry Pi at the venue. This
 is the setup to prefer when you have the choice: nothing depends on which
 laptop is open or which browser it runs.
@@ -64,9 +64,9 @@ Leave **Serial Port** blank. When Trusty Track starts it checks each USB socket
 in turn, asks whatever is plugged in to identify itself, and connects to the
 one that answers. You do not need to know anything about ports or paths.
 
-### Plugged into the laptop running the browser
+### USB timer plugged into another computer (via browser) {#plugged-into-the-laptop-running-the-browser}
 
-**Plugged into the laptop running the browser.** The timer's USB cable goes
+**USB timer plugged into another computer (via browser).** The timer's USB cable goes
 into the computer you are operating from, and the browser passes what it says
 along. Nothing extra to install.
 
@@ -126,7 +126,7 @@ Trusty Track uses that exact port and does not search others.
 **"Results overdue".** The gate opened and the timer never reported a finish.
 The Micro Wizard gives up roughly ten seconds after the gate opens, so this
 usually means a car did not reach the finish line, or a lane sensor did not
-see it. Use **Force Results** on the race screen to make the timer report what
+see it. Use **Finish Heat Now** on the race screen to make the timer report what
 it has, then enter anything missing by hand.
 
 **The times are recorded against the wrong racers.** Stop and check the lane
@@ -143,7 +143,7 @@ reloading the page, takes it over. The tab that lost it says so; reload it
 to reconnect, and make sure only one device is driving that timer at once.
 More in [the timer reference](reference/timers.md#one-connection-at-a-time).
 
-**Need deeper timer logs during a race?** Turn on **Debugging Mode** in
+**Need deeper timer logs during a race?** Turn on **Troubleshooting Mode** in
 **System Settings → Advanced** to show the live timer log and state history
 beside the Race tab. See [the timer reference](reference/timers.md#the-serial-log).
 
@@ -161,7 +161,7 @@ _The test walks you through it one step at a time — here it is waiting for a h
 2. Do what the page asks: close the start gate, open it, then trip each
    finish-line sensor by hand — a wave over each lane works.
 3. The times appear as the timer reports them. If a lane never fires, press
-   **Finish with what it has** — a missing lane is worth reporting too.
+   **Finish test now** — a missing lane is worth reporting too.
 4. Press **Download the report**, then **Report a problem**, and attach the
    downloaded file to the issue that opens.
 

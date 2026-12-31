@@ -11,9 +11,9 @@
  */
 
 export const TIMER_TYPE_LABELS: Readonly<Record<string, string>> = {
-    FAKE: 'Fake Timer (Manual Control)',
-    AUTO_DETECT_BACKEND: 'Plugged into this machine',
-    AUTO_DETECT_PROXY: 'Plugged into the laptop running the browser',
+    FAKE: 'Fake Timer (Simulated — for practice)',
+    AUTO_DETECT_BACKEND: 'USB timer plugged into the Trusty Track computer',
+    AUTO_DETECT_PROXY: 'USB timer plugged into another computer (via browser)',
     NONE: "No timer — I'll enter results by hand",
 };
 

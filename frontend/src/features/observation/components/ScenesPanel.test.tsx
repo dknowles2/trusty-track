@@ -131,7 +131,7 @@ describe('ScenesPanel', () => {
         render(<ScenesPanel raceId={1} />);
 
         fireEvent.click(screen.getByRole('button', { name: /Save current layout as a scene/ }));
-        fireEvent.change(screen.getByPlaceholderText('e.g. Front of house'), { target: { value: 'My Scene' } });
+        fireEvent.change(screen.getByPlaceholderText('e.g. Check-in setup, Finals'), { target: { value: 'My Scene' } });
         fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
         await waitFor(() => {

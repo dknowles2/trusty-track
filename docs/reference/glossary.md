@@ -107,8 +107,8 @@ audience display a few seconds after the result is recorded. See the
 the track make some faster — which is why the default round style gives every
 car a turn in every lane.
 
-**Line-up** — who is in a round's heats. A championship round's line-up
-fills itself in from results; **Line-up out of date** on the schedule means
+**Lineup** — who is in a round's heats. A championship round's lineup
+fills itself in from results; **Lineup out of date** on the schedule means
 those results have since changed. See
 [Championship rounds](championship-rounds.md#when-a-time-is-corrected).
 

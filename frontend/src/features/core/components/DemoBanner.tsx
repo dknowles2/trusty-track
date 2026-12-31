@@ -28,7 +28,7 @@ export function DemoBanner({ enabled }: { enabled: boolean }) {
         <span>
           <strong>Shared public demo</strong>
           {' — '}
-          Everyone visiting shares this instance, and nothing is saved. Don&apos;t enter real names
+          Everyone visiting shares this demo, and nothing is saved. Don&apos;t enter real names
           or run a real event here; photo uploads, imports, backups, and PINs are disabled.
         </span>
       </div>

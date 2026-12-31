@@ -127,7 +127,7 @@ describe('what stops a save', () => {
         // operator can see the field holding it.
         expect(firstProblem('Pack 42', [track('Main Track', 4, 0)])).toEqual({
             section: 'tracks',
-            message: 'Main Track needs a scale ratio greater than zero.',
+            message: 'Main Track needs a scale number greater than zero.',
         });
         expect(firstProblem('Pack 42', [track('Main Track', 4, -1)])?.section).toBe('tracks');
     });

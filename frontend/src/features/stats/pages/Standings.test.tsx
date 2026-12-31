@@ -139,7 +139,7 @@ describe('Standings', () => {
             </MemoryRouter>
         );
 
-        expect(screen.getByText('Invalid Race ID')).toBeInTheDocument();
+        expect(screen.getByText('Race not found.')).toBeInTheDocument();
         expect(screen.queryByText('Current Standings')).not.toBeInTheDocument();
     });
 

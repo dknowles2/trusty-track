@@ -239,7 +239,7 @@ describe('SystemSettings', () => {
 
         await user.type(await screen.findByLabelText('Organization Name'), 'Test Pack');
 
-        const timerType = screen.getByDisplayValue('Fake Timer (Manual Control)');
+        const timerType = screen.getByDisplayValue('Fake Timer (Simulated — for practice)');
         await user.selectOptions(timerType, 'AUTO_DETECT_BACKEND');
 
         // The field appears, and is left empty.
@@ -786,7 +786,7 @@ describe('the settings sections', () => {
         expect(await screen.findByLabelText('Organization Name')).toBeInTheDocument();
         expect(screen.getByPlaceholderText('e.g. Main Track')).toBeInTheDocument();
         expect(screen.getByLabelText('Operator PIN')).toBeInTheDocument();
-        expect(screen.getByLabelText('Debugging Mode')).toBeInTheDocument();
+        expect(screen.getByLabelText('Troubleshooting Mode')).toBeInTheDocument();
         expect(screen.queryByTestId('settings-nav')).toBeNull();
     });
 
@@ -836,7 +836,7 @@ describe('the settings sections', () => {
         // ordinary boolean with no such hazard.
         renderWith({ initialized: false, organizationName: '', tracks: [] });
 
-        expect(await screen.findByLabelText('Debugging Mode')).toBeVisible();
+        expect(await screen.findByLabelText('Troubleshooting Mode')).toBeVisible();
         const checkbox = screen.getByTestId('keep_replays');
         expect(checkbox).not.toBeVisible();
 
@@ -868,10 +868,10 @@ describe('the settings sections', () => {
         expect(screen.getByTestId('settings-nav-advanced')).toBeInTheDocument();
         // General is on screen (it is where the nav opens) and does not hold it.
         expect(screen.getByTestId('general-panel')).toBeInTheDocument();
-        expect(screen.queryByLabelText('Debugging Mode')).toBeNull();
+        expect(screen.queryByLabelText('Troubleshooting Mode')).toBeNull();
 
         await openSection('advanced');
-        expect(screen.getByLabelText('Debugging Mode')).toBeInTheDocument();
+        expect(screen.getByLabelText('Troubleshooting Mode')).toBeInTheDocument();
         expect(screen.queryByTestId('general-panel')).toBeNull();
     });
 
@@ -907,7 +907,7 @@ describe('the settings sections', () => {
         await openSection('advanced');
         const advancedPanel = screen.getByTestId('advanced-panel');
         expect(within(advancedPanel).getByTestId('replay-retention-fields')).toBeInTheDocument();
-        expect(within(advancedPanel).getByLabelText('Debugging Mode')).toBeInTheDocument();
+        expect(within(advancedPanel).getByLabelText('Troubleshooting Mode')).toBeInTheDocument();
     });
 
     it('renders the Replays block inline on the sectioned page, not behind a disclosure (#1298)', async () => {
@@ -949,7 +949,7 @@ describe('the settings sections', () => {
         );
 
         await openSection('advanced');
-        await user.click(screen.getByLabelText('Debugging Mode'));
+        await user.click(screen.getByLabelText('Troubleshooting Mode'));
         await user.click(screen.getByText('Save Settings'));
 
         await waitFor(() => expect(mockSetDebugMode).toHaveBeenCalledWith({ enabled: true }));
@@ -1002,7 +1002,7 @@ describe('the settings sections', () => {
         await openSection('access');
         await user.type(screen.getByLabelText('Operator PIN'), '5678');
         await openSection('advanced');
-        await user.click(screen.getByLabelText('Debugging Mode'));
+        await user.click(screen.getByLabelText('Troubleshooting Mode'));
         await user.click(screen.getByText('Save Settings'));
 
         await waitFor(() => expect(mockSetDebugMode).toHaveBeenCalled());
@@ -1830,7 +1830,7 @@ describe('Scale speed (#610 stage 3)', () => {
         await user.click(screen.getByText('Save Settings'));
 
         expect(
-            await screen.findByText(/Main Track needs a scale ratio greater than zero/i),
+            await screen.findByText(/Main Track needs a scale number greater than zero/i),
         ).toBeInTheDocument();
         expect(mockUpdate).not.toHaveBeenCalled();
     });

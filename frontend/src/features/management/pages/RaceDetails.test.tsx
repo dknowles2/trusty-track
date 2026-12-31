@@ -705,7 +705,7 @@ describe('the Add Racer menu (#1086)', () => {
         const entries = Array.from(menu.querySelectorAll('button')).map((button) => button.textContent?.trim());
 
         expect(entries).toEqual([
-            'Populate Test Data',
+            'Add Sample Racers',
             'Import from CSV',
             'Import from other racing software',
         ]);

@@ -420,7 +420,7 @@ describe('the awards page', () => {
       expect(openBtn).toBeDisabled();
       expect(openBtn).toHaveAttribute(
         'title',
-        'No award is open to votes — turn on Let people vote on a judged award first.',
+        'No award is open to votes — turn on "Let people vote for this" on a judged award first.',
       );
     });
 

@@ -48,7 +48,7 @@ describe('TelemetryPanel', () => {
     const dashboardLink = screen.getByRole('link', { name: /Public stats dashboard/i });
     expect(dashboardLink).toHaveAttribute('href', PUBLIC_STATS_DASHBOARD_URL);
 
-    const dataLink = screen.getByRole('link', { name: /Aggregated data \(JSON\)/i });
+    const dataLink = screen.getByRole('link', { name: /Combined summary data \(JSON\)/i });
     expect(dataLink).toHaveAttribute('href', PUBLIC_AGGREGATED_DATA_URL);
 
     fireEvent.click(checkbox);
@@ -72,7 +72,7 @@ describe('TelemetryPanel', () => {
     const checkbox = screen.getByTestId('telemetry-enabled-checkbox') as HTMLInputElement;
     expect(checkbox.checked).toBe(false);
     expect(checkbox.disabled).toBe(true);
-    expect(screen.getByText(/Disabled by environment configuration/i)).toBeInTheDocument();
+    expect(screen.getByText(/Turned off by a startup setting/i)).toBeInTheDocument();
   });
 
   it('fetches and displays the exact JSON snapshot only when preview modal opens', () => {

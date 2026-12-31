@@ -150,7 +150,7 @@ const STATE_HELP: Record<string, StateHelp> = {
         detail: disconnectedDetail,
     },
     CONNECTED: {
-        label: 'Port open, waiting for the timer to answer',
+        label: 'Connected, waiting for timer to respond',
         tone: 'var(--active-accent-color)',
         detail:
             'Something is plugged in, but it has not said what it is. Trusty Track keeps asking ' +
@@ -180,11 +180,11 @@ const STATE_HELP: Record<string, StateHelp> = {
         label: 'Results overdue',
         tone: 'var(--danger-accent-color)',
         detail:
-            'The race started but the finish was never reported. Force the results from the race ' +
-            'screen, or check the finish-line sensors.',
+            'The race started but the finish was never reported. Finish the heat from Race ' +
+            'Control, or check the finish-line sensors.',
     },
     FAULT: {
-        label: 'Fault',
+        label: 'Connection problem',
         tone: 'var(--danger-accent-color)',
         detail: 'The connection failed. The reason is shown below.',
     },
@@ -297,7 +297,7 @@ const TimerTestPanel: React.FC<{
             <p style={{ color: 'var(--text-strong-muted-color)', fontSize: '0.85rem', margin: '0 0 0.6rem' }}>
                 Runs the timer through a pretend heat — no race needed, and nothing is
                 recorded. You work the gate and trip the finish sensors by hand; the
-                report you can download afterwards is what a fix gets built from.
+                report you can download afterward is what a fix gets built from.
             </p>
 
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -323,7 +323,7 @@ const TimerTestPanel: React.FC<{
                         disabled={!isOperator}
                         title={!isOperator ? NEEDS_OPERATOR_PIN_MESSAGE : undefined}
                     >
-                        Finish with what it has
+                        Finish test now
                     </button>
                 )}
                 {(testFinished || testActive) && (
@@ -522,8 +522,8 @@ const TrackTimer: React.FC<{
                         : isNoTimer
                           ? 'No timer — results are entered by hand'
                           : track.timerType === 'AUTO_DETECT_BACKEND'
-                            ? 'Plugged into this machine'
-                            : 'Plugged into the laptop running the browser'}
+                            ? 'USB timer plugged into the Trusty Track computer'
+                            : 'USB timer plugged into another computer (via browser)'}
                 </dd>
 
                 {!isNoTimer && (
@@ -573,7 +573,7 @@ const TrackTimer: React.FC<{
             {status?.deviceName && capabilities.length > 0 && (
                 <div style={{ margin: '0 0 0.75rem' }}>
                     <h3 style={{ fontSize: '0.85rem', margin: '0 0 0.3rem', color: 'var(--text-muted-color)' }}>
-                        This model claims
+                        Supported features (per manufacturer)
                     </h3>
                     <ul style={{ margin: 0, paddingLeft: '1.25rem', fontSize: '0.9rem' }}>
                         {capabilities.map((capability) => (
@@ -659,7 +659,7 @@ const TrackTimer: React.FC<{
             ) : (
                 <div>
                     <h3 style={{ fontSize: '0.9rem', margin: '0 0 0.4rem', color: 'var(--text-muted-color)' }}>
-                        Serial traffic
+                        Timer messages
                     </h3>
                     <div
                         style={{

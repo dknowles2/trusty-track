@@ -181,7 +181,7 @@ def tiebreak(
         return _by_countback(ids, heat_list)
     if method == HEAD_TO_HEAD:
         return _by_head_to_head(ids, heat_list)
-    raise ValueError(f"unknown tiebreak method: {method!r}")
+    raise ValueError(f"Unknown tiebreak method: {method!r}.")
 
 
 def _all_tied(ids: tuple[int, ...], method: str) -> TiebreakResult:

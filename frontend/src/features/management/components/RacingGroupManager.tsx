@@ -115,7 +115,7 @@ export default function RacingGroupManager({ raceId, onUpdate }: RacingGroupMana
             refreshRacingGroups();
         } catch (e) {
             console.error(`Failed to add ${groupLower}`, e);
-            showAlert(`Failed to add ${groupLower}`, "Error");
+            showAlert(errorText(e, `Failed to add ${groupLower}`), "Error");
         } finally {
             setLoading(false);
         }
@@ -133,7 +133,7 @@ export default function RacingGroupManager({ raceId, onUpdate }: RacingGroupMana
         // `errorText` below shows that message over the generic fallback.
         const confirmed = await showConfirm(
             `Are you sure? Racers in this ${groupLower} will be unassigned. ` +
-            `If a round or an award is scoped to this ${groupLower}, it can't be deleted until that is reassigned or removed.`,
+            `If a round or an award is set up for this ${groupLower}, it can't be deleted until that is changed or removed.`,
             `Delete ${group}`,
         );
         if (!confirmed) return;
@@ -144,7 +144,7 @@ export default function RacingGroupManager({ raceId, onUpdate }: RacingGroupMana
                 showAlert(
                     errorText(
                         result.error,
-                        `This ${groupLower} can't be deleted while a round or an award is scoped to it. Remove or reassign that first.`,
+                        `This ${groupLower} can't be deleted while a round or an award is set up for it. Change or remove that first.`,
                     ),
                     "Error"
                 );
@@ -153,7 +153,7 @@ export default function RacingGroupManager({ raceId, onUpdate }: RacingGroupMana
             refreshRacingGroups();
         } catch (e) {
             console.error(`Failed to delete ${groupLower}`, e);
-            showAlert(`Failed to delete ${groupLower}`, "Error");
+            showAlert(errorText(e, `Failed to delete ${groupLower}`), "Error");
         }
     };
 
@@ -187,7 +187,7 @@ export default function RacingGroupManager({ raceId, onUpdate }: RacingGroupMana
             refreshRacingGroups();
         } catch (e) {
             console.error(`Failed to update ${groupLower}`, e);
-            showAlert(`Failed to update ${groupLower}`, "Error");
+            showAlert(errorText(e, `Failed to update ${groupLower}`), "Error");
         } finally {
             setLoading(false);
         }

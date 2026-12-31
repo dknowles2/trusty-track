@@ -117,7 +117,7 @@ export const NAME_DISPLAY_OPTIONS: readonly NameDisplayOption[] = [
     {
         value: 'FULL',
         label: 'Full name',
-        description: 'Jordan Mitchell. The default, and today’s behaviour.',
+        description: 'Jordan Mitchell. The default — shows the full name everywhere.',
     },
     {
         value: 'LAST_INITIAL',
@@ -127,6 +127,6 @@ export const NAME_DISPLAY_OPTIONS: readonly NameDisplayOption[] = [
     {
         value: 'FIRST_ONLY',
         label: 'First name only',
-        description: 'Jordan. For a pack whose own policy says no surname on a public screen.',
+        description: 'Jordan. For groups whose policy says no last name on a public screen.',
     },
 ];

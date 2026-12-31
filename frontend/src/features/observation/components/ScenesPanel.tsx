@@ -311,7 +311,7 @@ export default function ScenesPanel({ raceId, disabled = false }: ScenesPanelPro
                         autoFocus
                         value={draftName}
                         onChange={(e) => setDraftName(e.target.value)}
-                        placeholder="e.g. Front of house"
+                        placeholder="e.g. Check-in setup, Finals"
                         style={{ flex: 1, padding: '0.3rem', borderRadius: '4px', border: '1px solid var(--input-border-color)' }}
                     />
                     <button type="submit" className="secondary-btn" style={{ padding: '0.3rem 0.7rem' }}>

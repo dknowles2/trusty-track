@@ -38,7 +38,7 @@ describe('DemoBanner', () => {
 
     const banner = screen.getByRole('region', { name: 'Shared demo notice' });
     expect(banner.textContent).toContain('Shared public demo');
-    expect(banner.textContent).toContain('Everyone visiting shares this instance');
+    expect(banner.textContent).toContain('Everyone visiting shares this demo');
     expect(banner.textContent).toContain('nothing is saved');
     expect(banner.className).toContain('no-print');
   });

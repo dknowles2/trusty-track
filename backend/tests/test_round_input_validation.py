@@ -91,7 +91,7 @@ def test_a_negative_advancement_num_racers_is_refused(db, client):
 
     body = response.json()
     assert "errors" in body, body
-    assert "advancement_num_racers" in body["errors"][0]["message"]
+    assert "At least 1 racer must advance" in body["errors"][0]["message"]
     # No half-made championship round left behind.
     assert len(_rounds(db, race.id)) == 1
 

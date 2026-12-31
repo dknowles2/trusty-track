@@ -85,12 +85,12 @@ export default function ThemePicker({
             aria-pressed={inheritOption.pressed}
             onClick={inheritOption.onSelect}
             className="theme-swatch-btn"
-            title="Use whatever this install's own setting is, and follow it if it ever changes"
+            title="Use the default from System Settings, and follow it if it changes"
           >
             <span className="theme-swatch theme-swatch-match-app" aria-hidden="true">
               ↳
             </span>
-            <span>Use the install's setting</span>
+            <span>Use System Settings default</span>
           </button>
         )}
         {includeMatchApp && (

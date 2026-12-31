@@ -135,7 +135,9 @@ def _require_operator_role(info: Info) -> None:
     the check and its refusal are the same one.
     """
     if auth.resolve_role(info.context) is not auth.Role.OPERATOR:
-        raise auth.PermissionDeniedError("This is operator-only")
+        raise auth.PermissionDeniedError(
+            "That needs the operator PIN. Enter it with the lock icon in the top bar."
+        )
 
 
 def _audit_entry(row: models.AuditEntry) -> audit.Entry:
@@ -456,7 +458,7 @@ def _race_id_for_racers(db: Session, racer_ids: list[int]) -> int | None:
         .distinct()
     }
     if len(race_ids) > 1:
-        raise ValueError("racerIds must all belong to the same race")
+        raise ValueError("All selected racers must belong to the same race.")
     return race_ids.pop() if race_ids else None
 
 

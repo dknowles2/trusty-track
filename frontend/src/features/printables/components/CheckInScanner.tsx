@@ -220,8 +220,8 @@ export default function CheckInScanner({ raceId, racers, onRacer, onClose }: Pro
                     <span>
                         {cameraBlocked
                             ? window.isSecureContext === false
-                                ? 'The camera needs a secure connection. Open Trusty Track on ' +
-                                    'the computer running the server, or switch HTTPS back on. ' +
+                                ? 'The camera needs a secure connection (HTTPS). Open Trusty Track on ' +
+                                    'the main race computer, or turn HTTPS back on. ' +
                                     `Type a ${vehicleLower} number instead.`
                                 : `Could not open the camera. Type a ${vehicleLower} number instead.`
                             : 'This browser cannot scan QR codes — Chrome and Edge can. ' +

@@ -51,7 +51,7 @@ describe('PickFieldModal', () => {
 
   it('Save line-up is disabled with fewer than two picks', () => {
     render(<PickFieldModal {...defaultProps} />);
-    expect(screen.getByText('Save line-up')).toBeDisabled();
+    expect(screen.getByText('Save lineup')).toBeDisabled();
   });
 
   it('picking two racers enables submission, and Save calls onSubmit with their ids', async () => {
@@ -65,8 +65,8 @@ describe('PickFieldModal', () => {
     await user.click(second);
     await user.click(screen.getByText(/#12 Bob Jones/));
 
-    expect(screen.getByText('Save line-up')).not.toBeDisabled();
-    fireEvent.click(screen.getByText('Save line-up'));
+    expect(screen.getByText('Save lineup')).not.toBeDisabled();
+    fireEvent.click(screen.getByText('Save lineup'));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith([1, 2]));
   });
@@ -91,21 +91,21 @@ describe('PickFieldModal', () => {
     fireEvent.click(screen.getByText('Add another'));
     expect(screen.getAllByRole('combobox')).toHaveLength(3);
 
-    const removeButtons = screen.getAllByLabelText('Remove from line-up');
+    const removeButtons = screen.getAllByLabelText('Remove from lineup');
     fireEvent.click(removeButtons[2]);
     expect(screen.getAllByRole('combobox')).toHaveLength(2);
   });
 
   it('the last row cannot be removed — a floor of two rows to pick into', () => {
     render(<PickFieldModal {...defaultProps} initialRacerIds={[]} />);
-    const removeButtons = screen.getAllByLabelText('Remove from line-up');
+    const removeButtons = screen.getAllByLabelText('Remove from lineup');
     // Two rows, both removable down to... but not past one each: with only
     // two rows, removing either leaves the other alone rather than empty.
     expect(removeButtons).toHaveLength(2);
     fireEvent.click(removeButtons[0]);
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
     // Now at the floor: the sole remaining row's remove button is disabled.
-    expect(screen.getByLabelText('Remove from line-up')).toBeDisabled();
+    expect(screen.getByLabelText('Remove from lineup')).toBeDisabled();
   });
 
   it('shows no suggestion sentence when the standings have nothing to suggest', () => {

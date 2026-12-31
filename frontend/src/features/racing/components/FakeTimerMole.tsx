@@ -128,6 +128,29 @@ export const FakeTimerMole: React.FC<FakeTimerMoleProps> = ({ isOpen, heatId, tr
     const startDisabled = !isArmed;
     const finishDisabled = !isRunning;
 
+    const stateLabel = (state: string): string => {
+        switch (state) {
+            case 'CONNECTED':
+                return 'Connecting';
+            case 'IDLE':
+                return 'Ready';
+            case 'ARMED':
+                return 'Staged';
+            case 'READY':
+                return 'Ready to race';
+            case 'RUNNING':
+                return 'Racing';
+            case 'RESULTS_OVERDUE':
+                return 'Results overdue';
+            case 'FAULT':
+                return 'Needs attention';
+            case 'DISCONNECTED':
+                return 'Disconnected';
+            default:
+                return state;
+        }
+    };
+
     const statusText = () => {
         switch (timerState) {
             case 'ARMED':
@@ -137,7 +160,7 @@ export const FakeTimerMole: React.FC<FakeTimerMoleProps> = ({ isOpen, heatId, tr
             case 'IDLE':
                 return <span style={{ color: 'var(--success-accent-color)', fontWeight: 'bold' }}>Heat Completed</span>;
             default:
-                return <span style={{ color: 'var(--text-muted-color)', fontWeight: 'bold' }}>{timerState}</span>;
+                return <span style={{ color: 'var(--text-muted-color)', fontWeight: 'bold' }}>{stateLabel(timerState)}</span>;
         }
     };
 
@@ -176,7 +199,7 @@ export const FakeTimerMole: React.FC<FakeTimerMoleProps> = ({ isOpen, heatId, tr
                     heat can be started — so it belongs in the header, not in
                     the body with the buttons. */}
                 <span style={{ fontSize: '0.72rem', color: 'var(--active-accent-color)', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    {timerState}
+                    {stateLabel(timerState)}
                 </span>
                 <Icon path={collapsed ? mdiChevronUp : mdiChevronDown} size={0.7} color="var(--text-muted-color)" />
             </h3>
@@ -206,7 +229,7 @@ export const FakeTimerMole: React.FC<FakeTimerMoleProps> = ({ isOpen, heatId, tr
             </div>
 
             <div style={{ marginTop: '5px', fontSize: '0.8rem', color: 'var(--text-subtle-color)' }}>
-                Simulates hardware timer events.
+                Simulates a track timer for practice.
             </div>
               </>
             )}

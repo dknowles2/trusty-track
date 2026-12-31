@@ -42,7 +42,7 @@ class InitialConfigMutations:
         """Initialize the system with organization name and tracks."""
         db = info.context["db"]
         if crud.get_tracks(db):
-            raise ValueError("System already initialized")
+            raise ValueError("Trusty Track is already set up.")
 
         config_dict = strawberry.asdict(config)
         try:
@@ -461,7 +461,7 @@ class ConfigMutations:
         db = info.context["db"]
         organization = db.query(models.Organization).first()
         if organization is None:
-            raise ValueError("System is not yet configured")
+            raise ValueError("Trusty Track is not set up yet.")
         organization.debug_mode = enabled
         db.commit()
         db.refresh(organization)
@@ -506,7 +506,7 @@ class ConfigMutations:
         db = info.context["db"]
         organization = db.query(models.Organization).first()
         if organization is None:
-            raise ValueError("System is not yet configured")
+            raise ValueError("Trusty Track is not set up yet.")
         previous_display_theme = organization.display_theme
         _apply_themes(organization, display_theme, printables_theme)
         db.commit()

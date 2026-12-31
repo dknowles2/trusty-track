@@ -558,9 +558,9 @@ CHAMP_SRM = TimerProfile(
     key="champ-srm",
     provenance=_UNTESTED.format("ChampSRM")
     + (
-        ' A newer "Champ" firmware, identified by a different banner than the '
-        "plain Champ profile above — nothing here treats the two as the same "
-        "device."
+        ' This is a newer "Champ" firmware that identifies itself '
+        "differently from the original Champ timer — Trusty Track treats "
+        "them as separate models."
     ),
     command_eol=b"\r",
     max_lanes=6,
@@ -694,11 +694,9 @@ FASTTRACK_P_SERIES = TimerProfile(
     key="fasttrack-p-series",
     provenance=_UNTESTED.format("FastTrack P-series")
     + (
-        " DerbyNet carries it with no prober at all — its own definition "
-        "calls neither a probe command nor an identification pattern, so "
-        "there is nothing to send it that draws out a reply distinguishing "
-        "it from anything else. It has to be chosen by hand, the same as "
-        "NewBold."
+        " This model does not reply to automatic detection checks, so "
+        "Trusty Track cannot identify it automatically. Choose it manually "
+        "in Track Settings, the same as NewBold."
     ),
     max_lanes=6,
     gate_state_is_knowable=False,

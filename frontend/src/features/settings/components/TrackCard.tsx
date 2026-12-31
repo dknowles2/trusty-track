@@ -369,7 +369,7 @@ export default function TrackCard({
           Matches a lane number to the color painted on the physical track — for
           example &quot;put {vehicleLower} #12 in the blue lane.&quot; &quot;Use
           standard colors&quot; is a starting point, not a lock-in: pick any
-          lane&apos;s own color afterwards to match your track exactly.
+          lane&apos;s own color afterward to match your track exactly.
         </small>
       </div>
 
@@ -463,22 +463,22 @@ export default function TrackCard({
 
       {track.timerType === 'NONE' && (
         <p style={{ color: 'var(--text-muted-color)', fontSize: '0.85rem', margin: '0.5rem 0 0' }}>
-          Race Execution won't try to arm a timer. Enter Results becomes the main way
+          Race Control won't try to use a timer. Enter Results becomes the main way
           to record a heat's result — times for a Timed race, finishing order for Points.
         </p>
       )}
 
       {backendUnavailable && (
         <p style={{ color: 'var(--warning-color)', fontSize: '0.85rem', margin: '0.5rem 0 0' }}>
-          Not available in the cloud demo — the shared instance has no USB serial ports
-          to detect. Choose another timer type.
+          Not available in the online demo — it cannot connect to USB timers.
+          Choose another timer type.
         </p>
       )}
 
       {proxyUnavailable && (
         <p style={{ color: 'var(--warning-color)', fontSize: '0.85rem', margin: '0.5rem 0 0' }}>
-          Not available in the cloud demo — a browser tab cannot hold a timer's serial
-          port open for a shared instance. Choose another timer type.
+          Not available in the online demo — a browser tab cannot connect a USB timer
+          to the shared demo. Choose another timer type.
         </p>
       )}
 
@@ -525,8 +525,8 @@ export default function TrackCard({
           )}
           {unusualFraming && (
             <small style={{ color: 'var(--warning-color)', display: 'block', marginTop: '0.25rem' }}>
-              Uses {chosen.baudRate} baud, {chosen.dataBits} data bits, {chosen.stopBits} stop bit
-              {chosen.stopBits === 1 ? '' : 's'}, parity {chosen.parity} — not the usual 9600 8-N-1.
+              Uses non-standard USB connection settings ({chosen.baudRate} baud, {chosen.dataBits}-{chosen.parity}-{chosen.stopBits});
+              Trusty Track sets these automatically.
             </small>
           )}
         </div>
@@ -577,8 +577,8 @@ export default function TrackCard({
             This track has a remote start gate
           </label>
           <small style={{ color: 'var(--text-muted-color)' }}>
-            Tick this only if a solenoid is fitted to the start gate and wired to the timer.
-            With it on, an armed heat can be launched from the race screen instead of by hand.
+            Check this only if an electric release (solenoid) is attached to the start gate and wired to the timer.
+            With it on, a ready heat can be released from the race screen instead of by hand.
           </small>
         </div>
       )}
@@ -599,7 +599,7 @@ export default function TrackCard({
             The timer's cable is wired backwards
           </label>
           <small style={{ color: 'var(--text-muted-color)' }}>
-            The timer's lane 1 is the track's highest lane. Tick this instead of rewiring
+            The timer's lane 1 is the track's highest lane. Check this instead of rewiring
             the timer or renumbering the track.
           </small>
         </div>

@@ -48,7 +48,7 @@ The same as the fastest overall, from the other end — the Slowest Race.
   [trophy minimum](#the-championship-trophies-number) — a two-car turtle race
   is fine.
 
-## How the line-up fills in
+## How the lineup fills in {#how-the-line-up-fills-in}
 
 - Before the qualifying heats finish, undecided lanes show different labels
   depending on where you look:
@@ -58,20 +58,20 @@ The same as the fastest overall, from the other end — the Slowest Race.
     **Slowest 2** for [the Slowest Race](#the-slowest-cars)).
   - The printed [heat sheet](printing.md#the-heat-sheet) reads **To be
     decided** so you have room to write names in by hand.
-- The line-up fills itself in the moment the qualifying racing finishes.
+- The lineup fills itself in the moment the qualifying racing finishes.
   There is no button to press.
 - A championship round created *after* its qualifying racing already finished
   fills in immediately.
 - If fewer cars qualify than the round asked for — "top four" from a den of
   three — the round is rebuilt for the cars that exist, rather than holding
   empty places forever.
-- A round set up for more than one run per lane keeps that when its line-up
+- A round set up for more than one run per lane keeps that when its lineup
   refills: a two-run final stays a two-run final.
 - **Regenerate** rebuilds a championship round's heats the same as any other
-  round's, and fills the line-up back in right away — the round never gets
+  round's, and fills the lineup back in right away — the round never gets
   stuck on blank slots waiting for another heat to finish.
 
-## Picking a line-up by hand
+## Picking a lineup by hand {#picking-a-line-up-by-hand}
 
 Most of the time the standings should decide who advances. Sometimes they
 shouldn't — a judged award, a house rule the app has no setting for, or a
@@ -91,7 +91,7 @@ the standings pick them.
 
 The racer list starts with the standings' current suggestion already
 selected, so you can see who you are changing — add or remove racers, or use
-**Add another** for a line-up bigger than the round asked for. There is no
+**Add another** for a lineup bigger than the round asked for. There is no
 maximum, and no requirement to match the count the round was set up with; the
 only rule is at least two cars.
 
@@ -100,8 +100,8 @@ championship slot from going to a car that has left the building — see
 [a withdrawal](mid-race-changes.md#a-withdrawal) — applies to a hand pick
 too: if the car you want isn't in the list, check it in first.
 
-**It sticks.** A hand-picked line-up is marked with a **Hand-picked** badge,
-and — unlike an automatic line-up — it does not get rebuilt or refilled as
+**It sticks.** A hand-picked lineup is marked with a **Hand-picked** badge,
+and — unlike an automatic lineup — it does not get rebuilt or refilled as
 later results come in. Correcting an earlier time, a car withdrawing, or
 another round finishing will not touch a round you picked by hand.
 
@@ -112,13 +112,13 @@ happens next depends on whether the round has been raced:
   standings, as if it had never been hand-picked.
 - **Already raced:** the **Hand-picked** lock comes off, while the results
   you already recorded stay intact. If the racers who ran no longer match the
-  current standings, the round shows the ordinary **Line-up out of date**
+  current standings, the round shows the ordinary **Lineup out of date**
   badge, just like any other raced round whose qualifying standings changed.
 
 Once a round has recorded results, **Pick by hand** (shown as **Edit picks**
 after you make a pick) disappears, just like **Regenerate**, so you cannot
 accidentally change who is in a finished round. Clear the round's results
-first if you really want to change its line-up.
+first if you really want to change its lineup.
 
 ## When a time is corrected
 
@@ -131,7 +131,7 @@ does, and any championship round drawn from them updates accordingly.
   automatically — unless it's [been picked by hand](#picking-a-line-up-by-hand),
   in which case nothing about it changes.
 - One that **has been raced** is never quietly rewritten — its results are
-  real. Instead the schedule shows a **Line-up out of date** badge: its cars
+  real. Instead the schedule shows a **Lineup out of date** badge: its cars
   were picked from standings that have since changed. Whether to re-run it
   or let the result stand is the operator's call.
 
@@ -150,9 +150,9 @@ Its cars were chosen from those standings, so feeding results back would be
 circular — a final's time could change who was supposed to be in the final.
 Each championship round has its own page in the Standings selector instead.
 
-## The Championship Trophies number
+## The Championship Finalists number {#the-championship-trophies-number}
 
-**Championship Trophies** on the race settings does two things: it sets how
+**Championship Finalists** on the race settings does two things: it sets how
 many cars the wizard puts into the final, and it sets how many speed trophies
 Trusty Track automatically creates on the [Awards](../awards.md) page (1st
 through however many trophies you asked for) as soon as a final round exists.
@@ -163,7 +163,7 @@ When you choose "The fastest from each den" in the Round Wizard, an optional
 on top of the per-den trophies. It is off by default because a by-den final
 usually compares each den separately.
 
-Changing **Championship Trophies** later does not add or remove awards that
+Changing **Championship Finalists** later does not add or remove awards that
 already exist — it only applies to new finals you add afterward. It also sets
 the minimum number of cars a final can hold, since you cannot hand out more
 championship trophies than there are cars racing for them. If those automatic

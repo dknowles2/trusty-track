@@ -31,18 +31,17 @@ from backend.domain.roster_import import ParsedRoster, RosterImportError
 from backend.services.importers.sqlite_tables import file_kind, open_sqlite_tables
 
 ACCESS_MESSAGE = (
-    "This is a Microsoft Access database, the format GrandPrix Race Manager "
-    "used before version 18 (2018). Open it in a current version of GPRM, which "
-    "saves as SQLite, and import that file instead."
+    "This is a Microsoft Access database, the older format GrandPrix Race "
+    "Manager used before version 18 (2018). Open it in a current version of "
+    "GPRM to convert it, then import the saved file instead."
 )
 NOT_A_DATABASE_MESSAGE = (
-    "That file is not a GrandPrix Race Manager database. GPRM keeps its data as "
-    "a single SQLite file, by default under Documents > Lisano Enterprises > "
-    "GrandPrix Race Manager > Data."
+    "That file is not a GrandPrix Race Manager database. GPRM saves its data "
+    "as a single database file, usually under Documents > Lisano Enterprises "
+    "> GrandPrix Race Manager > Data."
 )
 NO_ROSTER_MESSAGE = (
-    "That database has no racer table (RegistrationInfo), so it is not a "
-    "GrandPrix Race Manager database."
+    "That database has no racer table, so it is not a GrandPrix Race Manager database."
 )
 
 

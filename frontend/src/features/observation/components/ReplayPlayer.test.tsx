@@ -76,7 +76,7 @@ describe('the finish-frame timeline', () => {
     render(<ReplayPlayer url="/replay/a.webm" controls marks={MARKS} durationMs={DURATION_MS} />);
 
     const strip = screen.getByTestId('replay-finish-timeline');
-    expect(strip).toHaveAttribute('title', expect.stringContaining("timer's own times"));
+    expect(strip).toHaveAttribute('title', expect.stringContaining("timer's times"));
     const laneOne = screen.getByTestId('replay-finish-mark-1');
     const laneTwo = screen.getByTestId('replay-finish-mark-2');
     expect(laneOne.style.left).toMatch(/%$/);

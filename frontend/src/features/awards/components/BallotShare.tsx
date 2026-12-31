@@ -78,8 +78,8 @@ export default function BallotShare({ raceId }: BallotShareProps) {
           style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', color: 'var(--warning-color)' }}
         >
           <Icon path={mdiAlertOutline} size={0.8} />
-          Trusty Track could not find this machine's network address. A phone
-          on the venue wifi may not be able to open this address — try typing
+          Trusty Track could not find this computer's network address. A phone
+          on the venue Wi-Fi may not be able to open this address — try typing
           it into a phone's browser to check before relying on it.
         </span>
       )}

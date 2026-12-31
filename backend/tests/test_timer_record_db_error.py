@@ -149,8 +149,7 @@ async def test_a_locked_database_does_not_tear_down_the_timer_link(
     assert status.state == TimerState.FAULT.value
     assert status.active_heat_id is None
     assert status.last_error is not None
-    assert str(heat_id) in status.last_error
-    assert "could not be saved" in status.last_error
+    assert "could not save the heat results" in status.last_error.lower()
 
     # The times survive the failure and stay on the live lane display, so the
     # operator can read them off the screen and key them in through Override

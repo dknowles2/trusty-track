@@ -16,7 +16,7 @@ import { test, expect } from '@playwright/test';
 import { gql, seedRace, readHeats, readRounds } from './support';
 
 async function openWizardAndExpandChoice(page: import('@playwright/test').Page) {
-    await page.getByRole('button', { name: /Start Round Creation Wizard/i }).click();
+    await page.getByRole('button', { name: /Start Race Schedule Wizard/i }).click();
     await expect(page.getByRole('heading', { name: 'Race Schedule Wizard' })).toBeVisible();
     await page.getByText('How heats are built').click();
 }
@@ -130,5 +130,5 @@ test('an uncovered shape greys the Perfect-N option with a reason', async ({ pag
 
     const perfectN = page.getByLabel('Perfect-N chart');
     await expect(perfectN).toBeDisabled();
-    await expect(page.getByText(/No Perfect-N chart is published for 6 cars on 4 lanes/)).toBeVisible();
+    await expect(page.getByText(/No Perfect-N chart is available for 6 cars on 4 lanes/)).toBeVisible();
 });

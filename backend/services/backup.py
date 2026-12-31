@@ -132,8 +132,8 @@ class Manifest:
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise ArchiveError(
-                "This file's manifest is not readable, so it is either damaged "
-                "or was not produced by Trusty Track."
+                "This backup file's info is not readable, so it is either damaged "
+                "or was not created by Trusty Track."
             ) from exc
 
 
@@ -269,7 +269,8 @@ def read_manifest(archive: IO[bytes] | Path) -> Manifest:
             raw = json.loads(handle.read().decode("utf-8"))
     except KeyError as exc:
         raise ArchiveError(
-            "This zip file has no manifest, so it was not produced by Trusty Track."
+            "This zip file is missing Trusty Track backup information, so it "
+            "was not created by Trusty Track."
         ) from exc
     except (zipfile.BadZipFile, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ArchiveError("This file is not a readable Trusty Track backup.") from exc
@@ -300,22 +301,21 @@ def check_restorable(manifest: Manifest, known_revisions: Iterable[str]) -> None
     """
     if manifest.format != ARCHIVE_FORMAT:
         raise ArchiveError(
-            f"This backup is in format {manifest.format} and this version of "
-            f"Trusty Track reads format {ARCHIVE_FORMAT}."
+            "This backup uses an unsupported backup format and cannot be "
+            "restored by this version of Trusty Track."
         )
 
     if manifest.schema_revision is None:
         raise ArchiveError(
-            "This backup's database records no schema version, so it cannot be "
-            "matched against this install."
+            "This backup's database is missing its version information, so "
+            "Trusty Track cannot check if it is compatible."
         )
 
     if manifest.schema_revision not in set(known_revisions):
         raise ArchiveError(
-            f"This backup was taken from a newer version of Trusty Track "
-            f"(schema {manifest.schema_revision}, which this install does not "
-            f"know). Upgrade Trusty Track and try again — restoring it here "
-            f"would leave a database this version cannot open."
+            "This backup was created by a newer version of Trusty Track. "
+            "Update Trusty Track and try again — restoring it here would "
+            "leave a database this version cannot open."
         )
 
 
@@ -345,9 +345,9 @@ def _refuse_if_oversized(name: str, declared_bytes: int) -> None:
     limit = _max_declared_bytes(name)
     if declared_bytes > limit:
         raise ArchiveError(
-            f"This backup's {name} is larger than this install accepts "
-            f"({limit // (1024 * 1024)} MB), so it was refused before "
-            "anything was written."
+            f"This backup's {name} is larger than the "
+            f"{limit // (1024 * 1024)} MB limit, so it was refused before "
+            "anything was changed."
         )
 
 
@@ -369,9 +369,9 @@ def _copy_capped(source: IO[bytes], destination: IO[bytes], name: str) -> None:
         total += len(chunk)
         if total > limit:
             raise ArchiveError(
-                f"This backup's {name} is larger than this install accepts "
-                f"({limit // (1024 * 1024)} MB), so it was refused before "
-                "anything was written."
+                f"This backup's {name} is larger than the "
+                f"{limit // (1024 * 1024)} MB limit, so it was refused before "
+                "anything was changed."
             )
         destination.write(chunk)
 
@@ -491,10 +491,9 @@ def restore_archive(
         # archive can carry a manifest that lies about the schema it packages.
         if staged_revision not in revisions:
             raise ArchiveError(
-                f"This backup was taken from a newer version of Trusty Track "
-                f"(schema {staged_revision}, which this install does not "
-                f"know). Upgrade Trusty Track and try again — restoring it "
-                f"here would leave a database this version cannot open."
+                "This backup was created by a newer version of Trusty Track. "
+                "Update Trusty Track and try again — restoring it here would "
+                "leave a database this version cannot open."
             )
 
         if callable(dispose):

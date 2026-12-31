@@ -333,7 +333,7 @@ def hand_pick_problem(
     the hand picked it.
     """
     if len(racer_ids) < 2:
-        return "A hand-picked line-up needs at least two racers."
+        return "A hand-picked lineup needs at least two racers."
     if len(set(racer_ids)) != len(racer_ids):
         return "The same racer is listed more than once."
     eligible = set(eligible_ids)

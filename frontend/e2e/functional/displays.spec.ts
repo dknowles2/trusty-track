@@ -70,7 +70,7 @@ test('an operator can see a display and change what it shows', async ({ browser,
     // The assignment travels to a screen that is already open. Before this the
     // operator had to walk to it and edit the URL.
     await row.getByRole('combobox').selectOption('TIMING');
-    await expect(display.getByRole('button', { name: /Timing Stats/i })).toHaveAttribute(
+    await expect(display.getByRole('button', { name: /Last Heat's Times/i })).toHaveAttribute(
         'aria-pressed',
         'true',
         { timeout: 10000 },
@@ -164,7 +164,7 @@ test('an unassigned display still follows its own URL', async ({ browser, page }
     await display.goto(`/race/${raceId}/observation?view=timing`);
     await display.waitForLoadState('networkidle');
 
-    await expect(display.getByRole('button', { name: /Timing Stats/i })).toHaveAttribute(
+    await expect(display.getByRole('button', { name: /Last Heat's Times/i })).toHaveAttribute(
         'aria-pressed',
         'true',
     );
@@ -209,10 +209,10 @@ test('two windows on the same computer register as two distinct displays', async
         .poll(
             async () => {
                 const firstPressed = await first
-                    .getByRole('button', { name: /Timing Stats/i })
+                    .getByRole('button', { name: /Last Heat's Times/i })
                     .getAttribute('aria-pressed');
                 const secondPressed = await second
-                    .getByRole('button', { name: /Timing Stats/i })
+                    .getByRole('button', { name: /Last Heat's Times/i })
                     .getAttribute('aria-pressed');
                 return [firstPressed, secondPressed].filter((pressed) => pressed === 'true').length;
             },

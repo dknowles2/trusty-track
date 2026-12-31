@@ -355,7 +355,7 @@ async def test_no_usb_ports_at_all_is_reported_differently(monkeypatch):
     manager = TimerManager(track_id=1, device=FAKE)
 
     assert await manager.autodetect() is None
-    assert "No USB serial ports" in manager._last_error
+    assert "No USB timer ports found" in manager._last_error
 
     await manager.stop()
 
