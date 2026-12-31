@@ -328,11 +328,11 @@ jobs:
   # -------------------------------------------------------------------
   # Public demo — push the image just published to Cloud Run.
   #
-  # Deliberately not a dependency of `create-release`. A release is a set of
-  # artefacts people download; the demo is one hosted instance, and a Cloud Run
-  # outage or an expired credential must not hold up the release page or the
-  # installers. If it fails, the release still stands and this job is re-run by
-  # hand from the Actions tab.
+  # Runs after `create-release` (and is never a dependency of it). Waiting on
+  # `create-release` keeps the demo on the latest published release if a
+  # desktop build fails, while a Cloud Run outage or expired credential still
+  # cannot hold up the release page or the installers. If it fails, the
+  # release still stands and this job is re-run by hand from the Actions tab.
   #
   # Pre-releases are skipped for the same reason they do not claim `latest`:
   # the demo is where the docs and the front page send an evaluator, so it
@@ -340,7 +340,7 @@ jobs:
   # -------------------------------------------------------------------
   deploy-demo:
     name: Public Demo
-    needs: docker
+    needs: [docker, create-release]
     if: needs.docker.outputs.stable == 'true'
     permissions:
       contents: read
@@ -365,13 +365,15 @@ jobs:
   # release", so it is force-pushed rather than fast-forwarded: a hotfix tag
   # cut off a side branch must be able to take it over without a merge.
   #
-  # Same shape as `deploy-demo`: not a dependency of `create-release` (a
-  # site build must not hold up the installers or the release page), stable
-  # versions only, and re-run by hand from the Actions tab if it fails.
+  # Runs after `create-release` (and is never a dependency of it): the site
+  # does not publish docs or new download links before the installers are
+  # attached and `releases/latest` is live, yet a site push failure still
+  # cannot hold up the installers or the release page. Stable versions only,
+  # and re-run by hand from the Actions tab if it fails.
   # -------------------------------------------------------------------
   publish-site:
     name: Public Site
-    needs: docker
+    needs: [docker, create-release]
     if: needs.docker.outputs.stable == 'true'
     runs-on: ubuntu-latest
     permissions:
