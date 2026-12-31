@@ -17,6 +17,8 @@ by type rather than assuming it is the only thing there.
 
 from __future__ import annotations
 
+import errno
+import logging
 import os
 import subprocess
 import sys
@@ -424,3 +426,122 @@ async def test_stop_only_unregisters_what_actually_registered(monkeypatch):
 
     assert len(fake.unregistered) == 2
     assert fake.closed is True
+
+
+# ── interface binding and send-failure detection ─────────────────────────
+
+
+async def test_default_async_zeroconf_binds_only_to_lan_addresses(monkeypatch):
+    """`start()` passes `lan_addresses()` to `AsyncZeroconf(interfaces=...)`
+    instead of letting it default to `InterfaceChoice.All` (which binds to
+    VPN tunnels like Tailscale and loopback)."""
+    _patch_service_info(monkeypatch)
+    monkeypatch.setattr(
+        discovery, "lan_addresses", lambda: ["192.0.2.5", "198.51.100.7"]
+    )
+    fake = FakeZeroconf()
+    received_interfaces: list[object] = []
+
+    def spy_async_zeroconf(*, interfaces):
+        received_interfaces.append(interfaces)
+        return fake
+
+    monkeypatch.setattr(discovery, "AsyncZeroconf", spy_async_zeroconf)
+
+    responder = await discovery.start()
+
+    assert responder is not None
+    assert received_interfaces == [["192.0.2.5", "198.51.100.7"]]
+
+
+async def test_all_lan_sockets_failing_to_send_declines_and_closes(monkeypatch, caplog):
+    """When every LAN socket logs an `OSError` on `zeroconf` during
+    registration, `start()` must decline (`None`) and close rather than
+    advertising an unreachable `.local` hostname."""
+    _patch_service_info(monkeypatch)
+    zc_logger = logging.getLogger("zeroconf")
+    handlers_before = list(zc_logger.handlers)
+
+    class BlockedZeroconf(FakeZeroconf):
+        async def async_register_service(self, info, allow_name_change=False):
+            task = await super().async_register_service(info, allow_name_change)
+
+            async def _announce_with_error():
+                await task
+                err = OSError(errno.ENETUNREACH, "Network is unreachable")
+                zc_logger.warning(
+                    "Error with socket 12 (('192.0.2.5', 5353))): %s",
+                    err,
+                    exc_info=err,
+                )
+
+            return _announce_with_error()
+
+    fake = BlockedZeroconf()
+    with caplog.at_level(logging.WARNING, logger="backend.services.discovery"):
+        responder = await discovery.start(zeroconf_factory=lambda: fake)
+
+    assert responder is None
+    assert fake.closed is True
+    assert list(zc_logger.handlers) == handlers_before
+    assert "Could not send mDNS packets on any LAN interface" in caplog.text
+
+
+async def test_macos_ehostunreach_logs_local_network_hint(monkeypatch, caplog):
+    _patch_service_info(monkeypatch)
+    monkeypatch.setattr(discovery.sys, "platform", "darwin")
+    zc_logger = logging.getLogger("zeroconf")
+
+    class MacBlockedZeroconf(FakeZeroconf):
+        async def async_register_service(self, info, allow_name_change=False):
+            task = await super().async_register_service(info, allow_name_change)
+
+            async def _announce_with_error():
+                await task
+                err = OSError(errno.EHOSTUNREACH, "No route to host")
+                zc_logger.warning(
+                    "Error with socket 12 (('192.0.2.5', 5353))): %s",
+                    err,
+                    exc_info=err,
+                )
+
+            return _announce_with_error()
+
+    fake = MacBlockedZeroconf()
+    with caplog.at_level(logging.WARNING, logger="backend.services.discovery"):
+        responder = await discovery.start(zeroconf_factory=lambda: fake)
+
+    assert responder is None
+    assert fake.closed is True
+    assert "Local Network" in caplog.text
+
+
+async def test_partial_lan_socket_failure_keeps_working_interface(monkeypatch):
+    """If one of two LAN interfaces fails to send, the other still advertises."""
+    _patch_service_info(monkeypatch)
+    monkeypatch.setattr(
+        discovery, "lan_addresses", lambda: ["192.0.2.5", "198.51.100.7"]
+    )
+    zc_logger = logging.getLogger("zeroconf")
+
+    class HalfBlockedZeroconf(FakeZeroconf):
+        async def async_register_service(self, info, allow_name_change=False):
+            task = await super().async_register_service(info, allow_name_change)
+
+            async def _announce_with_error():
+                await task
+                err = OSError(errno.EHOSTUNREACH, "No route to host")
+                zc_logger.warning(
+                    "Error with socket 12 (('192.0.2.5', 5353))): %s",
+                    err,
+                    exc_info=err,
+                )
+
+            return _announce_with_error()
+
+    fake = HalfBlockedZeroconf()
+    responder = await discovery.start(zeroconf_factory=lambda: fake)
+
+    assert responder is not None
+    assert responder.hostname == "trustytrack.local"
+    assert fake.closed is False

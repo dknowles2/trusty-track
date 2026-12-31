@@ -106,9 +106,11 @@ around regardless.
 
 from __future__ import annotations
 
+import errno
 import logging
 import os
-from collections.abc import Callable
+import sys
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from zeroconf import NonUniqueNameException, ServiceInfo
@@ -206,6 +208,38 @@ def avahi_already_running(pid_file: Path | None = None) -> bool:
     except OSError:
         return False
     return True
+
+
+class _SocketErrorCapture(logging.Handler):
+    """Watch the `zeroconf` logger for UDP send errors during registration.
+
+    `asyncio`'s `DatagramTransport.sendto()` catches `OSError` (such as
+    `EHOSTUNREACH` when macOS Local Network privacy blocks multicast) and
+    passes it to `zeroconf`'s `AsyncListener.error_received()`, which logs a
+    warning once per socket instead of failing `async_register_service()`.
+    Tracking which of our LAN addresses logged an `OSError` lets `start()`
+    detect when every LAN interface failed to transmit and decline instead of
+    advertising an unreachable `.local` name.
+    """
+
+    def __init__(self, addresses: Sequence[str]) -> None:
+        super().__init__(level=logging.WARNING)
+        self._addresses = tuple(addresses)
+        self.failed_addresses: set[str] = set()
+        self.errors: list[OSError] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        exc = record.exc_info[1] if record.exc_info else None
+        if not isinstance(exc, OSError):
+            return
+        message = record.getMessage()
+        matched = False
+        for addr in self._addresses:
+            if f"'{addr}'" in message or f'"{addr}"' in message:
+                self.failed_addresses.add(addr)
+                matched = True
+        if matched:
+            self.errors.append(exc)
 
 
 class MdnsResponder:
@@ -353,46 +387,93 @@ async def start(
         logger.info("No LAN address found; not advertising over mDNS.")
         return None
 
-    factory = zeroconf_factory or AsyncZeroconf
-    zeroconf = factory()
+    if zeroconf_factory is not None:
+        zeroconf = zeroconf_factory()
+    else:
+        # Bind only to the detected LAN addresses rather than `InterfaceChoice.All`,
+        # which otherwise opens sockets on VPN/tunnel interfaces (like Tailscale)
+        # that cannot route mDNS multicast and on loopback (which can mask a
+        # blocked LAN interface when testing locally).
+        zeroconf = AsyncZeroconf(interfaces=addresses)
     port = _candidate_port()
 
-    for attempt in range(1, _MAX_ATTEMPTS + 1):
-        candidate = HOSTNAME if attempt == 1 else f"{HOSTNAME}-{attempt}"
-        info = ServiceInfo(
-            _SERVICE_TYPE,
-            f"{candidate}.{_SERVICE_TYPE}",
-            parsed_addresses=addresses,
-            port=port,
-            server=f"{candidate}.local.",
-        )
-        try:
-            task = await zeroconf.async_register_service(info, allow_name_change=False)
-            await task
-        except NonUniqueNameException:
-            continue
-        except Exception:
-            logger.exception("Could not register %s.local over mDNS.", candidate)
-            await zeroconf.async_close()
-            return None
-        logger.info("Advertising this machine as %s.local", candidate)
-
-        server = f"{candidate}.local."
-        infos = [info]
-        for service_type, properties in (
-            (_HTTP_SERVICE_TYPE, {"path": "/"}),
-            (
-                _TRUSTYTRACK_SERVICE_TYPE,
-                {"version": version, "configured": "true" if configured else "false"},
-            ),
-        ):
-            browsable = await _register_browsable_record(
-                zeroconf, service_type, candidate, server, port, addresses, properties
+    zeroconf_logger = logging.getLogger("zeroconf")
+    error_capture = _SocketErrorCapture(addresses)
+    zeroconf_logger.addHandler(error_capture)
+    try:
+        for attempt in range(1, _MAX_ATTEMPTS + 1):
+            candidate = HOSTNAME if attempt == 1 else f"{HOSTNAME}-{attempt}"
+            info = ServiceInfo(
+                _SERVICE_TYPE,
+                f"{candidate}.{_SERVICE_TYPE}",
+                parsed_addresses=addresses,
+                port=port,
+                server=f"{candidate}.local.",
             )
-            if browsable is not None:
-                infos.append(browsable)
+            try:
+                task = await zeroconf.async_register_service(
+                    info, allow_name_change=False
+                )
+                await task
+            except NonUniqueNameException:
+                continue
+            except Exception:
+                logger.exception("Could not register %s.local over mDNS.", candidate)
+                await zeroconf.async_close()
+                return None
 
-        return MdnsResponder(zeroconf, infos, f"{candidate}.local")
+            if error_capture.failed_addresses >= set(addresses):
+                first_err = error_capture.errors[0]
+                if sys.platform == "darwin" and any(
+                    err.errno == errno.EHOSTUNREACH for err in error_capture.errors
+                ):
+                    logger.warning(
+                        "Could not send mDNS packets on any LAN interface (%s): %s. "
+                        "On macOS, allow Local Network access for this app in "
+                        "System Settings -> Privacy & Security -> Local Network. "
+                        "Falling back to IP address.",
+                        ", ".join(addresses),
+                        first_err,
+                    )
+                else:
+                    logger.warning(
+                        "Could not send mDNS packets on any LAN interface (%s): %s. "
+                        "Falling back to IP address.",
+                        ", ".join(addresses),
+                        first_err,
+                    )
+                await zeroconf.async_close()
+                return None
+
+            logger.info("Advertising this machine as %s.local", candidate)
+
+            server = f"{candidate}.local."
+            infos = [info]
+            for service_type, properties in (
+                (_HTTP_SERVICE_TYPE, {"path": "/"}),
+                (
+                    _TRUSTYTRACK_SERVICE_TYPE,
+                    {
+                        "version": version,
+                        "configured": "true" if configured else "false",
+                    },
+                ),
+            ):
+                browsable = await _register_browsable_record(
+                    zeroconf,
+                    service_type,
+                    candidate,
+                    server,
+                    port,
+                    addresses,
+                    properties,
+                )
+                if browsable is not None:
+                    infos.append(browsable)
+
+            return MdnsResponder(zeroconf, infos, f"{candidate}.local")
+    finally:
+        zeroconf_logger.removeHandler(error_capture)
 
     logger.warning(
         "Could not find a free mDNS name in %d attempts starting from %s.local; "

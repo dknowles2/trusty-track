@@ -118,5 +118,15 @@ if sys.platform == 'darwin':
             'NSHighResolutionCapable': True,
             'CFBundleShortVersionString': '0.0.0',
             'CFBundleVersion': '0.0.0',
+            'NSLocalNetworkUsageDescription': (
+                'Trusty Track uses the local network to advertise '
+                'trustytrack.local so displays and tablets on the same Wi-Fi '
+                'can connect.'
+            ),
+            'NSBonjourServices': [
+                '_http._tcp',
+                '_trustytrack._tcp',
+                '_tt-host._tcp',
+            ],
         },
     )

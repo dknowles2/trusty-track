@@ -252,7 +252,7 @@ def no_real_mdns(monkeypatch):
     ordinary machine on which mDNS declined to register.
     """
 
-    def refuse() -> discovery.AsyncZeroconf:
+    def refuse(*_args, **_kwargs) -> discovery.AsyncZeroconf:
         raise AssertionError(
             "a test tried to construct a real AsyncZeroconf(); pass a fake "
             "zeroconf_factory to discovery.start() instead"
