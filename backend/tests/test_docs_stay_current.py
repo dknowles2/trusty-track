@@ -486,3 +486,119 @@ def test_the_pi_guide_never_hardcodes_the_username():
         f"{pi_guide} should walk the reader through connecting with the "
         "username they set in Step 1."
     )
+
+
+# ---------------------------------------------------------------------------
+# Plain-English & formatting regression guards for user-facing docs and www/
+# ---------------------------------------------------------------------------
+
+#: Developer-focused docs in `docs/` that are outside the parent-volunteer
+#: plain-English gate (architecture notes, protocol specs, contributor guides).
+_DEVELOPER_DOCS = frozenset(
+    {
+        "demo.md",
+        "derbynet-timer-protocol.md",
+        "design.md",
+        "development.md",
+        "scheduling-algorithms.md",
+        "spec.md",
+    }
+)
+
+
+def _user_doc_pages() -> list[Path]:
+    return sorted(
+        path
+        for path in DOCS_DIR.rglob("*.md")
+        if path.relative_to(DOCS_DIR).as_posix() not in _DEVELOPER_DOCS
+    )
+
+
+#: High-signal jargon, British spellings, and leaked code identifiers that
+#: must not creep back into user-facing docs or `www/*.html`. Each entry is
+#: `(pattern, reason)` matched case-insensitively unless noted.
+_BANNED_USER_PROSE: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\b(?:non|zero)-PII\b", re.I), 'use "no personal information"'),
+    (
+        re.compile(r"discarded at the edge", re.I),
+        'use "IP addresses are never saved"',
+    ),
+    (re.compile(r"parc ferm[eé]", re.I), 'use "pit table"'),
+    (re.compile(r"\bfieldset\b", re.I), 'use "section"'),
+    (re.compile(r"\bpopover\b", re.I), 'use "pop-up menu"'),
+    (re.compile(r"\bcombobox\b", re.I), 'use "search box"'),
+    (re.compile(r"\btautological\b", re.I), 'use "does nothing"'),
+    (re.compile(r"\buntick\b", re.I), 'use "uncheck"'),
+    (re.compile(r"\bbehaviou?r\b".replace("u?", "u"), re.I), 'use "behavior"'),
+    (re.compile(r"\bpenalised\b", re.I), 'use "penalized"'),
+    (re.compile(r"\banonymised\b", re.I), 'use "anonymized"'),
+    (re.compile(r"\brecognis(?:e[ds]?|able)\b", re.I), 'use US spelling "recognize"'),
+    (re.compile(r"\bprint dialogue\b", re.I), 'use "print dialog"'),
+    (re.compile(r"\bartefact\b", re.I), 'use "artifact" or "backup copy"'),
+    (re.compile(r"\bline-up\b", re.I), 'use US spelling "lineup"'),
+    (re.compile(r"\bracingGroup\b"), "leaked code identifier"),
+    (re.compile(r"\bawardText\b"), "leaked code identifier"),
+)
+
+_MKDOCS_ADMONITION = re.compile(r"^!!!\s+\w+", re.M)
+_RAW_ISSUE_REF = re.compile(r"\(#\d{3,}\)|\[#\d{2,}\]\(https://github\.com/")
+_MARKDOWN_LINK_TARGET = re.compile(r"\]\([^)]*\)")
+_ANCHOR_ATTR = re.compile(r"\{#[^}]+\}")
+
+
+def _visible_prose(text: str) -> str:
+    """Strip markdown link targets and `{#anchor}` attributes so the prose
+    guard checks only what a reader sees, not preserved URLs or filenames.
+    """
+    text = _MARKDOWN_LINK_TARGET.sub("]", text)
+    return _ANCHOR_ATTR.sub("", text)
+
+
+@pytest.mark.parametrize(
+    "page", _user_doc_pages(), ids=lambda p: p.relative_to(DOCS_DIR).as_posix()
+)
+def test_user_docs_use_github_callouts_not_mkdocs_admonitions(page: Path):
+    """User-facing docs use GitHub-style `> [!NOTE]` / `> [!TIP]` callouts
+    consistently (rendered by `mkdocs-callouts`), never `!!! note` blocks
+    that render as raw punctuation on GitHub.
+    """
+    match = _MKDOCS_ADMONITION.search(page.read_text())
+    assert match is None, (
+        f"{page.relative_to(REPO_ROOT)} uses MkDocs admonition syntax "
+        f"{match.group(0)!r}; use GitHub-style `> [!NOTE]` / `> [!TIP]` instead."
+    )
+
+
+@pytest.mark.parametrize(
+    "page",
+    [*_user_doc_pages(), *sorted((REPO_ROOT / "www").rglob("*.html"))],
+    ids=lambda p: p.relative_to(REPO_ROOT).as_posix(),
+)
+def test_user_docs_and_site_avoid_banned_jargon_and_uk_spellings(page: Path):
+    """Guard against high-signal jargon, British spellings, and leaked code
+    identifiers creeping back into user-facing docs or the website.
+    """
+    text = _visible_prose(page.read_text())
+    hits = [
+        f"{match.group(0)!r} ({reason})"
+        for pattern, reason in _BANNED_USER_PROSE
+        if (match := pattern.search(text))
+    ]
+    assert not hits, (
+        f"{page.relative_to(REPO_ROOT)} contains banned user-facing prose: "
+        + ", ".join(hits)
+    )
+
+
+@pytest.mark.parametrize(
+    "page", _user_doc_pages(), ids=lambda p: p.relative_to(DOCS_DIR).as_posix()
+)
+def test_user_docs_do_not_contain_raw_issue_numbers(page: Path):
+    """Volunteer-facing docs must not expose raw GitHub issue numbers like
+    `(#1324)` or `[#1294](...)` inline.
+    """
+    match = _RAW_ISSUE_REF.search(page.read_text())
+    assert match is None, (
+        f"{page.relative_to(REPO_ROOT)} contains a raw GitHub issue reference "
+        f"{match.group(0)!r}; remove it from user-facing prose."
+    )

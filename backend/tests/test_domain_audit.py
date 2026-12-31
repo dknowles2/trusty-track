@@ -130,6 +130,26 @@ class TestDescribe:
             == "Some future mutation"
         )
 
+    def test_every_graphql_mutation_has_an_action_phrase(self):
+        """Every GraphQL `Mutation` in the schema must have a past-tense
+        plain-English phrase in `ACTION_PHRASES` so the Activity Log never
+        falls back to imperative split camelCase (such as "Preview gprm
+        import" or "Pin round field").
+        """
+        import re
+
+        from backend.api.schema import schema
+
+        sdl = schema.as_str()
+        body = re.search(r"type Mutation \{(.*?)\n\}", sdl, re.S)
+        assert body, "no `type Mutation` in the GraphQL SDL"
+        mutations = set(re.findall(r"^ {2}(\w+)", body.group(1), re.M))
+        missing = mutations - set(audit.ACTION_PHRASES)
+        assert not missing, (
+            "GraphQL mutations missing plain-English entries in "
+            f"backend/domain/audit.py's ACTION_PHRASES: {sorted(missing)}"
+        )
+
     def test_a_refusal_says_so(self):
         # "The tablet at the check-in desk tried to delete a round" is the most
         # interesting line this log can hold.
