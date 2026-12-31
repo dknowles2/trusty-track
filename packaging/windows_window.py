@@ -9,11 +9,20 @@ the tray icon or choosing "Show Status Window" brings it back.
 from __future__ import annotations
 
 import contextlib
+import subprocess
 import tkinter as tk
 from collections.abc import Callable
 from pathlib import Path
 from tkinter import ttk
 
+from log_reader import (
+    TIME_RANGE_OPTIONS,
+    LogTailer,
+    TimeRangeKey,
+    build_reveal_log_command,
+    filter_log_text,
+    find_match_ranges,
+)
 from PIL import Image, ImageTk
 from status_window_state import StatusWindowState
 
@@ -34,13 +43,16 @@ class WindowsStatusWindow:
         callbacks: dict[str, Callable[[], None]],
         icon_path: Path | None,
         initial_state: StatusWindowState,
+        log_path: Path,
     ) -> None:
         self._callbacks = callbacks
         self._state = initial_state
+        self._log_path = log_path
         self._closed = False
         self._copy_after_id: str | None = None
         self._logo_photo: ImageTk.PhotoImage | None = None
         self._icon_photo: ImageTk.PhotoImage | None = None
+        self._log_window: _WindowsLogWindow | None = None
 
         self._root = tk.Tk()
         self._root.title("Trusty Track")
@@ -244,6 +256,20 @@ class WindowsStatusWindow:
         with contextlib.suppress(tk.TclError):
             self._root.after(0, self._apply_state, state)
 
+    def show_logs(self) -> None:
+        """Open and bring the Logs window to the front (safe from any thread)."""
+        if self._closed:
+            return
+        with contextlib.suppress(tk.TclError):
+            self._root.after(0, self._show_logs_on_main_thread)
+
+    def _show_logs_on_main_thread(self) -> None:
+        if self._closed:
+            return
+        if self._log_window is None:
+            self._log_window = _WindowsLogWindow(self._root, self._log_path)
+        self._log_window.show()
+
     def close(self) -> None:
         """Exit the tkinter mainloop cleanly (safe from any thread)."""
         if self._closed:
@@ -253,6 +279,8 @@ class WindowsStatusWindow:
             self._root.after(0, self._destroy_on_main_thread)
 
     def _destroy_on_main_thread(self) -> None:
+        if self._log_window is not None:
+            self._log_window.stop()
         with contextlib.suppress(tk.TclError):
             self._root.quit()
             self._root.destroy()
@@ -260,3 +288,216 @@ class WindowsStatusWindow:
     def run(self) -> None:
         """Run the tkinter event loop until `close()` is called."""
         self._root.mainloop()
+
+
+class _WindowsLogWindow:
+    """Resizable live-tailing Logs dialog attached to `WindowsStatusWindow`."""
+
+    _POLL_MS = 500
+
+    def __init__(self, parent: tk.Tk, log_path: Path) -> None:
+        self._parent = parent
+        self._log_path = log_path
+        self._tailer = LogTailer(log_path)
+        self._raw_text = ""
+        self._time_range: TimeRangeKey = "all"
+        self._poll_after_id: str | None = None
+        self._copy_after_id: str | None = None
+
+        self._win = tk.Toplevel(parent)
+        self._win.title("Trusty Track Logs")
+        self._win.geometry("800x520")
+        self._win.minsize(600, 340)
+        self._win.protocol("WM_DELETE_WINDOW", self._on_close)
+
+        # Row 1: Copy, Reveal on left; Top, Bottom, Auto-scroll on right
+        row1 = ttk.Frame(self._win, padding=(10, 8, 10, 4))
+        row1.pack(fill="x")
+
+        self._copy_button = ttk.Button(
+            row1, text="Copy Logs", command=self._on_copy_logs
+        )
+        self._copy_button.pack(side="left", padx=(0, 8))
+
+        ttk.Button(row1, text="Show in Explorer", command=self._on_reveal_log).pack(
+            side="left"
+        )
+
+        self._autoscroll_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(
+            row1,
+            text="Auto-scroll",
+            variable=self._autoscroll_var,
+            command=self._on_toggle_autoscroll,
+        ).pack(side="right")
+
+        ttk.Button(row1, text="Bottom", width=8, command=self._on_jump_bottom).pack(
+            side="right", padx=(0, 8)
+        )
+        ttk.Button(row1, text="Top", width=7, command=self._on_jump_top).pack(
+            side="right", padx=(0, 6)
+        )
+
+        # Row 2: Time range dropdown, Search box, entry count
+        row2 = ttk.Frame(self._win, padding=(10, 2, 10, 8))
+        row2.pack(fill="x")
+
+        ttk.Label(row2, text="Time:").pack(side="left", padx=(0, 6))
+        self._time_var = tk.StringVar(value=TIME_RANGE_OPTIONS[0][1])
+        self._time_combo = ttk.Combobox(
+            row2,
+            textvariable=self._time_var,
+            values=[label for _key, label in TIME_RANGE_OPTIONS],
+            state="readonly",
+            width=16,
+        )
+        self._time_combo.pack(side="left", padx=(0, 12))
+        self._time_combo.bind("<<ComboboxSelected>>", self._on_time_range_changed)
+
+        ttk.Label(row2, text="Search:").pack(side="left", padx=(0, 6))
+        self._search_var = tk.StringVar(value="")
+        self._search_var.trace_add("write", self._on_search_changed)
+        ttk.Entry(row2, textvariable=self._search_var).pack(
+            side="left", fill="x", expand=True, padx=(0, 10)
+        )
+
+        self._count_var = tk.StringVar(value="0 entries")
+        ttk.Label(row2, textvariable=self._count_var, style="Subtitle.TLabel").pack(
+            side="right"
+        )
+
+        body = ttk.Frame(self._win, padding=(10, 0, 10, 10))
+        body.pack(fill="both", expand=True)
+
+        self._text = tk.Text(
+            body,
+            wrap="word",
+            font=("Consolas", 9),
+            state="disabled",
+            padx=8,
+            pady=6,
+        )
+        self._text.tag_configure(
+            "search_match", background="#fff2a8", foreground="#000000"
+        )
+        scrollbar = ttk.Scrollbar(body, orient="vertical", command=self._text.yview)
+        self._text.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        self._text.pack(side="left", fill="both", expand=True)
+
+    def show(self) -> None:
+        self._poll_once()
+        self._schedule_poll()
+        self._win.deiconify()
+        self._win.lift()
+        self._win.focus_force()
+
+    def stop(self) -> None:
+        if self._poll_after_id is not None:
+            with contextlib.suppress(tk.TclError):
+                self._win.after_cancel(self._poll_after_id)
+            self._poll_after_id = None
+
+    def _on_close(self) -> None:
+        self.stop()
+        self._win.withdraw()
+
+    def _on_jump_top(self) -> None:
+        self._autoscroll_var.set(False)
+        self._text.see("1.0")
+
+    def _on_jump_bottom(self) -> None:
+        self._text.see("end")
+
+    def _on_toggle_autoscroll(self) -> None:
+        if self._autoscroll_var.get():
+            self._text.see("end")
+
+    def _on_time_range_changed(self, _event=None) -> None:
+        idx = self._time_combo.current()
+        if 0 <= idx < len(TIME_RANGE_OPTIONS):
+            self._time_range = TIME_RANGE_OPTIONS[idx][0]
+            self._render_filtered()
+
+    def _on_search_changed(self, *_args) -> None:
+        self._render_filtered()
+
+    def _is_filtered(self) -> bool:
+        return self._time_range != "all" or bool(self._search_var.get().strip())
+
+    def _update_count_label(self, matched: int, total: int) -> None:
+        if self._is_filtered():
+            self._count_var.set(f"{matched} / {total} entries")
+        else:
+            noun = "entry" if total == 1 else "entries"
+            self._count_var.set(f"{total} {noun}")
+
+    def _render_filtered(self) -> None:
+        query = self._search_var.get()
+        result = filter_log_text(
+            self._raw_text,
+            query=query,
+            time_range=self._time_range,
+        )
+        self._text.configure(state="normal")
+        self._text.delete("1.0", "end")
+        self._text.insert("end", result.text)
+        if query.strip():
+            for start, end in find_match_ranges(result.text, query):
+                self._text.tag_add("search_match", f"1.0+{start}c", f"1.0+{end}c")
+        self._text.configure(state="disabled")
+        self._update_count_label(result.matched_entries, result.total_entries)
+        if self._autoscroll_var.get():
+            self._text.see("end")
+
+    def _schedule_poll(self) -> None:
+        if self._poll_after_id is not None:
+            return
+        self._poll_after_id = self._win.after(self._POLL_MS, self._on_poll_tick)
+
+    def _on_poll_tick(self) -> None:
+        self._poll_after_id = None
+        self._poll_once()
+        self._schedule_poll()
+
+    def _poll_once(self) -> None:
+        update = self._tailer.poll()
+        if update.kind == "unchanged":
+            return
+
+        if update.kind == "replace":
+            self._raw_text = update.text
+            self._render_filtered()
+            return
+
+        self._raw_text += update.text
+        if self._is_filtered():
+            self._render_filtered()
+            return
+
+        self._text.configure(state="normal")
+        self._text.insert("end", update.text)
+        self._text.configure(state="disabled")
+        result = filter_log_text(self._raw_text)
+        self._update_count_label(result.matched_entries, result.total_entries)
+        if self._autoscroll_var.get():
+            self._text.see("end")
+
+    def _on_copy_logs(self) -> None:
+        content = self._text.get("1.0", "end-1c")
+        self._win.clipboard_clear()
+        self._win.clipboard_append(content)
+        self._copy_button.configure(text="Copied!")
+        if self._copy_after_id is not None:
+            with contextlib.suppress(tk.TclError):
+                self._win.after_cancel(self._copy_after_id)
+        self._copy_after_id = self._win.after(1500, self._reset_copy_button)
+
+    def _reset_copy_button(self) -> None:
+        self._copy_after_id = None
+        with contextlib.suppress(tk.TclError):
+            self._copy_button.configure(text="Copy Logs")
+
+    def _on_reveal_log(self) -> None:
+        self._log_path.touch(exist_ok=True)
+        subprocess.Popen(build_reveal_log_command("Windows", self._log_path))

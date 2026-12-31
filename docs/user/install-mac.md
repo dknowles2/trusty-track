@@ -121,7 +121,7 @@ Your race data folder (`~/Library/Application Support/TrustyTrack/`) is kept in 
 
 ### Watching the application log
 
-Click the **TrustyTrack** icon in the menu bar (top of the screen, near the clock) and choose **View Logs**. This opens a window showing live status messages from the app, which can help you or a supporter see what happened if something goes wrong.
+Click **View Logs** in the Trusty Track status window (or from the **TrustyTrack** icon in the menu bar). This opens a live-updating log window with buttons to copy the log text or reveal the log file in Finder if you need to share it for support.
 
 ### App bounces in the Dock and doesn't open
 

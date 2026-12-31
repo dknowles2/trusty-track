@@ -20,7 +20,6 @@ import os
 import platform
 import socket
 import ssl
-import subprocess
 import sys
 import threading
 import time
@@ -37,7 +36,6 @@ from pathlib import Path
 import alert_response
 import cert_requirements
 import http_mode
-from log_viewer import build_view_logs_command, console_app_available
 from status_window_state import StatusWindowState, build_status_window_state
 
 try:
@@ -399,6 +397,7 @@ if sys.platform == "darwin":
     import rumps  # noqa: E402
     import rumps.rumps as _rumps_internal  # noqa: E402
     from macos_window import (  # noqa: E402
+        MacLogWindow,
         MacStatusWindow,
         install_dock_reopen_handler,
     )
@@ -419,6 +418,7 @@ if sys.platform == "darwin":
             )
             self._http_only_item.state = HTTP_ONLY
 
+            self._log_window = MacLogWindow(LOG_PATH)
             self._window = MacStatusWindow(
                 callbacks={
                     "open_browser": lambda: self._open_browser(None),
@@ -504,10 +504,7 @@ if sys.platform == "darwin":
 
         def _view_logs(self, _) -> None:
             LOG_PATH.touch(exist_ok=True)
-            command = build_view_logs_command(
-                "Darwin", LOG_PATH, console_available=console_app_available()
-            )
-            subprocess.run(command, check=False)
+            self._log_window.show()
 
         def _quit(self, _) -> None:
             threading.Thread(target=self._controller.stop, daemon=True).start()
@@ -539,6 +536,7 @@ elif sys.platform == "win32":
                 },
                 icon_path=_icon_path(),
                 initial_state=_current_window_state(controller.status),
+                log_path=LOG_PATH,
             )
             controller.on_status_change = self._update_status
 
@@ -619,11 +617,7 @@ elif sys.platform == "win32":
 
         def _view_logs(self, _icon, _item) -> None:
             LOG_PATH.touch(exist_ok=True)
-            command = build_view_logs_command("Windows", LOG_PATH)
-            # A new, visible console window, not the tray process's own
-            # (invisible) one — CREATE_NEW_CONSOLE is what `os.startfile`
-            # gave Notepad for free, and PowerShell has no window otherwise.
-            subprocess.Popen(command, creationflags=subprocess.CREATE_NEW_CONSOLE)
+            self._window.show_logs()
 
         def _quit(self, icon, _item) -> None:
             if icon is not None:

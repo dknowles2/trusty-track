@@ -132,7 +132,7 @@ Your data folder (`%APPDATA%\TrustyTrack\`) is not deleted by the uninstaller. D
 
 ### Watching the application log
 
-Right-click the **TrustyTrack** icon in the system tray and choose **View Logs**. This opens a text window showing live status messages so you can see what the app is doing if something goes wrong.
+Click **View Logs** in the Trusty Track status window (or right-click the **TrustyTrack** icon in the system tray and choose **View Logs**). This opens a live-updating log window with buttons to copy the log text or reveal the log file in File Explorer if you need to share it for support.
 
 ### Other devices cannot reach the app
 
