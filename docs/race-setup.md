@@ -160,7 +160,7 @@ left untouched, and reappears selected once you clear the search.
 
 ### Final Roster Review
 
-Before moving to the **Control** tab, review your roster to ensure every racer is assigned to the correct den and has a unique car number.
+Before moving to the **Control** tab, review your roster to make sure every racer is assigned to the correct den and has a unique car number.
 
 ![Final Roster Review](assets/screenshots/race-setup/10-final-roster-review.png)
 

@@ -24,18 +24,18 @@ _The Free Race tab. The blue banner is on every screen in this mode — nothing 
 
 ## Turning a lane off for a few heats
 
-Free Race lists every lane the track has along the top of the setup screen —
-click one to switch it off. It lasts only as long as this tab stays open;
-leave the page or reload it and every lane comes back. Use it when a car is
-stuck in a lane, or to test one lane at a time during setup.
+Free Race lists every lane along the top of the setup screen. Click a lane
+to switch it off. It lasts only as long as this tab stays open; leave the
+page or reload it and every lane comes back. Use it when a car is stuck in
+a lane, or to test one lane at a time during setup.
 
 ![The lane toggle row, with Lane 2 switched off](assets/screenshots/free-race/06-lane-toggle.png)
 _Lane 2 clicked off for this session — it turns white and drops out of every
 mode below until it is clicked back on._
 
 A lane the track itself has taken out of service shows here too, grayed out
-and already off — this toggle cannot turn that lane back on, only take a
-*working* one out temporarily. See
+and already off. This toggle can only take a *working* lane out temporarily;
+it cannot turn a disabled lane back on. See
 [a lane stops working](reference/mid-race-changes.md#a-lane-stops-working) to
 bring a broken lane back for good.
 
@@ -43,8 +43,8 @@ bring a broken lane back for good.
 
 ## Choosing who races
 
-Whichever lanes are switched on above, all three modes below fill from that
-set — a disabled or out-of-service lane never gets a car, in any of them.
+All three modes below fill only from the lanes switched on above. A disabled
+or out-of-service lane never gets a car.
 
 ### Random
 
@@ -85,12 +85,12 @@ Once started, the heat is staged and waiting for the timer, exactly like an
 official one.
 
 ![A free race heat staged and waiting for the timer](assets/screenshots/free-race/04-heat-armed.png)
-_A staged free race heat. With a fake timer configured, the Fake Timer Controls appear in the corner — see the [Fake Timer guide](fake-timer.md)._
+_A staged free race heat. With a fake timer configured, the Fake Timer Controls appear in the corner (see the [Fake Timer guide](fake-timer.md))._
 
 - **With a hardware timer**: release the cars as normal; times arrive on their own.
 - **With the fake timer**: click **Start Timer**. The heat finishes on its own a few seconds later, or click **Finish Heat** to end it at once.
 - **With no timer at all**: no timer is waiting for a run, and the main button is **Enter
-  Results**. A free heat is exhibition — never scored — so this always asks
+  Results**. Because a free heat is exhibition only and never scored, it always asks
   for finishing order by hand rather than a time, whichever scoring method
   the race itself uses. See [No timer](reference/race-settings.md#no-timer).
 
@@ -105,7 +105,7 @@ Three buttons sit above the results:
 | Button | What it does |
 | --- | --- |
 | **Reset Heat** | Clears the times and gets the timer ready to race again, so the same lineup can re-run |
-| **Edit** | Enter or correct times by hand — finishing order instead, on a track with no timer |
+| **Edit** | Enter or correct times by hand (or finishing order on a track with no timer) |
 | **Next Heat** | Goes back to lane setup for another run |
 
 Clicking **Next Heat** on a heat that never ran discards it cleanly without
@@ -122,9 +122,8 @@ panel when it finishes. The leaderboard beside it does not move.
 
 The display follows the timer, so the spot goes to whatever is actually on the
 track. Start a free race in the middle of an event and the audience sees it;
-finish it and the display returns to the scheduled heat. A free race you set up
-and then left alone does not take the spot, because it is not on the track —
-only a started one is.
+finish it and the display returns to the scheduled heat. A free race you set up and leave unstarted does not take the spot; only a
+started heat does.
 
 ---
 
@@ -133,9 +132,9 @@ only a started one is.
 A free race heat is excluded from:
 
 - **Standings** and the live leaderboard
-- **Race statistics** — lane fairness, per-racer averages, top moments
-- **Heat scheduling** — it is not part of any round
-- **Championship places** — a fast free race does not qualify anybody
+- **Race statistics:** lane fairness, per-racer averages, top moments
+- **Heat scheduling:** it is not part of any round
+- **Championship places:** a fast free race does not qualify anybody
 
 That exclusion is the whole point of the mode. If you want a run that *does*
 count, add a round from the **Schedule** tab instead — see the

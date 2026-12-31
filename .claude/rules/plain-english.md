@@ -21,6 +21,7 @@ Part of the Trusty Track agent guide; the index is in [`CLAUDE.md`](../../CLAUDE
 **The reader is a once-a-year parent volunteer, not a software engineer.** Many screens and guides are read while a line of children and parents is waiting at a check-in desk or the track.
 
 - Lead with what the person sees or does, in short active-voice sentences.
+- Avoid stacking em-dashes (`—`) in the same sentence or repeating rhetorical `"not X — it is Y"` contrast frames; use ordinary periods, commas, and short sentences instead.
 - Enum *values*, GraphQL field names, and internal identifiers stay technical; only their **display text** and **error messages** must be plain English.
 - Keep technical details (port names, baud rates, environment variables, SQLite recovery) out of the happy path — put them in troubleshooting or advanced notes.
 

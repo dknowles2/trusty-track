@@ -8,28 +8,28 @@ For the setup walkthrough, see the
 
 Every screen with the Live page open can be switched between these views from
 **Displays** or by opening its own web address. The dropdown groups them by
-when in the evening each is useful — **During racing** (Standings, Last
-heat's times, Cycle between both, Projector, Livestream overlay), **Between
-heats** (Racer photos, Standings only, QR code), **Before racing** (Check-in
-progress), and **After** (Awards ceremony) — and shows a short description
-under the dropdown:
+when in the evening each is useful, and shows a short description underneath:
+**During racing** (Standings, Last heat's times, Cycle between both,
+Projector, Livestream overlay), **Between heats** (Racer photos, Standings
+only, QR code), **Before racing** (Check-in progress), and **After** (Awards
+ceremony).
 
 | View | What it shows |
 | --- | --- |
 | **Standings** | The live leaderboard, plus the Now Racing / On Deck / After That panels |
 | **Last heat's times** | The most recently recorded heat: every car in finishing order, with place and time |
 | **Cycle between both** | Standings and last heat's times, alternating on a timer you set |
-| **Projector** | The full-screen, high-contrast layout: the live heat large on the left, top five standings on the right, and a brief results overlay after each heat — showing both racer and car photos across all three when uploaded |
+| **Projector** | The full-screen, high-contrast layout: the live heat large on the left, top five standings on the right, and a brief results overlay after each heat. Both racer and car photos appear across all three when uploaded |
 | **Racer photos** | A slideshow of the check-in photos: headshot, car, name, number, den |
-| **Standings only** | The leaderboard alone, filling the whole screen — no Now Racing / On Deck panels. For a pack whose standings are too long to share the screen with anything else |
-| **Check-in progress** | Who has checked in and who has not, grouped by den, on a screen at the entrance or the gym wall — see [below](#check-in-progress) |
-| **QR code** | A large, scannable code that opens this race on a phone — see [below](#qr-code) |
-| **Livestream overlay** | A transparent graphic for streaming this race on OBS Studio — see [below](#broadcast-overlay) |
-| **Awards ceremony** | The [ceremony](../awards.md#announcing-them), one award at a time. Unlike every other view, it only moves when a person does — either at the screen, or with the **‹** and **›** buttons on its row in the operator's list |
+| **Standings only** | The leaderboard alone, filling the whole screen, with no Now Racing / On Deck panels. For a pack whose standings are too long to share the screen with anything else |
+| **Check-in progress** | Who has checked in and who has not, grouped by den, on a screen at the entrance or the gym wall (see [below](#check-in-progress)) |
+| **QR code** | A large, scannable code that opens this race on a phone (see [below](#qr-code)) |
+| **Livestream overlay** | A transparent graphic for streaming this race on OBS Studio (see [below](#broadcast-overlay)) |
+| **Awards ceremony** | The [ceremony](../awards.md#announcing-them), one award at a time. Unlike every other view, it only moves when a person advances it, either at the screen or with the **‹** and **›** buttons on its row in the operator's list |
 
 **Phones get their own scrolling layout.** Wall displays are laid out to fit
-a TV or projector without scrolling. On narrow phone screens (under 600
-pixels wide) — such as a parent's phone scanning the **QR code** view — the
+a TV or projector without scrolling. On narrow phone screens under 600
+pixels wide (such as a parent's phone scanning the **QR code** view), the
 **Standings** view switches to a scrolling layout: Now Racing shows two cars
 wide, On Deck follows underneath, and the standings list scrolls instead of
 paging. The check-in view also stacks one den per row, and **Launch Projector
@@ -77,13 +77,13 @@ entered).
   [elimination](round-styles.md#elimination), Standings only shows that
   round's results in losses.
 - **Check-in progress** groups the roster by den, each with a progress bar
-  and the count of cars still to come — see [below](#check-in-progress).
+  and the count of cars still to come (see [below](#check-in-progress)).
 - **QR code** points a phone at this race's Live page by default, or at the
   [voting ballot](../awards.md#letting-people-vote) if you switch its row to
-  **Voting ballot** — see [below](#qr-code).
+  **Voting ballot** (see [below](#qr-code)).
 - **Livestream overlay** has a transparent background so it disappears
-  everywhere it is not drawing a bar or banner — see
-  [below](#broadcast-overlay).
+  everywhere it is not drawing a bar or banner (see
+  [below](#broadcast-overlay)).
 
 ### Lane colors
 
@@ -95,8 +95,8 @@ on the track, even if the timer cable is
 [reversed](timers.md#reverse-lane-numbering).
 
 The dot sits beside the lane number rather than filling behind it, so the
-number stays readable in every [theme](themes.md). All display colors —
-including the projector's high-contrast dark background — come from the
+number stays readable in every [theme](themes.md). All display colors
+(including the projector's high-contrast dark background) come from the
 Display theme in System Settings.
 
 ## Taking a break
@@ -110,8 +110,8 @@ ceremony screen).
 
 If [stored clips](../instant-replay.md#keeping-clips-longer) are turned on
 and the race already has at least one, **Show replay highlights** appears
-next to the break's duration on Race Control — see
-[Highlights during a break](../instant-replay.md#highlights-during-a-break).
+next to the break's duration on Race Control (see
+[Highlights during a break](../instant-replay.md#highlights-during-a-break)).
 Every screen showing this race plays the highlight reel, whether or not that
 screen's own **Replays** setting is on.
 
@@ -129,13 +129,13 @@ round's placings if the race ran one, the
 was the only round, or the overall standings otherwise.
 
 Like a break, this clears itself the moment a new heat is scheduled (such as
-a late arrival or another round). The other views — Racer photos, Standings
-only, Check-in progress, QR code, Livestream overlay, and the ceremony — keep
+a late arrival or another round). The other views (Racer photos, Standings
+only, Check-in progress, QR code, Livestream overlay, and the ceremony) keep
 showing their own view.
 
 ## Check-in progress
 
-The gym-wall answer to "are there any more Wolves who haven't checked in?" —
+The gym-wall answer to "are there any more Wolves who haven't checked in?":
 one card per den, a progress bar and count for each, and the cars still
 waiting listed by number and name underneath. It updates live within a second
 or two whenever a car is checked in at the desk.
@@ -174,14 +174,14 @@ address printed underneath for anyone whose camera cannot read it.
 
 **Points at this race's Live page by default.** Switch a screen's row to
 **Voting ballot** instead and it points at the
-[voting page](../awards.md#letting-people-vote) — the same address the Awards
+[voting page](../awards.md#letting-people-vote), the same address the Awards
 page's **Copy** button and QR code share.
 
-**A phone that scans this code is a spectator, not a managed screen.** Unlike
-the address you share from the **Displays** panel to set up a wall TV or
-tablet (see [How assignment works](#how-assignment-works)), a phone that
-scans the QR code view never appears in your Displays list and cannot be
-assigned a view — it simply watches the race.
+**A phone that scans this code is a spectator screen.** Unlike the address
+you share from the **Displays** panel to set up a wall TV or tablet (see
+[How assignment works](#how-assignment-works)), a phone that scans the QR
+code view never appears in your Displays list and cannot be assigned a view;
+it simply watches the race.
 
 **Automatic network address.** The computer running Trusty Track usually
 shows `localhost` (this computer's private address), which does not work on a
@@ -192,10 +192,10 @@ address on a phone before relying on it).
 **A headline and a Wi-Fi line, both optional**, set in the **Displays**
 section of the race's edit form (**Edit race** from Home or the Roster page):
 
-- **QR code headline** — the call-to-action above the code, e.g., *"Scan to
+- **QR code headline:** the call-to-action above the code, e.g., *"Scan to
   Vote for Best in Show!"* or *"See Live Results on Your Phone"*. Left blank,
   the screen uses a sensible default.
-- **Venue Wi-Fi guidance** — a line under the address, e.g., *"Connect to the
+- **Venue Wi-Fi guidance:** a line under the address, e.g., *"Connect to the
   guest Wi-Fi first"*. Left blank, no Wi-Fi line is shown.
 
 **A shortcut from the Awards page.** The Voting panel's **Project QR code**
@@ -211,8 +211,8 @@ family at home. For setup steps, see
 
 **Transparent background.** Instead of painting a solid color behind its
 panels, this view leaves the background clear so whatever your streaming
-software is showing underneath — the track, the crowd, or a starting gate
-camera — shows right through.
+software is showing underneath (the track, the crowd, or a starting gate
+camera) shows right through.
 
 **A bottom bar names the current heat and its lineup.** It shows the round
 and heat number (or what a run-off is deciding), each lane's car number and
@@ -235,8 +235,8 @@ over moving video without cluttering the stream. Names still follow
 
 ## Names, and telling one screen from another
 
-Every screen gets a default name the moment it connects — an adjective and an
-animal, like **Plucky Puffin** or **Brisk Badger** — so the Displays list is
+Every screen gets a default name the moment it connects (an adjective and an
+animal, like **Plucky Puffin** or **Brisk Badger**), so the Displays list is
 easy to tell apart right away.
 
 - **The name sticks to the screen.** The same physical display gets the same
@@ -264,7 +264,7 @@ Projector Mode**.
 
 - **A screen registers itself** as soon as it opens the Live page. Nothing
   needs to be installed; every open screen appears in the Displays list on
-  its own — **except a phone that scanned the QR code view** (above), which
+  its own, **except a phone that scanned the QR code view** (above), which
   is a spectator only.
 - **A camera registers the same way, through its own address.** The Displays
   panel's "Other devices" area shows two codes side by side: **Connect a
@@ -274,9 +274,9 @@ Projector Mode**.
 - **An operator assignment overrides the screen's web address** so you can
   control screens from across the room. Until assigned, a screen shows
   whatever address it opened.
-- **An unassigned screen stays untouched.** Direct address shortcuts — such
-  as adding `?view=timing` or `?projector=true` to the end of the address —
-  keep working for any screen you do not assign.
+- **An unassigned screen stays untouched.** Direct address shortcuts (such as
+  adding `?view=timing` or `?projector=true` to the end of the address) keep
+  working for any screen you do not assign.
 - **Names stick** across a reload of that screen.
 - **A screen that disconnects stays listed**, marked *Not connected*, so you
   can tell if a projector dropped off Wi-Fi. Remove it with **✕** when you
@@ -294,12 +294,12 @@ them in one click.
 
 **Four built-in scenes are always available**, next to the Displays list:
 
-- **Check-In** — the main screen shows check-in progress, and any others show
+- **Check-In:** the main screen shows check-in progress, and any others show
   racer photos.
-- **Racing** — the main screen goes full-screen, the next shows standings
+- **Racing:** the main screen goes full-screen, the next shows standings
   alone, and the rest show the ordinary standings.
-- **Intermission** — every screen shows racer photos.
-- **Awards** — the main screen shows the ceremony, and the rest show the
+- **Intermission:** every screen shows racer photos.
+- **Awards:** the main screen shows the ceremony, and the rest show the
   standings.
 
 Clicking a scene applies it right away to whichever screens are currently
@@ -323,8 +323,8 @@ available.
 
 ## Two screens, one computer
 
-A computer with two monitors — such as an operator laptop connected to a
-projector — can drive both as separate screens:
+A computer with two monitors (such as an operator laptop connected to a
+projector) can drive both as separate screens:
 
 - **Use the Add a second screen on this computer button** on the Displays
   page to open a second window that immediately registers as its own screen.
@@ -342,4 +342,4 @@ reachable in a school gym, see
 [which network to use](../access-and-network.md#which-network-to-use).
 
 A [free race](../free-race.md) heat takes the "Now Racing" spot like any
-other — labeled **Exhibition** — without moving the leaderboard beside it.
+other (labeled **Exhibition**), without moving the leaderboard beside it.

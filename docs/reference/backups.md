@@ -7,13 +7,13 @@ For the walkthrough, see [Backup and Restore](../backup-and-restore.md).
 
 A backup is a single `.zip` file containing:
 
-- **All race data** (`trusty-track.db`) — everything about every race:
-  racers, dens, heats, results, settings, and the
+- **All race data** (`trusty-track.db`): everything about every race,
+  including racers, dens, heats, results, settings, and the
   [activity log](roles-and-permissions.md#the-activity-log). It is saved
   safely even if the timer records a heat while the backup is running.
-- **Photos** (`uploads/`) — the racer and car photographs, so restoring a
+- **Photos** (`uploads/`): the racer and car photographs, so restoring a
   race brings its pictures back too.
-- **Backup details** (`manifest.json`) — when the backup was taken and which
+- **Backup details** (`manifest.json`): when the backup was taken and which
   version of Trusty Track created it.
 
 The file is named for the date and time it was taken.
@@ -32,9 +32,8 @@ clips.
 
 Restoring replaces **everything** currently in the app with the backup's
 contents, then reloads the page back onto **Settings → Backup**, with a
-message naming when the restored backup was taken. Other open screens —
-displays, the check-in tablet, a second operator tab — automatically refresh
-their race list. Any screen that was open to one specific race (such as a
+message naming when the restored backup was taken. Other open screens (displays, the check-in tablet, a second operator tab)
+automatically refresh their race list. Any screen that was open to one specific race (such as a
 display's Live view or Race Control) stays where it is, so refresh those
 screens by hand once the restore is done.
 
@@ -45,7 +44,7 @@ restore leaves your current data untouched.
 
 | Message | What it means |
 | --- | --- |
-| **Not a readable Trusty Track backup** | The file is damaged, or is not a backup — a photo, or the wrong zip file |
+| **Not a readable Trusty Track backup** | The file is damaged or is not a backup (for example, a photo or the wrong zip file) |
 | **Taken from a newer version of Trusty Track** | The backup holds data this version does not understand yet. Update Trusty Track and try again |
 
 A backup from an **older** version restores fine and is updated
@@ -81,7 +80,7 @@ first safety copy is overwritten.
 
 ## Who can do it
 
-Operator-only once [an operator PIN is set](roles-and-permissions.md) — a
-backup holds every racer's name and photograph, and a restore replaces a
-running event. With no PIN set, anyone on the network can do either, which
+Operator-only once [an operator PIN is set](roles-and-permissions.md),
+because a backup holds every racer's name and photograph and a restore
+replaces a running event. With no PIN set, anyone on the network can do either, which
 is one more reason to set one.

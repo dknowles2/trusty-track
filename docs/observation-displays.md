@@ -9,13 +9,13 @@ This guide explains how to set up and use Trusty Track's audience display pages 
 
 ## What Is the Observation View?
 
-Trusty Track includes a dedicated audience display — a page designed to be shown on a projector, large monitor, TV, or tablet. It updates automatically as the race progresses, showing:
+Trusty Track includes a dedicated audience display, designed for a projector, large monitor, TV, or tablet. It updates automatically as the race progresses, showing:
 
 - **Which cars are currently on the track** ("Now Racing")
 - **Which cars race next** ("On Deck") and the heat after that ("After That")
 - **Live standings** for all racers
 
-No one needs to manually refresh the page — it stays current throughout the event.
+No one needs to manually refresh the page. It stays current throughout the event.
 
 ![Full Observation Page](assets/screenshots/observation/01-observation-overview.png)
 _The Observation page in standard view, showing the "Now Racing", "On Deck" and "After That" panels above the live leaderboard._
@@ -27,11 +27,11 @@ _The Observation page in standard view, showing the "Now Racing", "On Deck" and 
 Any device on the same network as the machine running Trusty Track can open the Observation page. You do not need to use the same device running race control.
 
 1. On your own machine, open a race and click **Displays** in the top navigation bar.
-2. Click **Open Live here** — it opens in a new tab, so your own screen stays where it is.
-3. On another device, open the web address shown under **Other devices** on your computer's **Displays** panel (type it in, copy it, or scan the QR code) — the page connects automatically and begins showing live data.
+2. Click **Open Live here**. It opens in a new tab, so your own screen stays where it is.
+3. On another device, open the web address shown under **Other devices** on your computer's **Displays** panel (type it in, copy it, or scan the QR code). The page connects automatically and begins showing live data.
 
 ![Observation URL in Browser](assets/screenshots/observation/02-observation-url.png)
-_The **Displays** tab in the race navigation row — open it to reach Live and every other screen-related control._
+_The **Displays** tab in the race navigation row. Open it to reach Live and every other screen-related control._
 
 ---
 
@@ -44,7 +44,7 @@ The "Now Racing" panel shows which cars are on the track right now. For each rac
 - Racer name
 - Car number
 - Lane number
-- Den category (if the racer's den has one set — usually a Cub Scout rank like "Wolf")
+- Den category (if the racer's den has one set, usually a Cub Scout rank like "Wolf")
 - Racer photo (if a photo was uploaded during check-in)
 
 ![Now Racing Panel](assets/screenshots/observation/03-now-racing-panel.png)
@@ -67,32 +67,32 @@ _Mid-round: the heat on the track, the one on deck, and the one after that. Each
 
 ### Live Leaderboard
 
-The **Standings** tab shows the current leaderboard and updates after each completed heat. It fits as many rows on screen as there is room for, and pages through the rest automatically every few seconds — no scrolling needed.
+The **Standings** tab shows the current leaderboard and updates after each completed heat. It fits as many rows on screen as there is room for, and pages through the rest automatically every few seconds with no scrolling needed.
 
 To stay readable from across the room, the table keeps four core columns: **rank**, **racer**, **average time or points**, and **runs**. On wider screens, a racer's den category also appears under their name. For the full table with car numbers and dens, open the **Standings** tab in the main race navigation bar.
 
-Switch to the **Last Heat's Times** tab to see the results of the most recently recorded heat: every car that ran it, in finishing order, with its place and its time — plus a rough real-world scale speed beside it, on a track that has [scale speed](reference/race-settings.md#scale-speed) turned on.
+Switch to the **Last Heat's Times** tab to see the results of the most recently recorded heat: every car that ran it, in finishing order, with its place and its time, plus a rough real-world scale speed beside it on a track that has [scale speed](reference/race-settings.md#scale-speed) turned on.
 
 ### When the track record falls
 
-If a heat beats the track record, both audience views say so on their own —
-a banner over the projector's results overlay, and one above the Last Heat's
-Times results — naming the new time, who set it, and the record it beat.
+If a heat beats the track record, both audience views show a banner (over
+the projector's results overlay and above the Last Heat's Times results)
+naming the new time, who set it, and the record it beat.
 Gold is the accent color in the default **Field Uniform** theme; a different
 [Display theme](reference/themes.md) uses a different color.
 
 ![The record banner on the Last Heat's Times view](assets/screenshots/observation/10-record-banner.png)
-_The banner names the new time and the record it beat — including records
+_The banner names the new time and the record it beat, including records
 [entered from past years](race-stats.md#records-from-before-trusty-track)._
 
-The banner only appears for a record that stood **before today's race** — earlier races
-on the track, or a record entered by hand — so a pack's first event does not
-"break the record" on every fast heat. The rules are in
+The banner only appears for a record that stood **before today's race** (from
+earlier races on the track, or a record entered by hand), so a pack's first
+event does not "break the record" on every fast heat. The rules are in
 [Stats and exports](reference/stats-and-exports.md#the-track-record).
 
 > [!NOTE]
-> A [free race](free-race.md) heat shows on this display like any other — the
-> audience watching a demonstration run sees the cars and the times. The
+> A [free race](free-race.md) heat shows on this display like any other. The
+> audience watching a demonstration run sees the cars and the times, while the
 > leaderboard beside it does not move.
 
 ![Live Leaderboard](assets/screenshots/observation/05-live-leaderboard.png)
@@ -102,8 +102,8 @@ _The live leaderboard showing current standings with average times and placement
 
 ### Racer photos
 
-Check-in collects a photo of each scout and of their car, and until now they
-appeared on screen only while that racer was in the heat — a few seconds each,
+Check-in collects a photo of each scout and of their car. On the main view,
+those photos appear only while that racer is in a heat, for a few seconds
 once per round. Most of an event is the gaps between heats.
 
 The **Racer photos** view fills a screen with them, one racer at a time: the
@@ -118,18 +118,18 @@ blank. More in
 
 > [!TIP]
 > This is the view to leave up during check-in and between rounds. Set the
-> interval on the same row in **Displays** — about five seconds
-> per racer suits a small pack, longer for a big one.
+> interval on the same row in **Displays**: about five seconds
+> per racer suits a small pack, and longer suits a big one.
 
 ---
 
 ### Check-in progress
 
-The question a coordinator ends up shouting across the gym — "are there any
-more Wolves who haven't checked in?" — answered on a screen instead. One card
-per den, a progress bar and a count, and the cars still to come listed by
-number and name underneath. It updates the moment the check-in desk flips a
-racer's status, on every screen assigned to it.
+Instead of shouting across the gym to ask which Wolves still need to check in,
+put this view on a screen. It shows one card per den, a progress bar and a
+count, and the cars still to come listed by number and name underneath. It
+updates the moment the check-in desk flips a racer's status, on every screen
+assigned to it.
 
 ![Check-in progress](assets/screenshots/observation/12-checkin-progress.png)
 _The Bears are all through; the Wolves still have two cars to come, listed by number and name._
@@ -140,9 +140,9 @@ card down to just the cars still needed at the scale. More in
 [Check-in progress](reference/displays.md#check-in-progress).
 
 > [!TIP]
-> This is the natural screen for the entrance or the table by the door — put
-> it up before check-in opens and it keeps working, quieter, once racing
-> starts too: a car that arrives after the first heat can still join the
+> This is a natural screen for the entrance or the table by the door. Put
+> it up before check-in opens and it keeps working once racing starts too,
+> since a car that arrives after the first heat can still join the
 > schedule (see [Mid-race changes](reference/mid-race-changes.md)).
 
 ---
@@ -151,27 +151,26 @@ card down to just the cars still needed at the scale. More in
 
 Instead of shouting a web address across the gym or walking a laptop around,
 put up a screen with a large, scannable code on it. By default it opens this
-race's own Live page on whichever phone scans it — narrow enough, the page
-switches to a single-column, scrolling layout sized for a phone rather than
-the wall-display one, so nothing on it reads as the tiny text a wall display
-uses from across a room; switch its row in **Displays** to **Voting
-ballot** and it opens the [voting page](awards.md#letting-people-vote)
-instead. A phone that arrives this way is a spectator, not a screen you set
-up — it never appears in your **Displays** list, unlike a screen you connect
-yourself by typing or scanning the address from step 3 above.
+race's own Live page on whichever phone scans it. On a phone screen, the page
+switches to a single-column, scrolling layout so text stays easy to read.
+Switch its row in **Displays** to **Voting ballot** to open the
+[voting page](awards.md#letting-people-vote) instead. Phones that arrive
+through this QR code connect as spectators and never appear in your
+**Displays** list, unlike a screen you connect yourself by typing or scanning
+the address from step 3 above.
 
 ![The QR code display view](assets/screenshots/observation/13-qrcode.png)
 _A large code, the address printed underneath, and an optional headline and Wi-Fi line set on the race's edit form._
 
 Set an optional headline (*"Scan for Live Results"*, *"Scan to Vote for Best
-in Show!"*) and a line of Wi-Fi guidance on the race's own edit form — both
-are blank by default, and the screen falls back to a sensible headline of
-its own with nothing under it. More in
+in Show!"*) and a line of Wi-Fi guidance on the race's own edit form. Both
+are blank by default, in which case the screen uses a default headline with
+nothing under it. More in
 [QR code](reference/displays.md#qr-code).
 
 > [!TIP]
 > This is a good screen for the entrance during check-in, or for an
-> auxiliary TV during an intermission — anywhere the audience has a moment
+> auxiliary TV during an intermission, anywhere the audience has a moment
 > to reach for their phones. The Awards page's **Project QR code** button
 > opens one already pointed at the ballot, with nothing to configure first.
 
@@ -180,9 +179,9 @@ its own with nothing under it. More in
 ### Livestream overlay {#broadcast-overlay}
 
 If you stream the event for family who cannot be there, this view is built
-for it. Unlike every other screen on this page it has no background of its
-own — nothing to screenshot, since it disappears everywhere it is not
-actively drawing something — so your camera feed shows behind it in your
+for it. Unlike every other screen on this page, it has a transparent
+background (nothing to screenshot, since it disappears everywhere it is not
+actively drawing something) so your camera feed shows behind it in your
 streaming software. It draws a bar naming the
 current heat and its lineup, an optional top-5 standings bar, and a
 banner that reveals each heat's result and lingers for ten seconds.
@@ -196,16 +195,15 @@ what it shows in full is in
 
 ### Instant replay
 
-Any phone, tablet or laptop with a camera can become a finish-line camera —
-open the **Camera** page on it, pick which track it's watching, and every
-heat that track times gets an automatic replay clip, cut to the timer's own
-start and finish so the slow-motion always shows the actual race rather than
-a few seconds of guesswork either side of it. It plays back on every screen
-that has **Replays** turned on, right after that heat's results — with a
-small marker for each car's own finish, clickable on a clip somebody opened
-on purpose, and the last second before the finish automatically slowed down.
+Any phone, tablet, or laptop with a camera can become a finish-line camera.
+Open the **Camera** page on it, pick which track it's watching, and every
+heat that track times gets an automatic replay clip cut to the timer's own
+start and finish. It plays back on every screen that has **Replays** turned
+on right after that heat's results, with a small marker for each car's finish
+(clickable on clips opened on purpose) and the last second before the finish
+automatically slowed down.
 
-See the [Instant Replay Guide](instant-replay.md) for the whole thing —
+See the [Instant Replay Guide](instant-replay.md) for the full details:
 aiming the camera, which browsers it needs, the finish-frame markers, and
 what happens on a track with no electronic timer.
 
@@ -213,53 +211,48 @@ what happens on a track with no electronic timer.
 
 ## Changing what a screen shows, from where you are
 
-With four screens taped around a gym, changing one used to mean finding it and
-driving its browser — the operator leaving the timer mid-event. They can be
-told instead.
+With four screens around a gym, changing one used to mean walking over and
+controlling its browser. Instead, you can control every screen from one page.
 
 ![The operator's list of audience displays: one screen renamed "Gym north", the other still showing the default name it gave itself](assets/screenshots/observation/08-displays-panel.png)
 
-**Displays.** Every screen showing this race appears in the
-list on its own — the Live page, or the awards ceremony — and there is
-nothing to add, or to set up before an event. Pick what each one shows from the dropdown beside it and the screen
-changes within a second or two. The dropdown groups the choices by when in
-the evening they're useful — During racing, Between heats, Before racing,
-After — and a line underneath names what the chosen view actually shows, so
-**Standings** and **Standings only** and **Projector** don't have to be told
-apart by walking to the screen.
+**Displays.** Every screen showing this race (whether the Live page or the
+awards ceremony) appears in the list automatically, with nothing to add or
+set up beforehand. Pick what each one shows from the dropdown beside it and
+the screen changes within a second or two. The dropdown groups the choices by
+when they are useful (During racing, Between heats, Before racing, After),
+and a line underneath describes what the chosen view shows so you can tell
+**Standings**, **Standings only**, and **Projector** apart without walking to
+the screen.
 
-At the top of the page, under **This computer**, **Open Live here** puts the
-Live page on *your own* screen, in a new tab — this laptop stays on the
-Displays page, and the new tab is the one that joins the list below. Choose
+At the top of the page, under **This computer**, **Open Live here** opens the
+Live page in a new tab on *your own* screen. Your original tab stays on the
+Displays page, and the new tab joins the list below. Choose
 what it shows, Projector Mode included, from the view dropdown once it
 appears in that list. Underneath it, **Add a second screen on this
 computer** is for the one case a shared identity gets wrong: two monitors on
 this same computer, or a projector next to your own preview tab, where
 assigning one screen must not move the other.
 
-Under **Other devices** is the address to open on a screen that has not
-found its way here yet — see [Finding this machine's
-address](access-and-network.md#finding-this-machines-address) — with a
-**Copy** button and a QR code a tablet can scan directly.
+Under **Other devices** is the address to open on another screen (see
+[Finding this machine's address](access-and-network.md#finding-this-machines-address)),
+with a **Copy** button and a QR code a tablet can scan directly.
 
 Two things worth knowing:
 
-- **Every screen already has a name** — an adjective and an animal, like the
-  second row above — so the list is usable before you have renamed anything,
-  and the same screen keeps the same name across a reload. Rename it if
-  you'd rather, the way the top row already has been — click the pencil and
-  call it what you call it, "gym north", "by the doors" — or click the **🎲**
-  next to the field for another animal, if the room happens to have a real
-  Badger in it.
-- **Not sure which row is which screen?** Click **Identify** on a row and
-  that screen's name flashes across it for a few seconds — look up, and
-  whichever screen just lit up is that row. A screen also names itself
-  briefly, in a small badge, the moment you first open it — see
-  [Identify](reference/displays.md#identify) for exactly where it appears.
-- **A screen that has gone quiet stays in the list**, marked *Not connected*
-  — that is how you find out the projector at the back has dropped off the
-  wifi. Clear the row with the ✕.
-- **Every ordinary screen has its own Replays checkbox**, on by default — turn
+- **Every screen already has a name.** Each screen gets an adjective and an
+  animal (like the second row above) and keeps it across reloads, so the list
+  is usable right away. To rename one, click the pencil and type your own
+  label (such as "gym north" or "by the doors"), or click the **🎲** next to
+  the field for another animal if the room happens to have a real Badger in it.
+- **Not sure which row is which screen?** Click **Identify** on a row to
+  flash that screen's name across it for a few seconds. A screen also shows
+  its name briefly in a small badge when you first open it; see
+  [Identify](reference/displays.md#identify) for where it appears.
+- **A screen that has gone quiet stays in the list**, marked *Not connected*.
+  That lets you spot when the projector at the back has dropped off the wifi.
+  Clear the row with the ✕.
+- **Every ordinary screen has its own Replays checkbox**, on by default. Turn
   it off for a screen that should never show the [instant replay](instant-replay.md),
   such as the ceremony projector during the trophies.
 - **Connected cameras appear in the same list**, showing which track they are
@@ -272,15 +265,15 @@ The ten views a screen can show, and how assignment behaves, are in
 [Audience display views](reference/displays.md).
 
 > [!TIP]
-> **Two monitors on the same computer** used to report as a single screen —
-> assigning one moved both. The **Add a second screen on this computer**
+> **Two monitors on the same computer** share a browser identity by default,
+> so assigning one moves both. The **Add a second screen on this computer**
 > button above the list opens a second window that is its own screen from
 > the start, with nothing to type. See [Two screens, one computer](reference/displays.md#two-screens-one-computer).
 
 > [!NOTE]
-> **Awards ceremony** is in the dropdown once the race has awards — set them
-> up on the [Awards page](awards.md) first. It puts the ceremony on that
-> screen, and that one waits for you — it does not advance on its own. The row grows
+> **Awards ceremony** appears in the dropdown once the race has awards (set
+> them up on the [Awards page](awards.md) first). It puts the ceremony on
+> that screen and waits for you instead of advancing on its own. The row grows
 > **‹** and **›** buttons so you can move it on from here, and the arrow keys
 > or a presenter remote at the screen keep working alongside them. When the
 > ceremony is over, pick any other view from the same dropdown and the screen
@@ -297,7 +290,7 @@ that address, so you can always control every screen from your laptop. See
 
 Moving the whole room from check-in to racing, or into an intermission or the
 ceremony, is normally that same list changed one row at a time. A **scene**
-does every row in one click — four are built in (Check-In, Racing,
+updates every row in one click. Four scenes are built in (Check-In, Racing,
 Intermission, Awards), and you can save your own once you have a layout you
 like. See [Scenes: configuring every screen at
 once](reference/displays.md#scenes-configuring-every-screen-at-once).
@@ -306,15 +299,14 @@ once](reference/displays.md#scenes-configuring-every-screen-at-once).
 
 ## Projector Mode
 
-For large events with a big screen or projector, use **Projector Mode** — a full-screen, high-contrast layout designed for maximum visibility from a distance.
+For large events with a big screen or projector, use **Projector Mode**, a full-screen, high-contrast layout designed for visibility from a distance.
 
 ### Launching Projector Mode
 
 Click the **Launch Projector Mode** button in the top-right corner of the Observation page. A new browser tab opens with the projector layout, which fills whatever space the browser gives it.
 
-Each tab is named after the page it shows and the race it belongs to —
-"Live — 2026 Pinewood Derby" — so a row of them is still readable once you
-have several open.
+Each tab is named after the page it shows and the race it belongs to (for
+example, "Live — 2026 Pinewood Derby"), so a row of open tabs stays readable.
 
 > [!TIP]
 > Press **F11** (or use your browser's full-screen option) on the projector display device to hide the browser toolbar and tabs so the display fills the whole screen.
@@ -330,11 +322,11 @@ Projector Mode fills the entire screen with a dark background and large, high-vi
 - **Right side (35% of screen)**: Top 5 standings with large rank numbers, racer and car photos, and each racer's average time or points
 
 ![Projector Mode — Full View](assets/screenshots/observation/07-projector-mode-full.png)
-_Projector Mode, caught with the heat-results overlay up — here celebrating a broken track record, with each time's scale speed alongside it. Large text and high contrast make it easy to read from across a room._
+_Projector Mode with the heat-results overlay up, celebrating a broken track record with each time's scale speed alongside it. Large text and high contrast make it easy to read from across a room._
 
 ### Heat Results Overlay
 
-After each heat finishes, a brief **results overlay** appears over the full screen for about 5 seconds, showing each racer's name, photos (racer and car), placement, and finish time — with a scale speed alongside it wherever the track has [that](reference/race-settings.md#scale-speed) turned on. It then fades away automatically, returning to the standing leaderboard view.
+After each heat finishes, a brief **results overlay** appears over the full screen for about 5 seconds, showing each racer's name, photos (racer and car), placement, and finish time (plus a scale speed wherever the track has [scale speed](reference/race-settings.md#scale-speed) turned on). It then fades away automatically, returning to the standing leaderboard view.
 
 If the heat [broke the track record](#when-the-track-record-falls), a gold
 banner tops the overlay with the new time and the record it beat.
@@ -350,7 +342,7 @@ banner tops the overlay with the new time and the record it beat.
 2. Open a browser on that device and navigate to the Observation page.
 3. Click **Launch Projector Mode** to open the full-screen display.
 4. Press **F11** (or use your browser's full-screen mode) to hide the browser toolbar.
-5. Place the display where the entire audience can see it — at the end of the track, along the side, or on a dedicated screen.
+5. Place the display where the entire audience can see it: at the end of the track, along the side, or on a dedicated screen.
 
 Every audience view works on older square projectors as well as modern
 widescreen TVs and monitors, with nothing to configure. If you want the text
@@ -364,26 +356,26 @@ The standard Observation page (not Projector Mode) works well on a tablet placed
 
 ### Multiple Displays
 
-You can open the Observation page on as many devices as you want simultaneously — every device shows the same live data. One common setup: Projector Mode on the main screen, plus the standard view on a tablet for the operator.
+You can open the Observation page on as many devices as you want simultaneously, and every device shows the same live data. One common setup: Projector Mode on the main screen, plus the standard view on a tablet for the operator.
 
-This includes two monitors plugged into one computer — see [Two screens, one
+This includes two monitors plugged into one computer. See [Two screens, one
 computer](reference/displays.md#two-screens-one-computer) for the button that
-makes the second one its own display rather than a mirror of the first.
+makes the second monitor its own display rather than a mirror of the first.
 
 ---
 
 ## Tips for a Great Audience Experience
 
-- **Add racer and car photos** during check-in. The standard "Now Racing" panel shows each racer's portrait, while Projector Mode (heat cards, standings, and the post-heat results overlay) shows both each racer's portrait and their car photo alongside their name — this makes the display much more engaging for parents and families. Even simple smartphone photos work great.
+- **Add racer and car photos** during check-in. The standard "Now Racing" panel shows each racer's portrait, while Projector Mode (heat cards, standings, and the post-heat results overlay) shows both each racer's portrait and their car photo alongside their name. This makes the display much more engaging for parents and families. Even simple smartphone photos work great.
 - **Position the display** at the end or side of the track, where it's visible to the whole crowd.
-- **Leave it running** — the page updates automatically. No one needs to manually refresh or interact with the display during the race.
-- **Use a dedicated display device** — keeping the audience display separate from the race control device prevents accidental interference and lets both run smoothly.
+- **Leave it running.** The page updates automatically. No one needs to manually refresh or interact with the display during the race.
+- **Use a dedicated display device.** Keeping the audience display separate from the race control device prevents accidental interference and lets both run smoothly.
 
 ---
 
 ## Display Without Photos
 
-If neither a racer photo nor a car photo has been added, the Observation page still works — each racer
+If neither a racer photo nor a car photo has been added, the Observation page still works: each racer
 gets a colored circle with their initials instead (on Projector Mode, a car photo still appears on its own even when no racer portrait is uploaded). Adding photos during check-in
 makes the display nicer, but nothing here needs them.
 

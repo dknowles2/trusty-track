@@ -7,7 +7,7 @@ This guide is for developers and advanced users who want to run Trusty Track by 
 
 ## Prerequisites
 
-Before you begin, ensure you have the following installed on your system:
+Before you begin, make sure you have the following installed on your system:
 
 - **macOS, Linux, or Windows with Windows Subsystem for Linux (WSL)** (the shell scripts require a Unix-like shell)
 - **Python 3.11 or higher**

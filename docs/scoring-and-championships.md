@@ -1,9 +1,9 @@
 # Scoring & Championships
 
 Two decisions shape your race day: **how scores are counted**, which you pick
-when you create the race, and **what happens after everyone has raced** —
-finals, a per-den championship, a fun round for the slowest cars, or nothing
-at all. This page helps you choose, and shows how to set each one up.
+when you create the race, and **what happens after everyone has raced**
+(finals, a per-den championship, a fun round for the slowest cars, or nothing
+at all). This page helps you choose, and shows how to set each one up.
 
 The [Race Day guide](race-day.md) is the start-to-finish walkthrough. The
 exact rules behind everything here are in the reference:
@@ -23,16 +23,15 @@ Every car's score is its **average time**, and the fastest average wins.
 Pick this if you have an electronic timer (including the built-in practice
 timer). It is the default for good reasons:
 
-- The averages stay fair even when things go wrong — a late arrival, a
-  lane that stops working — because an average does not care how many heats
-  each car ran.
+- The averages stay fair even when a racer arrives late or a lane stops
+  working, because an average does not care how many heats each car ran.
 - Exact times make ties rare, and give every family a number to take home
   ("3.042 seconds!").
 
-If a car leaves the gate but never reaches the finish — a wheel comes off, it
-jumps the lane — that heat is counted as a slow time (9.999 seconds) rather
-than being thrown away. One bad run hurts, but it does not ruin a whole
-morning of good ones.
+If a car leaves the gate but never reaches the finish (for example, a wheel
+comes off or it jumps the lane), that heat is counted as a slow time (9.999
+seconds) rather than being thrown away. One bad run hurts, but it does not
+ruin a whole morning of good ones.
 
 ### Points — for racing without a timer
 
@@ -49,8 +48,8 @@ Two things to know about points, both handled for you:
 - A car that breaks down mid-heat, or sits out a heat you skipped, is counted
   as **last in that heat**. Without this, missing a heat would actually
   *improve* a score, since fewer places means a lower total.
-- If some cars end up racing fewer heats than others — a lane stopped
-  working mid-round, or a racer arrived late — that round is **set aside
+- If some cars end up racing fewer heats than others (because a lane stopped
+  working mid-round or a racer arrived late), that round is **set aside
   from the trophy standings**, and the Standings page tells you so. Timed
   races keep such rounds, because averages stay fair.
 
@@ -67,8 +66,8 @@ prefer a running total to a per-heat number.
 The trade-off is the reason Timed is the default and Cumulative time is not:
 a total, unlike an average, *does* care how many heats each car ran. If a
 lane goes out of service or a racer arrives late, a round like that is set
-aside from the standings, the same as under Points — see
-[Rounds that are set aside](reference/scoring.md#rounds-that-are-set-aside).
+aside from the standings, the same as under Points (see
+[Rounds that are set aside](reference/scoring.md#rounds-that-are-set-aside)).
 
 ### Fastest single run — the traditional pinewood answer
 
@@ -77,8 +76,8 @@ mean when they say "fastest run wins." A car that's quick once and unlucky
 twice places on the once; the other heats simply don't count against it.
 Needs a timer.
 
-- A bad run — a wheel comes off, the car jumps the lane — is not penalized
-  at all, because it was never a candidate for the racer's best time.
+- A bad run (such as a lost wheel or a jumped lane) is not penalized at all,
+  because it was never a candidate for the racer's best time.
 - A car that never finishes a single heat has no recorded time, so it ranks
   below every car that finished at least one.
 - Like Timed, it doesn't care how many heats each car ran, so a lane outage
@@ -88,8 +87,8 @@ The exact rules for all four are in [Scoring](reference/scoring.md).
 
 ### Dropping each car's worst run
 
-Next to Scoring on the race form is **Drop worst run(s)** — `0` by default,
-meaning off. Set it to `1` or more and each car's worst counted results are
+Next to Scoring on the race form is **Drop worst run(s)**, which defaults to
+`0` (off). Set it to `1` or more and each car's worst counted results are
 set aside before scoring, under whichever of the four methods you picked.
 
 It's the honest version of what Timed, Points and Cumulative time already
@@ -114,7 +113,7 @@ The exact rule is in [Drop the worst run](reference/scoring.md#drop-the-worst-ru
 
 ### When two cars tie
 
-They share the rank — 1st, 1st, 3rd — and the Standings page shows it that
+They share the rank (1st, 1st, 3rd), and the Standings page shows it that
 way. Ties happen a lot with points and only rarely with times.
 
 Whether anything beyond that gets decided is up to the race's **Tiebreaker**
@@ -139,34 +138,33 @@ Choosing a method that cannot help is not blocked — Trusty Track warns you
 right in the race form's **Ties** section and explains why it will not apply
 for that race.
 
-Whichever is picked, a tie the method cannot settle — identical times, cars
-that never met, no data at all — is reported rather than guessed at. The
+Whichever method is picked, a tie it cannot settle (identical times, cars
+that never met, or no data at all) is reported rather than guessed at. The
 full rules are in
 [When two cars tie](reference/scoring.md#when-two-cars-tie).
 
 ## What the Standings page shows
 
 The overall standings cover the rounds that **everyone** races. A final does
-not feed back into them — the cars in the final were *chosen from* those
-standings, so its times are shown separately: use the dropdown above the
-table to look at any final on its own. Elimination rounds get the same
-treatment, each with its own page in the dropdown. A round set aside in a
-points race — where some cars ran fewer heats than others — is different:
-it stays folded into Overall rather than getting a page of its own, and the
-Standings page shows a banner explaining why it isn't counted. The full list
-of what counts and what does not is in
+not feed back into them because the cars in the final were *chosen from* those
+standings; use the dropdown above the table to look at any final on its own.
+Elimination rounds get the same treatment, each with its own page in the
+dropdown. A round set aside in a points race (where some cars ran fewer heats
+than others) stays folded into Overall rather than getting a page of its own,
+and the Standings page shows a banner explaining why it isn't counted. The full
+list of what counts and what does not is in
 [Scoring](reference/scoring.md#what-the-overall-standings-cover).
 
 ## Choosing how a round is raced
 
-When you add a round that everyone races — in the Round Wizard's step 1, or
-later with **Add Round** — you're asked **How it's raced**. Three choices:
+When you add a round that everyone races (in the Round Wizard's step 1, or
+later with **Add Round**), you're asked **How it's raced**. Three choices:
 
 | Choice | How it works | Good for |
 | --- | --- | --- |
-| **Everyone races in every lane** | The whole schedule is made up front; every car gets a turn in every lane | Most races — the fairest comparison, and the one to pick if in doubt |
+| **Everyone races in every lane** | The whole schedule is made up front; every car gets a turn in every lane | Most races; the fairest comparison, and the one to pick if in doubt |
 | **Balanced** | First heats are random; after that, cars doing about as well race each other | Making sure more children get a heat they can win |
-| **Elimination** | Lose too many heats and you're out; last car left wins | Drama — or a fun second event after the main racing |
+| **Elimination** | Lose too many heats and you're out; last car left wins | Drama, or a fun second event after the main racing |
 
 For both Balanced and Elimination, just run whatever heats are on the
 screen; when they are done, the next set appears by itself. A racer who
@@ -182,20 +180,20 @@ with the standings.
 
 **Setting one up:** either in the [Round Wizard](race-day.md#step-2-championship-rounds-optional)
 when you first build the schedule, or later with **Add Round** on the
-Schedule tab — pick the **Championship Round** tab in the dialog. Either
+Schedule tab (pick the **Championship Round** tab in the dialog). Either
 way, you choose where its racers come from and how many:
 
-- **The fastest overall** — the top cars in the whole pack race a final.
-  The most common setup: one final, three or four cars.
-- **The fastest from each den** — the top cars from *every* den race
+- **The fastest overall:** The top cars in the whole pack race a final.
+  The most common setup is one final with three or four cars.
+- **The fastest from each den:** The top cars from *every* den race
   together. Good when dens race separately in the main rounds and the
   champions have never met.
-- **The top finishers of another championship round** — this is how you
+- **The top finishers of another championship round:** This is how you
   build "top ten race a semifinal, then the best three of *them* race the
   final". In the wizard, every championship round after the first does this
   automatically; with Add Round, pick the earlier round from the list. The
   last cars standing from an elimination round can feed a final the same
-  way — and if the wizard's own qualifying round in step 1 was Elimination,
+  way. If the wizard's own qualifying round in step 1 was Elimination,
   its *first* championship round automatically pulls racers from it too, since an
   elimination round has no "each den" or "overall" standings to draw a
   final from otherwise.
@@ -207,11 +205,11 @@ immediately.
 
 ### Things the app takes care of
 
-- **The right cars appear on their own.** An undecided lane is a
-  placeholder rather than a blank — see
+- **The right cars appear on their own.** An undecided lane shows a
+  placeholder rather than a blank (see
   [How the lineup fills in](reference/championship-rounds.md#how-the-line-up-fills-in)
-  for what each screen shows — and it fills itself the moment the racing
-  that decides it is finished, no button to press.
+  for what each screen displays), and it fills itself the moment the racing
+  that decides it is finished, with no button to press.
 - **Fixing a time fixes the final.** A championship round not yet raced
   re-picks its cars; one already raced shows a **Lineup out of date** badge
   instead, so you decide.
@@ -219,8 +217,8 @@ immediately.
   the next car in the standings takes their spot — as long as that round has
   not been raced yet.
 
-Prefer to choose the cars yourself instead — a judged award, a house rule,
-a car the timer couldn't fairly score? See
+Prefer to choose the cars yourself instead (for a judged award, a house rule,
+or a car the timer couldn't fairly score)? See
 [Picking a lineup by hand](reference/championship-rounds.md#picking-a-line-up-by-hand).
 
 The full rules are in
@@ -235,15 +233,14 @@ lists who made it, with their scores._
 A crowd favorite to end the day: a round for the **slowest** cars, where the
 last one down the track wins. Set it up like any championship round, but
 choose **The slowest cars** instead of the fastest. Cars that never recorded
-a time are left out — not racing is not the same as being slow — and its
-page on the Standings dropdown lists the slowest car first, because that is
-the winner. See [the Slowest Race](race-day.md#the-slowest-race) for the
-walkthrough.
+a time are left out, and its page on the Standings dropdown lists the slowest
+car first because that car wins. See [the Slowest Race](race-day.md#the-slowest-race)
+for the walkthrough.
 
 ## Standings and trophies are different things
 
-The Standings page is the ranking. The [Awards](awards.md) page is the
-trophies — and it is where "how many trophies" actually lives. Speed awards
+The Standings page is the ranking. The [Awards](awards.md) page holds the
+trophies and controls how many are handed out. Speed awards
 like Fastest Car or Fastest Wolf are always worked out from the standings as
 they are *right now*, so correcting a time moves the trophy with it, right
 up until you announce it. Judged awards like Best Paint are chosen by

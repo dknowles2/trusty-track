@@ -11,13 +11,13 @@ Open the **Awards** tab from the top navigation bar of your race.
 
 ## The championship trophies are already here
 
-As soon as your race has a final (built by the Round Wizard or added through **Add Round**), this page automatically lists 1st, 2nd, 3rd, and any additional **Championship Finalists** from your race settings. No winner is shown until the final is raced. If your pack races by den, each den gets its own set — and if a final draws from every den (such as a district grand final), checking **Also give one overall trophy** in the Round Wizard adds one more set for the overall winner. You do not need to type these in by hand; add Best Paint or other custom awards below.
+As soon as your race has a final (built by the Round Wizard or added through **Add Round**), this page automatically lists 1st, 2nd, 3rd, and any additional **Championship Finalists** from your race settings. No winner is shown until the final is raced. If your pack races by den, each den gets its own set. If a final draws from every den (such as a district grand final), checking **Also give one overall trophy** in the Round Wizard adds one more set for the overall winner. You do not need to type these in by hand; add Best Paint or other custom awards below.
 
 Deleted them by mistake, or skipped the wizard entirely? When the Awards page
 is empty, it offers an **Add the N championship trophies** button that brings
-the same set back once a final exists — see [The Championship Finalists
+the same set back once a final exists (see [The Championship Finalists
 number](reference/championship-rounds.md#the-championship-trophies-number)
-for the exact rule.
+for the exact rule).
 
 ## The two kinds
 
@@ -29,29 +29,28 @@ from.
 | **Speed-based** | worked out from the standings | Fastest Car, Fastest Wolf, Slowest Car, second and third place |
 | **Somebody we choose** | you pick a racer | Best Paint, Most Original, Judges' Choice |
 
-**Add an award** opens on **Speed-based**, since it is already correct with no
-further input — it defaults to the last championship round, or the qualifying
-standings if the race has none yet. If you type a name that sounds like a
-speed award ("Fastest", "Champion", "Slowest", "2nd") while **Somebody we
-choose** is picked, the form offers a one-click switch to Speed-based rather
-than letting it save as a judged award that will not update automatically from
-race times.
+**Add an award** opens on **Speed-based**, defaulting to the last
+championship round (or the qualifying standings if the race has none yet).
+If you type a name that sounds like a speed award ("Fastest", "Champion",
+"Slowest", "2nd") while **Somebody we choose** is picked, the form offers a
+one-click switch to Speed-based rather than letting it save as a judged
+award that will not update automatically from race times.
 
 ### Speed-based
 
 You describe the award rather than naming a winner: *which standings*, *which
 end*, *which position*, and optionally *which den*.
 
-- **Standings to use** — Choose **Overall (qualifying rounds)** or a specific
+- **Standings to use:** Choose **Overall (qualifying rounds)** or a specific
   round. Overall standings cover qualifying rounds only; a championship
   round's times stay separate (see [Scoring](reference/scoring.md)). New speed
   awards default to the final championship round when one exists, or switch to
   **Overall (qualifying rounds)** for the fastest qualifier.
-- **Counting from** — *The fastest car* or *The slowest car*. Most awards count
+- **Counting from:** *The fastest car* or *The slowest car*. Most awards count
   from the fastest; see [The slowest car](#the-slowest-car) below.
-- **Position** — Fastest, 2nd, 3rd, and so on. Counting from the slowest, these
+- **Position:** Fastest, 2nd, 3rd, and so on. Counting from the slowest, these
   read Slowest, 2nd slowest, 3rd slowest.
-- **Limited to a den** — for "Fastest Wolf". Leave it on *The whole pack*
+- **Limited to a den:** For "Fastest Wolf". Leave it on *The whole pack*
   otherwise.
 
 ![Setting up a speed award: the standings to use, which end to count from, the position, and the den](assets/screenshots/awards/02-speed-award-form.png)
@@ -82,26 +81,26 @@ or point it at one round for the slowest car in the final.
 ### Somebody we choose
 
 Just a name and, when you have decided, a racer. Leave the winner as *Not
-decided yet* until the judging is done — most of these stay empty until the very
-end of an event, which is normal and nothing is wrong.
+decided yet* until the judging is done. Most judged awards stay empty until
+the very end of an event, which is normal.
 
 ![A judged award: a name, and a winner you pick once the judging is done](assets/screenshots/awards/03-judged-award-form.png)
 
 #### Starting from a ready-made award
 
-**Start from a ready-made award** offers common ready-made awards — Best Paint,
+**Start from a ready-made award** offers common choices (Best Paint,
 Most Original, Best Use of Color, Most Aerodynamic, Most Patriotic, Best
-Scout Spirit, Judges' Choice — so a pack that has never run one of these does
-not have to invent a name the night before. Choosing one fills in the name
+Scout Spirit, and Judges' Choice) so a pack that has never run one of these
+does not have to invent a name the night before. Choosing one fills in the name
 and its artwork; both stay ordinary editable fields afterward, so you can
 rename it or type something else entirely without losing the picture. A short
-line under the picker explains what each one is for — useful for a name like
-"Best Scout Spirit" that a first-time operator might otherwise have to guess
-at.
+line under the picker explains what each one is for, which helps with a name
+like "Best Scout Spirit" that a first-time operator might otherwise have to
+guess at.
 
 It has no effect on a speed-based award. Those get their artwork worked out
-automatically from what they are — first place, second and third, or the
-slowest car — with nothing to choose.
+automatically based on the award (first place, second and third, or the
+slowest car), with nothing to choose.
 
 ![Choosing "Most Aerodynamic" from the ready-made list fills in the award name — the field stays editable afterward](assets/screenshots/awards/06-award-template-picker.png)
 
@@ -122,40 +121,38 @@ walking the cars around with a clipboard.
 
 **If some cars have no photo, this page tells you before you open voting.**
 A car with no photo shows its number in large type on its den's color
-instead of a photo, so a voter still has something to tap — fine for a
-speed award, not as good as a photo for one about how the car looks. A line
+instead of a photo so a voter still has something to tap, though a real
+photo works much better for looks-based awards. A line
 above the voting button counts how many cars are missing a photo and links
 to the roster, where **Upload Photos** (in the **⋯** menu) adds several at
 once.
 
 **Only the first award is open on the ballot; the rest are collapsed
 behind their own heading.** Tapping a heading opens that award and shows
-its cars; a voter who has already voted for one sees so on its heading
-without having to open it — "You voted for #12", say.
+its cars; a voter who has already voted for one sees it on the heading
+without having to open it (for example, "You voted for #12").
 
 **Nobody's name or photo appears on the voting page.** Voting is about the
 cars, and only the cars: a car's number, its name if it has one, and its
 photo. Whoever is voting never sees who built it.
 
 **One shared phone or tablet can be used all day.** Nothing stops someone
-voting more than once from the same device — the assumption is a single
-iPad by the cars, passed from hand to hand, not a ballot tied to a person.
-Your pack decides whether to allow multiple votes from one device or pass a
-shared tablet around.
+from voting more than once on the same device. This supports passing a
+shared tablet from hand to hand beside the cars. Your pack decides whether
+to allow multiple votes from one device or pass a shared tablet around.
 
-**A tap casts the vote right away**, with no "are you sure?" step — the
+**A tap casts the vote right away**, with no "are you sure?" step. The
 confirmation names the car ("Thanks for voting for #7 Blue Streak!") so an
-accidental tap while scrolling is at least visible to whoever is holding the
-phone, rather than a silent vote for the wrong car.
+accidental tap while scrolling is easy to spot instead of silently counting
+for the wrong car.
 
 **A vote never fills in the winner by itself.** As soon as an award has any
-votes, its tally — how many votes each car got — appears right on its row in
-the award list, with a **Use this result** button next to each car that
-fills in the winner exactly as if you had picked it from the list. Both show
-up while voting is still open, so you can watch the count as it comes in; you
-do not need to close voting first. A tie, a car that shouldn't count, or a
-lopsided result stays yours to look at and decide on before anything is
-announced.
+votes, its vote tally appears right on its row in the award list, with a
+**Use this result** button next to each car that fills in the winner
+exactly as if you had picked it from the list. Both show up while voting is
+still open, so you can watch the count as it comes in; you do not need to
+close voting first. A tie, a car that shouldn't count, or a lopsided result
+stays yours to look at and decide on before anything is announced.
 
 ## The running order
 
@@ -166,35 +163,34 @@ the one everyone is waiting for.
 ## At most one trophy per racer
 
 Many packs run by the rule that a scout who wins the pack championship
-should not *also* take home their den's trophy — the den trophy should roll
-down to the next-fastest scout in it, so more children leave holding
-something. Turn on **At most one trophy per racer**, in
+should not *also* take home their den's trophy; the den trophy rolls down
+to the next-fastest scout in it so more children leave holding something.
+Turn on **At most one trophy per racer** in
 [race settings](reference/race-settings.md), and Trusty Track does this for
 you: a car that already holds one award is skipped when a later award is
-worked out. Off by default — nothing changes until you turn it on.
+worked out. This setting is off by default.
 
 **Which trophy a fast racer keeps depends on the running order above.**
 Whole-pack awards are decided before den awards, so the overall champion's
 den trophy is what rolls, never the other way round. Among awards of the
-same level — two den trophies, say — the one you have placed *later* in the
+same level (such as two den trophies), the one you have placed *later* in the
 list is decided first, on the theory that a ceremony builds to its biggest
 trophy and the last one announced is the one nobody hands back. Put your
 pack-wide trophies at the bottom of the list and the den trophies above
 them, and the ordinary run of a ceremony already does the right thing.
 
-**The list says so when a trophy has rolled down** — *"Rolled down from
-Fastest — Jordan Mitchell (#7) already won Fastest Car."* — so you are never
-looking at an unexplained winner.
+**The list explains any roll-down.** When a trophy rolls down, the row shows
+a note such as *"Rolled down from Fastest — Jordan Mitchell (#7) already won
+Fastest Car."* so you are never looking at an unexplained winner.
 
 **A judged award like Best Paint is never part of the roll-down, in either
 direction.** Choosing Best Paint is a person's decision, and an automatic rule
-never overrides it — turning this setting on will never move a judged
-award's winner, and a judged award never bumps a speed trophy out from
-under its own winner either. If the racer you pick for a judged award
-already holds another trophy, the list just says so — *"Also holds
-'Fastest Car.'"* — and the same warning appears right on the picker while
-you are choosing, whether or not this setting is on. It is a nudge, not a
-refusal: award it anyway if that is what your pack wants.
+never overrides it. Turning this setting on never moves a judged award's
+winner, and a judged award never bumps a speed trophy out from under its
+winner either. If the racer you pick for a judged award already holds another
+trophy, the list and the picker show a note (*"Also holds 'Fastest Car.'"*)
+whether or not this setting is on. You can still award it if that is what
+your pack wants.
 
 ## Reading the list
 
@@ -210,10 +206,10 @@ missing. Edit it and choose which standings it reads and which place wins it.
 ## Announcing them
 
 **Present** opens the ceremony in a new tab, the same way
-[Launch Projector Mode](observation-displays.md) does — leaving your own tab on
+[Launch Projector Mode](observation-displays.md) does, leaving your own tab on
 the Awards page. One award fills the screen at a time, with the winner's photo
-and — for a ready-made award or a speed award — its artwork. Click or press
-the right arrow for the next one — a presenter remote works too, since it
+and (for a ready-made award or a speed award) its artwork. Click or press
+the right arrow for the next one; a presenter remote works too, since it
 sends the same keys.
 
 ![One award filling the screen, with its winner](assets/screenshots/awards/04-ceremony-slide.png)
@@ -233,9 +229,8 @@ to it with the keyboard.
 ### Driving it from where you are
 
 If the ceremony is on a screen across the room, you do not have to walk to
-it. Put it there from **Displays** — choose **Awards
-ceremony** for that screen — and the row grows **‹** and **›** buttons that
-move it on.
+it. Choose **Awards ceremony** for that screen from **Displays**, and the row
+grows **‹** and **›** buttons that move it on.
 
 > [!NOTE]
 > **Awards ceremony** is only in that list once the race has at least one
@@ -262,7 +257,7 @@ them are, right up until the moment you announce them.
 
 ## Printing certificates
 
-**Print certificates**, next to **Present**, opens one certificate per award —
+**Print certificates**, next to **Present**, opens one certificate per award in
 the ceremony's own running order, so the stack comes off the printer in the
 order you will hand them out. An award still undecided prints too, with a
 blank line to write a name on, rather than being left out of the batch; a
@@ -282,4 +277,4 @@ together in one sitting rather than hunting down each button in turn.
   set when you create the round, not here.
 - **Only the operator can change them.** If [a PIN is set](access-and-network.md),
   the check-in desk and the audience displays can see the awards but not edit
-  them — see [Roles and permissions](reference/roles-and-permissions.md).
+  them (see [Roles and permissions](reference/roles-and-permissions.md)).
