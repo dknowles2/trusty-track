@@ -1,20 +1,19 @@
 # District or Council Derby
 
-A district or council derby is not a pack's own race with more cars — it is
-several packs' qualifiers, raced together, on one track, one rank at a
-time. This guide walks through setting one up: the wizard answer, a roster
-that arrives from a dozen packs, check-in, the schedule, race day, and the
-awards a district event hands out.
+A district or council derby brings qualifiers from several packs together
+on one track, racing one rank at a time. This guide walks through setting
+one up: the wizard answer, a roster that arrives from a dozen packs,
+check-in, the schedule, race day, and the awards a district event hands out.
 
-If you have not read [Getting Started](getting-started.md) yet, do that
-first — this guide only covers what is *different* about a district event,
-and everything else (System Settings, the roster toolbar, running a heat)
-works exactly as it does there.
+If you have not read [Getting Started](getting-started.md) yet, start there.
+This guide covers only what is *different* about a district event;
+everything else (System Settings, the roster toolbar, running a heat)
+works the same way.
 
 ## What a district derby looks like
 
-A dozen packs send their qualifiers — the top few from each rank, typically
-— to one hall with one track. Ranks race one after another: Lions first,
+A dozen packs send their qualifiers (typically the top few from each rank)
+to one hall with one track. Ranks race one after another: Lions first,
 then Tigers, and so on through Arrow of Light, each as its own block on the
 schedule. A rank's own standings decide that rank's champion. Once every
 rank has raced, the top few from *each* rank come back for a **grand
@@ -25,65 +24,63 @@ Trusty Track handles a district derby using its standard building blocks: each r
 ## Setting it up: the wizard's district answer
 
 From the Home page, click **+ Create New Race** the same way you would for
-a pack's own derby. On the **Kind of event** step, choose **Cub Scouts**,
-then — a question offered only for Cub Scouts — **How big is it?** and pick
+a pack's own derby. On the **Kind of event** step, choose **Cub Scouts**.
+A second question appears for Cub Scouts (**How big is it?**); pick
 **A district or council derby**.
 
 ![The setup wizard's "How big is it?" question, with the district or council scale chosen](assets/screenshots/district-derby/01-district-scale.png)
 
 That one answer does three things differently from a pack's own derby:
 
-- The event's own words become **District** and **Rank** rather than
-  **Pack** and **Den** — a racer's home pack keeps its own word regardless;
+- The event's own words become **District** and **Rank** instead of
+  **Pack** and **Den**. A racer's home pack keeps its own word regardless;
   see [below](#the-roster-a-racers-own-home-pack).
-- The **Dens** step still creates the same six Cub Scout ranks, in their
-  rank colors, now labeled **Ranks** under a **District**. Remove the
-  ones nobody is sending tonight the same way you would remove a den from
-  a pack's list — a district rarely fields all six.
+- The **Dens** step still creates the same six Cub Scout ranks in their
+  rank colors, now labeled **Ranks** under a **District**. Remove any rank
+  nobody is sending tonight the same way you would remove a den from a
+  pack's list (a district rarely fields all six).
 - The **Round Wizard**, once you reach the Schedule tab, opens with
-  different defaults — covered in its own section below, since you get
-  there after the roster, not as part of this wizard.
+  different defaults. That is covered in its own section below.
 
-Finish the **Details** step as you would for any race — name, date,
-location, track, scoring — and click **Create Race**.
+Finish the **Details** step as you would for any race (name, date,
+location, track, scoring) and click **Create Race**.
 
 ## The roster: a racer's own home pack
 
 A district roster arrives from a dozen packs, each with its own numbering,
-and the announcer and the results wall want "Johnny, Pack 12, Bear" — not
-just "Johnny". Trusty Track carries this as each racer's own **Home Pack**,
+so the announcer and the results wall need "Johnny, Pack 12, Bear" instead
+of just "Johnny". Trusty Track carries this as each racer's own **Home Pack**,
 separate from the rank they race within (which, at a district event, is
 shared across every pack that sent a racer to it).
 
-The easiest way in is a spreadsheet (CSV) import with a **Pack** column, the same
-**Import from CSV** dialog every roster uses (**Roster → arrow beside Add Racer → Import from
-CSV**) — a `Pack`, `Home Pack`, `Home Unit`, or `Unit` header is picked up
-automatically. Add racers by hand instead, and each one gets a **Home
-Pack** field on the roster form. Either way, the roster's own table grows a
-**Home Pack** column the moment any racer on it has one set — invisible on
-an ordinary pack derby, where nobody sets one.
+The easiest way in is a spreadsheet (CSV) import with a **Pack** column, using
+the same **Import from CSV** dialog every roster uses (**Roster → arrow beside Add Racer → Import from
+CSV**). A `Pack`, `Home Pack`, `Home Unit`, or `Unit` header is picked up
+automatically. If you add racers by hand instead, each one gets a **Home
+Pack** field on the roster form. Either way, the roster table adds a
+**Home Pack** column as soon as any racer has one set (on an ordinary pack
+derby, where nobody sets one, the column stays hidden).
 
 ![The roster, with car number, rank and Home Pack columns for a checked-in field](assets/screenshots/district-derby/02-roster-home-pack.png)
 
-Check-in works exactly as it does for a pack's own derby — see [Race
+Check-in works the same as for a pack's own derby. See [Race
 Setup](race-setup.md) if this is your first race.
 
 ## The schedule: by rank, then a grand final
 
 Once your roster is checked in, open the Schedule tab and click **Start
 Race Schedule Wizard**, the same as any race. For a district or council
-derby, it no longer opens on "everyone races together" — it already knows
-what you are setting up:
+derby, the wizard pre-selects the district format:
 
 - **Step 1** opens on **By Rank** rather than "All District" — one
-  qualifying round per rank, the same **Format** choice a pack's own "by
+  qualifying round per rank, the same **Format** choice a pack's "by
   den" race uses.
 - **Step 2**'s championship round opens on **Each Rank**, with **Number to
-  pick** defaulting to 2 per rank (never fewer than your race's own
-  **Championship Finalists** setting) — the grand final's field. A
+  pick** defaulting to 2 per rank (never fewer than your race's
+  **Championship Finalists** setting) to form the grand final's field. A
   second checkbox, **Also give one overall trophy**, is already checked:
   besides a champion for each rank, it automatically adds a trophy for
-  whoever is fastest across the whole grand final — the event's overall winner.
+  whoever is fastest across the whole grand final.
 
 ![The Round Wizard's Championships step, with Each Rank, Number to pick set to 2, and "Also give one overall trophy" already selected](assets/screenshots/district-derby/03-round-wizard-prefill.png)
 
@@ -109,8 +106,8 @@ cars are staged. It is off by default; turn it on from the race's
 
 ## Race day
 
-Running the heats is identical to any other race — see [Race
-Day](race-day.md). Racers are called by name, car number and rank as usual;
+Running the heats is identical to any other race (see [Race
+Day](race-day.md)). Racers are called by name, car number and rank as usual;
 wherever a screen has room for it (the operator's own heat view, a printed
 heat sheet), a racer's home pack rides along beside their name.
 
@@ -120,15 +117,15 @@ The moment the round wizard builds the grand final, the [Awards](awards.md)
 page already has both sets waiting, with nobody decided until the racing
 says so:
 
-- One **1st Place**/**2nd Place**/… set per rank — "Fastest in Lion",
-  "Fastest in Tiger", and so on — narrowed to that rank's own racers within
+- One **1st Place**/**2nd Place**/… set per rank ("Fastest in Lion",
+  "Fastest in Tiger", and so on), narrowed to that rank's own racers within
   the grand final.
 - One further set, open to all ranks, for whoever is fastest across the
-  whole grand final — the event's overall winner. This is the **Also give
-  one overall trophy** checkbox from the round wizard; uncheck it there if
+  whole grand final (the event's overall winner). This comes from the **Also give
+  one overall trophy** checkbox in the round wizard; uncheck it there if
   your district only wants the per-rank trophies.
 
-A racer's name on this page also shows their home pack — "Johnny (#12) · Pack 12" — whenever a home pack is set.
+Whenever a home pack is set, a racer's name on this page includes it (for example, "Johnny (#12) · Pack 12").
 
 ![The Awards page after the grand final has been raced, showing per-rank champions and the overall winner](assets/screenshots/district-derby/05-awards.png)
 
@@ -147,4 +144,4 @@ Trusty Track does not lock a race to a single calendar date, so running qualifie
 
 - **Different qualifier counts per rank.** **Number to pick** on the grand final applies the same number to every rank — you cannot ask for 3 Bears and 2 Lions in one step yet. In the meantime, add separate championship rounds by hand, or pick the finalists yourself with **I'll choose who races myself** in the Round Wizard.
 - **A knockout stage between the ranks and the grand final.** Some councils run a knockout round per rank before the grand final; right now a championship round can only pull racers from one combined source, not from several separate rank brackets at once. Two workarounds get close: add a single elimination round after qualifying for the whole event, or run the grand final as a normal each-rank round and add a hand-configured elimination round afterward.
-- **Simultaneous tracks.** Running several tracks at once and merging their results is a separate feature not yet built — see [this GitHub issue](https://github.com/dknowles2/trusty-track/issues/1076) if your event needs it. This guide covers the standard single-track district format where ranks race in blocks.
+- **Simultaneous tracks.** Running several tracks at once and merging their results is not yet built (see [this GitHub issue](https://github.com/dknowles2/trusty-track/issues/1076) if your event needs it). This guide covers the standard single-track district format where ranks race in blocks.

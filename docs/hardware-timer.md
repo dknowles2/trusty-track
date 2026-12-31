@@ -5,8 +5,8 @@ nobody has to watch the lanes and write times down.
 
 If you want to try the software first, use the [Fake Timer](fake-timer.md)
 instead. If you do not have an electronic timer for race day, set the track's
-**Timer Type** to **No timer** rather than Fake — see
-[No timer](reference/race-settings.md#no-timer).
+**Timer Type** to **No timer** rather than Fake (see
+[No timer](reference/race-settings.md#no-timer)).
 
 > [!TIP]
 > Do this the week before the derby, not ten minutes before the first heat.
@@ -30,14 +30,14 @@ lane dies on the morning of the event.
 
 ## Which timers work
 
-Thirteen models, led by the **Micro Wizard K1 / K2 / K3** — the timer Trusty
-Track has been built against. Eleven of the thirteen are found automatically;
+Thirteen models, led by the **Micro Wizard K1 / K2 / K3**, which is the timer
+Trusty Track was built against. Eleven of the thirteen are found automatically;
 the NewBold family and the FastTrack P-series have to be picked by hand. The
 full list, and how well each has been tested, is in
 [the timer reference](reference/timers.md#which-timers-work).
 
 > [!WARNING]
-> **None of these has run a real heat on real hardware yet** — including the
+> **None of these has run a real heat on real hardware yet**, including the
 > Micro Wizard. If you own one,
 > [testing it and sending us the result](#testing-your-timer-and-telling-us)
 > takes about two minutes and is the most useful thing you could contribute.
@@ -56,7 +56,7 @@ _Everything about a track's timer lives on the track's own card in System Settin
 ### Plugged into the machine running Trusty Track
 
 **USB timer plugged into the Trusty Track computer.** The timer's USB cable goes into the machine
-running Trusty Track — typically the laptop or Raspberry Pi at the venue. This
+running Trusty Track (typically the laptop or Raspberry Pi at the venue). This
 is the setup to prefer when you have the choice: nothing depends on which
 laptop is open or which browser it runs.
 
@@ -71,7 +71,7 @@ into the computer you are operating from, and the browser passes what it says
 along. Nothing extra to install.
 
 > [!NOTE]
-> This requires **Chrome or Edge** — Safari and Firefox cannot connect to a
+> This requires **Chrome or Edge**. Safari and Firefox cannot connect to a
 > USB timer through the browser.
 
 The browser asks you to pick the serial port the first time. After that, the
@@ -92,20 +92,20 @@ timer** link at the bottom of each track's card, which takes you straight to
 that track's panel.
 
 ![The timer check page with a healthy timer: Ready in green, the identified device, its testing-status note, the test panel, and the raw timer log beneath](assets/screenshots/timers/02-timer-check-ready.png)
-_A healthy timer: **Ready**, the device it identified itself as, and — in the yellow note — how well that device's support has actually been tested._
+_A healthy timer: **Ready**, the device it identified itself as, and (in the yellow note) how well that device's support has been tested._
 
 **Ready** is what you want: the timer answered and is waiting for a heat.
-**Not connected** means check the cable, then search again — or, if the timer
-is plugged into your laptop rather than the machine running Trusty Track,
-press **Connect Hardware Timer** on the same page. Every other state
-the page can show is explained in
+**Not connected** means check the cable and search again, or press **Connect
+Hardware Timer** on the same page if the timer is plugged into your laptop
+rather than the machine running Trusty Track. Every other state the page can
+show is explained in
 [the timer reference](reference/timers.md#what-each-state-means).
 
 ### The scrolling text at the bottom
 
 Beneath each timer, the page shows the conversation between Trusty Track and
-the device. **You never need to read it.** It exists so a problem can be
-*sent* rather than described — if the timer misbehaves,
+the device. **You never need to read it.** It exists so you can *send* a
+problem instead of describing it. If the timer misbehaves,
 [run the test below](#testing-your-timer-and-telling-us) and download the
 report, and the conversation goes with it.
 
@@ -117,7 +117,7 @@ with nothing ever coming back means the cable or the port is wrong. More in
 ## When something goes wrong
 
 **Nothing is found.** The timer check page lists which USB ports it tried. Only
-USB ports are searched automatically — if your timer uses a built-in serial
+USB ports are searched automatically. If your timer uses a built-in serial
 port instead of USB, or you need to force a specific port, enter its path in
 **System Settings → Tracks → Serial Port** (for example, `COM3` on Windows or
 `/dev/ttyUSB0` on Linux and Raspberry Pi). When you enter a port by hand,
@@ -138,7 +138,7 @@ Get the heat ready again and run it.
 
 **The browser-connected timer suddenly says it is disconnected.** With the
 timer plugged into the laptop running the browser, only one tab can be
-connected to it at a time — opening Race Control on a second device, or
+connected to it at a time. Opening Race Control on a second device, or
 reloading the page, takes it over. The tab that lost it says so; reload it
 to reconnect, and make sure only one device is driving that timer at once.
 More in [the timer reference](reference/timers.md#one-connection-at-a-time).
@@ -149,19 +149,19 @@ beside the Race tab. See [the timer reference](reference/timers.md#the-serial-lo
 
 ## Testing your timer and telling us
 
-The timer check page can run your timer through a pretend heat — no race set
-up, nothing recorded anywhere — and then package everything that happened
+The timer check page can run your timer through a pretend heat (with no race
+set up and nothing recorded anywhere) and package everything that happened
 into a file you can send us. This is how a timer goes from "described from
 documentation" to "known to work", and it takes about two minutes:
 
 ![The test panel mid-run, showing the instruction to close the start gate](assets/screenshots/timers/03-test-run-armed.png)
-_The test walks you through it one step at a time — here it is waiting for a hand on the gate._
+_The test walks you through it one step at a time. Here it is waiting for a hand on the gate._
 
 1. On the timer check page, press **Start a test run** under your track.
 2. Do what the page asks: close the start gate, open it, then trip each
-   finish-line sensor by hand — a wave over each lane works.
+   finish-line sensor by hand (a wave over each lane works).
 3. The times appear as the timer reports them. If a lane never fires, press
-   **Finish test now** — a missing lane is worth reporting too.
+   **Finish test now**, since a missing lane is worth reporting too.
 4. Press **Download the report**, then **Report a problem**, and attach the
    downloaded file to the issue that opens.
 
@@ -169,9 +169,9 @@ _The test walks you through it one step at a time — here it is waiting for a h
 _A finished test. If the times match what the timer's own display showed, it works; either way, the report is the thing to send._
 
 The report holds the full conversation between Trusty Track and your timer,
-which is exactly what a fix is built from — often it can be turned into a
-permanent test, so the fix stays fixed. It contains nothing about your pack
-or your racers.
+which is what a fix is built from. Often it can be turned into a permanent
+test so the fix stays fixed. It contains nothing about your pack or your
+racers.
 
 If the test looks right, that is worth a word too: "it works" moves a timer
 out of the untested column.
@@ -181,7 +181,7 @@ out of the untested column.
 Most people never touch this. Leave **Timer Model** on *Detect automatically*.
 Pick one yourself only when:
 
-- **Yours is the NewBold family or a FastTrack P-series** — neither responds to
+- **Yours is the NewBold family or a FastTrack P-series.** Neither responds to
   automatic detection, so the dropdown marks them *must be chosen*.
 - **You would rather the app did not send its short "who are you?" question**
   to whatever is plugged in.
@@ -198,7 +198,7 @@ race screen once a heat is ready to race.
 
 Two things have to be true first:
 
-1. **The track has the hardware** — check **This track has a remote start
+1. **The track has the hardware.** Check **This track has a remote start
    gate** on the track's card in System Settings. Only check it if the
    release is actually installed.
 2. **The timer model supports it.** The Micro Wizard, the PDT, and both Derby
@@ -215,7 +215,7 @@ More in [the timer reference](reference/timers.md#the-remote-start-gate).
 
 A finish-line unit is wired to its lanes in whatever order the installer
 plugged it in. If that order is the reverse of how the track itself is
-numbered — the timer's lane 1 is actually the track's lane 4 — every result
+numbered (so the timer's lane 1 is actually the track's lane 4), every result
 lands on the wrong car.
 
 Rather than rewiring the timer or renumbering the track, check **The timer's
@@ -237,8 +237,8 @@ renumbering them.
 ![Lane 3 out of service, inside the track's own card](assets/screenshots/settings/01-lanes-in-service.png)
 
 Unlike the rest of the track's settings, this applies as soon as you click it
-rather than when you press **Save Settings** — a lane going out of service is
-something that happens to you mid-event, not something you plan.
+rather than when you press **Save Settings**, because a lane going out of
+service happens mid-event.
 
 Check the lane again when it is fixed, and the next round uses it. A track with
 no working lanes generates no schedule at all, and the settings page says so.

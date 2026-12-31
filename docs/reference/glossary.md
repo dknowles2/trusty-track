@@ -24,7 +24,7 @@ page to record slow-motion instant replays. See the
 [Instant Replay guide](../instant-replay.md).
 
 **Car** — the built-in word for what a racer's entry is called. A pack can
-rename it — "Rocket" for a Space Derby, "Boat" for a Raingutter Regatta — and
+rename it ("Rocket" for a Space Derby, "Boat" for a Raingutter Regatta) and
 pick which of three pictures goes with it; see
 [the words on screen](race-settings.md#the-words-on-screen).
 
@@ -53,8 +53,8 @@ heat times together; lowest total wins. See
 
 **Den** — a group within the race (Lions, Tigers, Wolves…). Used for
 den-only rounds, per-den championships, car number ranges, and the den
-tables on printed results. "Den" is the built-in word for this — a pack can
-rename it, and anything else on screen, to fit a different kind of race; see
+tables on printed results. "Den" is the built-in word for this. A pack can rename it, and anything else
+on screen, to fit a different kind of race; see
 [the words on screen](race-settings.md#the-words-on-screen).
 
 **Display** — any screen showing the Live page: a projector, a TV, a tablet
@@ -79,8 +79,8 @@ toward standings or trophies (such as a [Free race](../free-race.md) heat or
 a racer marked **Racing, not ranked**).
 
 **Fake timer** — a pretend timer that makes up finishing times, for practice
-and for trying the software out. Not for recording a real race with no
-hardware — see [No timer](race-settings.md#no-timer) for that. See the
+and for trying the software out. Do not use it to record a real race without
+hardware; see [No timer](race-settings.md#no-timer) instead. See the
 [Fake Timer guide](../fake-timer.md).
 
 **Fastest single run** — a scoring method where each car's score is its
@@ -103,8 +103,8 @@ inspection so no one alters them before racing.
 audience display a few seconds after the result is recorded. See the
 [Instant Replay guide](../instant-replay.md).
 
-**Lane** — one slot on the track. Lanes are not equal — small differences in
-the track make some faster — which is why the default round style gives every
+**Lane** — one slot on the track. Lanes are not equal (small differences in
+the track make some faster), which is why the default round style gives every
 car a turn in every lane.
 
 **Lineup** — who is in a round's heats. A championship round's lineup
@@ -172,7 +172,7 @@ qualifying rounds; each championship round has its own page. See
 [Scoring](scoring.md#what-the-overall-standings-cover).
 
 **Terminology** — the words the app uses for a racing group, the
-organization, and each racer's entry — "Den", "Pack", and "Car" by default —
+organization, and each racer's entry ("Den", "Pack", and "Car" by default),
 which you can change in System Settings or per race. See
 [the words on screen](race-settings.md#the-words-on-screen).
 

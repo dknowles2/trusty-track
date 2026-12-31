@@ -53,19 +53,18 @@ phone number for the lot.
 to fifteen racers and does exactly one format: ladderless elimination. If that is
 how your pack races, its narrowness is the point.
 
-[**Derby Pulse**](https://derbypulse.com/) is not really the same kind of program
-as the four above — it does not schedule heats or talk to a timer at all. It is a
-free, cloud-hosted app that runs entirely in a browser: a parent scans a QR code
-with their own phone to register a car and have a number assigned automatically,
-where Trusty Track's check-in is run from a desk. Inspecting the car is still
-somebody's job at a table, but Derby Pulse gives them a digital checklist — a
-six-item BSA default that a pack can edit — rather than the single
-passed-inspection toggle and optional weight limit this page's own inspection
-amounts to. The base app is free; a one-time $15 per event unlocks car photos,
-live voting, award categories and a results-reveal dashboard. Because
-everything lives on Derby Pulse's own servers, using it means an internet
-connection on race day, and it still hands its roster off to something else —
-a spreadsheet, or one of the programs above — to actually run the race.
+[**Derby Pulse**](https://derbypulse.com/) is a different kind of program from
+the four above: it does not schedule heats or talk to a timer. It is a free,
+cloud-hosted app that runs in a browser. A parent scans a QR code with their
+phone to register a car and get a number assigned automatically, whereas Trusty
+Track runs check-in from a desk. Inspecting the car is still done at a table,
+and Derby Pulse provides a digital checklist (a six-item BSA default that a
+pack can edit) rather than a single passed-inspection toggle and optional
+weight limit. The base app is free; a one-time $15 per event unlocks car
+photos, live voting, award categories, and a results-reveal dashboard. Because
+everything runs on Derby Pulse's servers, it requires an internet connection on
+race day and exports its roster to a spreadsheet or another racing program to
+run the actual heats.
 
 A spreadsheet is what plenty of packs use, and for a first year with fifteen cars
 and a stopwatch it is a perfectly good answer.
@@ -77,16 +76,16 @@ and a stopwatch it is a perfectly good answer.
 | **Cost** | Free | $60 Lite, $80 Pro | Free | $65 | Free | Free, $15/event premium |
 | **License** | Apache 2.0 | Proprietary | MIT | Proprietary | Proprietary | Proprietary |
 | **Runs on** | Windows, macOS, Pi, Docker | Windows, macOS | Windows, macOS, Linux, Pi | Windows | Windows | Web only |
-| **What you install** | One app | One app | A zip holding a bundled web server | One app | One app | Nothing — free account |
+| **What you install** | One app | One app | A zip holding a bundled web server | One app | One app | Nothing (free account) |
 | **Other screens** | Any browser on the network | Single machine | Any browser on the network | Single machine | Single machine | Any browser with internet |
 | **Telling screens apart** | Names itself on connect, rename any time | — | Named by hand, one at a time | — | — | — |
 | **Timer models listed** | 13 | 6, plus custom in Pro | 8 | Their own | By hand or timer | Not a timer program |
 | **Race formats** | Fair lane charts (every car in every lane), championship, elimination, balanced, slowest | Several, more in Pro | Several | Several | Elimination only | Doesn't run races |
 | **Racer limit** | None | None | None | None | 15 | — |
 | **Racer and car photos** | Yes | Pro only | Yes | — | — | Premium only |
-| **Words on screen** | Free text — group, organization and vehicle, plus a vehicle picture | Built-in presets for Pinewood, Awana Grand Prix, Space Derby and Raingutter Regatta, with their own vehicle names | — | — | — | — |
+| **Words on screen** | Free text (group, organization, and vehicle, plus a vehicle picture) | Built-in presets for Pinewood, Awana Grand Prix, Space Derby and Raingutter Regatta, with their own vehicle names | — | — | — | — |
 | **Try before installing** | One shared demo | — | A private test race, a few hours | — | — | In-app demo, read-only |
-| **Instant replay** | Any phone, tablet or laptop camera; clip cut to the timer's own start and finish times | Via a separate app (RaceReplay), Pro only | Yes — a webcam plays each heat back automatically; a browser-based remote camera page too | — | — | — |
+| **Instant replay** | Any phone, tablet or laptop camera; clip cut to the timer's own start and finish times | Via a separate app (RaceReplay), Pro only | Yes (a webcam plays each heat back automatically, plus a browser-based remote camera page) | — | — | — |
 | **Public since** | Jan 2026 | Version 26 | Jul 2015 | Long-established | Long-established | — |
 
 A blank cell means their site does not say, not that the answer is no.
@@ -108,8 +107,8 @@ Support is a public issue board on GitHub read by one person who has a day job. 
 outside the project has reviewed any of this either, so everything above about
 Trusty Track is the author's own account of it.
 
-If self-service is what you want on check-in night — a parent scanning a QR
-code with their own phone to register a car, rather than a line at a desk —
+If you want self-service on check-in night (parents scanning a QR code on
+their phones to register cars instead of waiting in line at a desk),
 [Derby Pulse](https://derbypulse.com/) does that and Trusty Track does not.
 Its digital inspection checklist goes further too: a pack can add or edit its
 own line items, where Trusty Track offers a single passed-inspection toggle
@@ -118,7 +117,7 @@ and an optional weight limit.
 ## When to pick this one
 
 You install one application and open it. There is no server to start, no database
-to create, and nothing to configure afterwards.
+to create, and nothing to configure afterward.
 
 Every screen is a browser, so the check-in desk can work from a tablet while the
 projector at the back is another tab, both reading the same event over the hall's
@@ -136,38 +135,37 @@ race day, and children's names and photographs stay on your own machine.
 The rules are also written down. When a parent asks why their child came fourth,
 [Reference](reference/index.md) has the answer in full.
 
-Trusty Track started as a Cub Scout Pinewood Derby program, and some of the
-others on this page did too — but here the words on screen are not fixed. A
-school, a club, a Space Derby, or a Raingutter Regatta can rename "Den",
-"Pack" and "Car" to their own, in any words at all, install-wide or per
-race; see
+Trusty Track started as a Cub Scout Pinewood Derby program, as did some of the
+others on this page, but here the words on screen are not fixed. A school, a
+club, a Space Derby, or a Raingutter Regatta can rename "Den", "Pack", and
+"Car" to any words they like, across Trusty Track or per race; see
 [the words on screen](reference/race-settings.md#the-words-on-screen).
-GrandPrix Race Manager already covers those same formats, with its own
-built-in vehicle names (car, truck, rocket, boat) — the difference here is
-that the words are free text rather than a fixed list, and the racing group
-and organization can be renamed alongside the vehicle.
+GrandPrix Race Manager already covers those same formats with built-in vehicle
+names (car, truck, rocket, boat). The difference here is that the words are
+free text rather than a fixed list, and you can rename the racing group and
+organization alongside the vehicle.
 
-If your pack is moving from GrandPrix Race Manager or DerbyNet, its database
-can be read directly — dens, car numbers and passed-inspection status all
-come across in one import from the roster's **Import from other racing
-software** button, rather than exporting to a spreadsheet (CSV) and remapping columns by
-hand. Both programs keep photographs as separate files outside the
-database, so those still need adding again afterwards. See
+If your pack is moving from GrandPrix Race Manager or DerbyNet, Trusty Track
+can read its database directly. Dens, car numbers, and passed-inspection
+status all come across in one import from the roster's **Import from other
+racing software** button, so you do not have to export to a spreadsheet (CSV)
+and remap columns by hand. Both programs keep photographs as separate files
+outside the database, so you still need to add those again afterward. See
 [Adding racers](race-setup.md#adding-racers).
 
 ## Sources
 
-- GrandPrix Race Manager — [product page](https://www.grandprix-software-central.com/gprm/)
+- GrandPrix Race Manager: [product page](https://www.grandprix-software-central.com/gprm/)
   and [shop](https://grandprix-software-central.com/index.php/shopping/category/70-grandprix-race-manager)
-- DerbyNet — [derbynet.org](https://derbynet.org/), the
+- DerbyNet: [derbynet.org](https://derbynet.org/), the
   [source](https://github.com/jeffpiazza/derbynet), the
   [playground](https://hosting.derbynet.org/playground.php), and the
   ["Assign Name" kiosk instructions](https://derbynet.org/builds/docs/Running%20a%20Race%20with%20DerbyNet.pdf)
   in its manual
-- Derby Magic — [race management](https://derbymagic.com/race-management/) and
+- Derby Magic: [race management](https://derbymagic.com/race-management/) and
   [pricing](https://derbymagic.com/pricing-guide/)
-- Derby Day! — [derbydaysoftware.com](http://www.derbydaysoftware.com/)
-- Derby Pulse — [derbypulse.com](https://derbypulse.com/)
+- Derby Day!: [derbydaysoftware.com](http://www.derbydaysoftware.com/)
+- Derby Pulse: [derbypulse.com](https://derbypulse.com/)
 
 *Pinewood Derby is a registered trademark of the Boy Scouts of America. Awana
 Grand Prix is a registered trademark of Awana Clubs International. Other names
