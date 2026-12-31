@@ -148,9 +148,27 @@ responder — when demo mode is on (there is no LAN to multicast onto),
 *opt-out*, unlike `TRUSTYTRACK_DEMO_MODE`/`TRUSTYTRACK_HTTP_ONLY`, since
 advertising is meant to work with no configuration on every platform), avahi
 already answers, this machine has no LAN address (`lan_addresses()` came
-back empty), or five numbered attempts all collided or failed outright.
-Every one of those is the existing "show an IP instead" fallback — exactly
-what stage 3 (below) leans on.
+back empty), every LAN interface failed to transmit mDNS packets, or five
+numbered attempts all collided or failed outright. Every one of those is the
+existing "show an IP instead" fallback — exactly what stage 3 (below) leans
+on.
+
+**Bind only to `lan_addresses()`, and watch for swallowed UDP send errors.**
+`AsyncZeroconf()` defaults to `InterfaceChoice.All`, which opens multicast
+sockets on VPN tunnels (like Tailscale's `utun*`, producing noisy
+`EHOSTUNREACH` warnings) and on loopback (`127.0.0.1`, which masks a blocked
+LAN interface when testing locally with `dns-sd`). Passing
+`interfaces=addresses` restricts `zeroconf` to the detected LAN addresses.
+Because `asyncio`'s `DatagramTransport.sendto()` swallows `OSError` (such as
+macOS 15+ Local Network privacy returning `EHOSTUNREACH`) and passes it to
+`zeroconf`'s `error_received()` logger rather than failing
+`async_register_service()`, `start()` attaches a temporary
+`_SocketErrorCapture` handler to the `zeroconf` logger during registration:
+if every LAN address logs an `OSError`, `start()` logs a warning (with a
+macOS Local Network settings hint on `EHOSTUNREACH`), closes `zeroconf`, and
+returns `None`. `packaging/trustytrack.spec` also declares
+`NSLocalNetworkUsageDescription` and `NSBonjourServices` in the macOS
+`Info.plist` so packaged builds explain the permission prompt.
 
 **The suite must never multicast on the real network.** `conftest.py`'s
 autouse `no_real_mdns` replaces the module-level `AsyncZeroconf` name

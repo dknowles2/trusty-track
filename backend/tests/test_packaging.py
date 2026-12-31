@@ -154,3 +154,21 @@ def test_run_server_disables_uvicorn_default_log_config():
     run_server = (PACKAGING / "run_server.py").read_text(encoding="utf-8")
 
     assert "log_config=None" in run_server
+
+
+def test_macos_bundle_declares_local_network_permission_and_bonjour_services(spec_text):
+    """macOS 15+ gates mDNS behind Local Network privacy; keep Info.plist in
+    step with the service types `backend/services/discovery.py` registers."""
+    from backend.services import discovery
+
+    assert "NSLocalNetworkUsageDescription" in spec_text
+    assert "NSBonjourServices" in spec_text
+    for service_type in (
+        discovery._SERVICE_TYPE,
+        discovery._HTTP_SERVICE_TYPE,
+        discovery._TRUSTYTRACK_SERVICE_TYPE,
+    ):
+        bonjour_name = service_type.removesuffix(".local.")
+        assert f"'{bonjour_name}'" in spec_text, (
+            f"{bonjour_name} is missing from NSBonjourServices in trustytrack.spec"
+        )
