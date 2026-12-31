@@ -529,9 +529,9 @@ jobs:
   # upload` inside the called workflow is exactly as re-runnable as the
   # installers' uploads are.
   #
-  # The whole build is tens of minutes under QEMU/binfmt emulation (see
-  # deploy/raspberry-pi/build.sh's own header); budget for that rather than
-  # treating a long run here as stuck.
+  # raspberry-pi-image.yml now builds natively on `ubuntu-24.04-arm` (~15
+  # minutes total including compression and the QEMU boot smoke test), down
+  # from ~38-45 minutes under x86_64 QEMU/binfmt emulation.
   # -------------------------------------------------------------------
   raspberry-pi:
     name: Raspberry Pi Image

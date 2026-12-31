@@ -39,6 +39,8 @@ TIMEZONE_DEFAULT="Etc/UTC"
 TARGET_HOSTNAME="trustytrack"
 
 # .img.xz, matching what the top-level issue asks for and what every other
-# release asset already ships compressed.
+# release asset already ships compressed. Level 6 (xz's default) avoids the
+# steep CPU cost of level 9 (~4m 49s on ubuntu-24.04-arm) for minimal size
+# difference on a ~500 MiB image.
 DEPLOY_COMPRESSION="xz"
-COMPRESSION_LEVEL="9"
+COMPRESSION_LEVEL="6"

@@ -133,9 +133,10 @@ if ! command -v qemu-img >/dev/null 2>&1; then
 	exit 1
 fi
 
-# Generous on purpose: this runs under TCG (no nested KVM on a hosted
-# runner), and first boot also generates a 4096-bit RSA TLS certificate
-# (scripts/pi-firstboot.sh) on an emulated CPU with no hardware RNG.
+# Generous on purpose: `-M raspi3b` always runs under TCG (it models Broadcom's
+# custom interrupt controller rather than an ARM GIC, so KVM is not supported
+# even on an arm64 host), and first boot also generates a 4096-bit RSA TLS
+# certificate (scripts/pi-firstboot.sh) on an emulated CPU with no hardware RNG.
 BOOT_TIMEOUT_SECONDS="${BOOT_TIMEOUT_SECONDS:-900}"
 QEMU_MEMORY_MB="${QEMU_MEMORY_MB:-1024}"
 HOST_HEALTH_PORT="${HOST_HEALTH_PORT:-18443}"

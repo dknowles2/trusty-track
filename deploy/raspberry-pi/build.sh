@@ -33,10 +33,9 @@
 # -------------------------------------------------------------------------
 # pi-gen's build-docker.sh needs --privileged (loop devices, bind mounts) and
 # a specific set of host tools (`depends` in the pi-gen repo); running it in
-# a container it builds for itself is what makes this reproducible on
-# anything with Docker and binfmt/QEMU, which is exactly what
-# release.yml's existing arm64 Docker job already sets up for the ordinary
-# container image — see docker/setup-qemu-action there.
+# a container it builds for itself makes this reproducible on arm64 hosts
+# natively (as on CI's ubuntu-24.04-arm runner) and on non-arm64 hosts with
+# Docker and binfmt/QEMU.
 #
 # Why the application source is bind-mounted rather than copied into the
 # pi-gen checkout
@@ -115,7 +114,14 @@ if [[ -n "${TRUSTYTRACK_VERSION:-}" ]]; then
 fi
 export PIGEN_DOCKER_OPTS
 
-info "Building (this runs the whole of stage0/1/2 under QEMU — tens of minutes)..."
+case "$(uname -m)" in
+aarch64 | arm64 | arm*)
+	info "Building natively on $(uname -m)..."
+	;;
+*)
+	info "Building (this runs the whole of stage0/1/2 under QEMU — tens of minutes)..."
+	;;
+esac
 cd "$WORK_DIR"
 ./build-docker.sh -c config
 
