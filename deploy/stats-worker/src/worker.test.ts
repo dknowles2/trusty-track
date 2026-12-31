@@ -309,4 +309,15 @@ describe('Worker HTTP handlers', () => {
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe('*');
     expect(await res.json()).toEqual({ error: 'Internal server error' });
   });
+
+  it('redirects GET / to the public dashboard', async () => {
+    const { db } = makeMockD1();
+    const res = await worker.fetch(
+      new Request('https://stats.trusty-track.com/'),
+      { DB: db },
+      ctx,
+    );
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Location')).toBe('https://trusty-track.com/stats/');
+  });
 });

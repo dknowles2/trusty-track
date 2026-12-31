@@ -164,6 +164,10 @@ export default {
         return new Response(null, { status: 204, headers: CORS_HEADERS });
       }
 
+      if (url.pathname === '/' && (request.method === 'GET' || request.method === 'HEAD')) {
+        return Response.redirect('https://trusty-track.com/stats/', 302);
+      }
+
       if (url.pathname === '/health' && request.method === 'GET') {
         return jsonResponse({ status: 'ok' });
       }
