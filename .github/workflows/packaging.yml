@@ -1,12 +1,21 @@
 name: Packaging
 
-# Only when the packaging actually changes. These are slow jobs on the two
-# expensive runners, and they would otherwise sit on every documentation PR.
+# Run only on pull requests to main that touch packaging or Python dependencies,
+# plus manual workflow_dispatch. These jobs use the two expensive runners, so
+# skipping unrelated PRs and post-merge pushes keeps CI fast and avoids double
+# runs.
 #
-# Before this existed, the desktop builds ran for the first time on a *tag* —
-# so a mistake in them was found by a release, or, in the Windows installer's
-# case, not found at all: it built cleanly for months while pointing every
-# shortcut it created at an executable no build produced.
+# - Python dependencies (pyproject.toml, uv.lock) stay in the filter because
+#   updates can break PyInstaller hidden imports or macOS codesigning.
+# - Frontend-only files (frontend/package.json, frontend/package-lock.json,
+#   .nvmrc) are excluded because ci.yml builds and tests frontend/dist on Linux,
+#   and desktop packaging only bundles those static files.
+# - No push-to-main trigger: Packaging is not a required status check in the
+#   main ruleset, so re-running after merge repeats the same builds.
+#
+# Before this workflow existed, desktop builds ran for the first time on a tag.
+# That hid mistakes until release time; the Windows installer built cleanly for
+# months while every shortcut pointed at an executable no build produced.
 on:
   pull_request:
     branches: [main]
@@ -14,19 +23,6 @@ on:
       - "packaging/**"
       - "pyproject.toml"
       - "uv.lock"
-      - ".nvmrc"
-      - "frontend/package.json"
-      - "frontend/package-lock.json"
-      - ".github/workflows/packaging.yml"
-  push:
-    branches: [main]
-    paths:
-      - "packaging/**"
-      - "pyproject.toml"
-      - "uv.lock"
-      - ".nvmrc"
-      - "frontend/package.json"
-      - "frontend/package-lock.json"
       - ".github/workflows/packaging.yml"
   workflow_dispatch:
 
