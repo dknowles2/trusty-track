@@ -128,3 +128,30 @@ def test_the_windows_version_step_runs_under_bash():
             "the Windows job's `Set version in version.py` step must declare "
             "`shell: bash`; PowerShell writes a version.py that is not Python"
         )
+
+
+@pytest.mark.parametrize("job_name", ["publish-site", "deploy-demo"])
+def test_site_and_demo_wait_for_release_publication(job_name: str):
+    """Do not update the public site or demo before `create-release` publishes.
+
+    If `publish-site` or `deploy-demo` depends only on `docker`, a slower or
+    failed desktop build leaves the live site documenting an unpublished
+    release (and any new `releases/latest/download/<asset>` link 404s).
+    """
+    workflow = yaml.safe_load(_release_workflow_text())
+    jobs = workflow["jobs"]
+
+    needs = jobs[job_name].get("needs", [])
+    if isinstance(needs, str):
+        needs = [needs]
+    assert "create-release" in needs, (
+        f"{job_name} must wait for `create-release` so the public site and "
+        "demo do not update before the GitHub Release and installers exist"
+    )
+
+    release_needs = jobs["create-release"].get("needs", [])
+    if isinstance(release_needs, str):
+        release_needs = [release_needs]
+    assert job_name not in release_needs, (
+        f"`create-release` must not depend on {job_name}"
+    )
