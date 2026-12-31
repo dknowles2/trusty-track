@@ -109,6 +109,22 @@ def test_every_refused_mutation_exists():
     )
 
 
+def test_every_refused_mutation_has_a_plain_english_label():
+    """Every mutation in `REFUSED_MUTATIONS` must have a matching entry in
+    `_REFUSAL_LABELS` so a demo refusal never falls back to a generic sentence
+    or raw camelCase mutation name.
+    """
+    missing = demo_policy.REFUSED_MUTATIONS - set(demo_policy._REFUSAL_LABELS)
+    stale = set(demo_policy._REFUSAL_LABELS) - demo_policy.REFUSED_MUTATIONS
+    assert not missing, (
+        f"REFUSED_MUTATIONS missing plain-English entries in _REFUSAL_LABELS: "
+        f"{sorted(missing)}"
+    )
+    assert not stale, (
+        f"_REFUSAL_LABELS has entries not in REFUSED_MUTATIONS: {sorted(stale)}"
+    )
+
+
 def test_the_demo_still_offers_the_race():
     """A demo that refused the interesting half would not be one. Deleting is
     part of what a visitor is here to try, and the reset undoes it."""
