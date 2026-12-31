@@ -67,7 +67,7 @@ test('Free Race setup fits a 390px phone without scrolling sideways or burying S
 
     // The primary button sits at the bottom, inside the viewport, and is
     // genuinely full width — not merely "wider than it was".
-    const startBtn = page.getByRole('button', { name: /Start (Free Race|Anonymous) Heat/i });
+    const startBtn = page.getByRole('button', { name: /Start (Free Race|Open Track) Heat/i });
     const startBox = await startBtn.boundingBox();
     const panelBox = await page.locator('.free-race-panel').boundingBox();
     expect(startBox).not.toBeNull();

@@ -691,7 +691,7 @@ export default function RaceControl() {
             setRoundSummary(null); // Clear any summary
         } catch (error) {
             console.error("Failed to clear results for re-run", error);
-            showToast(errorText(error, "Failed to reset heat on server."), "error");
+            showToast(errorText(error, "Could not reset the heat. Please try again."), "error");
             return;
         }
     }
@@ -802,10 +802,10 @@ export default function RaceControl() {
       const result = await pinRoundFieldMutation({ raceId: id, roundId, racerIds });
       if (result.error) throw result.error;
       reExecute({ requestPolicy: 'network-only' });
-      showToast('Line-up saved.', 'success');
+      showToast('Lineup saved.', 'success');
     } catch (e: unknown) {
       console.error('Failed to pin round field', e);
-      showAlert(errorText(e, 'The line-up could not be saved.'), 'Error');
+      showAlert(errorText(e, 'The lineup could not be saved.'), 'Error');
     }
   }, [pinRoundFieldMutation, id, reExecute, showToast, showAlert]);
 
@@ -816,7 +816,7 @@ export default function RaceControl() {
   // `handleDeleteRound`/`handleDeleteHeat` hold their own confirms to.
   const handleUnpinRoundField = useCallback(async (roundId: number) => {
     const confirmed = await showConfirm(
-      "Let the standings choose this round's line-up again? The hand-picked field will be replaced.",
+      "Let the standings choose this round's lineup again? Your hand-picked lineup will be replaced.",
       'Use the standings',
       'Use standings'
     );
@@ -825,10 +825,10 @@ export default function RaceControl() {
       const result = await unpinRoundFieldMutation({ raceId: id, roundId });
       if (result.error) throw result.error;
       reExecute({ requestPolicy: 'network-only' });
-      showToast('Line-up handed back to the standings.', 'success');
+      showToast('Lineup returned to the standings.', 'success');
     } catch (e: unknown) {
       console.error('Failed to unpin round field', e);
-      showAlert(errorText(e, 'The line-up could not be reverted.'), 'Error');
+      showAlert(errorText(e, 'The lineup could not be returned to the standings.'), 'Error');
     }
   }, [unpinRoundFieldMutation, id, reExecute, showToast, showAlert, showConfirm]);
 
@@ -1449,7 +1449,7 @@ export default function RaceControl() {
                                 }}
                             >
                                 <Icon path={isSkipped && !timed ? mdiPlay : mdiRefresh} size={0.6} />
-                                {isSkipped && !timed ? 'Run' : 'Re-Run'}
+                                {isSkipped && !timed ? 'Run' : 'Re-run'}
                             </button>
                           </div>
                         </div>

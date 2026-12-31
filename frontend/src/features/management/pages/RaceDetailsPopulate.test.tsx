@@ -113,7 +113,7 @@ describe('RaceDetails Populate', () => {
         await user.click(arrowBtn);
 
         // 2. Click Populate button
-        const populateBtn = screen.getByText(/Populate Test Data/i);
+        const populateBtn = screen.getByText(/Add Sample Racers/i);
         await user.click(populateBtn);
 
         // 3. Verify Modal Open
@@ -178,7 +178,7 @@ describe('RaceDetails Populate', () => {
 
         // Open dropdown and click
         await user.click(document.querySelector('.split-btn-arrow')!);
-        await user.click(screen.getByText(/Populate Test Data/i));
+        await user.click(screen.getByText(/Add Sample Racers/i));
 
         // Enter invalid input
         const input = screen.getByLabelText('Number of Racers:');
@@ -189,7 +189,7 @@ describe('RaceDetails Populate', () => {
         await user.click(screen.getByText('Generate'));
 
         // Verify alert
-        expect(mockShowAlert).toHaveBeenCalledWith("Please enter a valid count > 0", "Invalid Input");
+        expect(mockShowAlert).toHaveBeenCalledWith("Enter a number greater than 0.", "Invalid Input");
         expect(genericMutationMock).not.toHaveBeenCalled();
     });
 
@@ -239,7 +239,7 @@ describe('RaceDetails Populate', () => {
         await waitFor(() => screen.getByTestId('race-summary-line'));
 
         await user.click(document.querySelector('.split-btn-arrow')!);
-        await user.click(screen.getByText(/Populate Test Data/i));
+        await user.click(screen.getByText(/Add Sample Racers/i));
         await user.click(screen.getByText('Generate'));
 
         await waitFor(() => {

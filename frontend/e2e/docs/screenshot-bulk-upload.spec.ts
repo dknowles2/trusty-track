@@ -127,7 +127,7 @@ test('screenshot bulk photo upload modal', async ({ page }) => {
 
     // Populate test data so we have racers
     await page.locator('.split-btn-arrow').click();
-    await page.getByText(/Populate Test Data/i).click();
+    await page.getByText(/Add Sample Racers/i).click();
     await page.getByRole('button', { name: 'Generate', exact: true }).click();
     await page.waitForResponse(response => response.url().includes('graphql') && response.status() === 200, { timeout: 30000 });
     await page.waitForTimeout(1000);
@@ -266,7 +266,7 @@ test('screenshot bulk photo upload modal', async ({ page }) => {
     // ── Screenshot 6: modal with 2 photos assigned, Apply button active ─────
     // The caption's claims: two of the three uploaded photos are assigned,
     // and Apply is enabled rather than greyed out.
-    await expect(page.getByText('2 of 3 uploaded photo(s) assigned')).toBeVisible();
+    await expect(page.getByText('2 of 3 uploaded photos assigned')).toBeVisible();
     await expect(page.getByRole('button', { name: /^Apply 2 Assignment/ })).toBeEnabled();
     await page.screenshot({
         path: path.join(SCREENSHOT_DIR, '24-bulk-upload-assigned.png'),

@@ -319,7 +319,10 @@ async def test_read_loop_oserror_transitions_to_fault():
         await asyncio.sleep(0.1)
 
         assert mgr._state is TimerState.FAULT
-        assert mgr._last_error is not None and "USB unplugged" in mgr._last_error
+        assert (
+            mgr._last_error is not None
+            and "Lost connection to the timer USB port" in mgr._last_error
+        )
         await mgr.stop()
 
 
@@ -1081,7 +1084,7 @@ async def test_send_commands_write_error_faults_prepare_heat_and_fails_remote_st
     mgr._state = TimerState.ARMED
     err = await mgr.release_start_gate()
     assert err is not None
-    assert "Failed" in err
+    assert "Could not release the starting gate" in err
     await mgr.stop()
 
 
@@ -1472,7 +1475,7 @@ async def test_unprobeable_profile_reaches_idle_and_autodetect_reports_clearly()
     res = await mgr.autodetect([NEWBOLD])
     assert res is None
     assert mgr.status().last_error is not None
-    assert "cannot be auto-detected" in mgr.status().last_error
+    assert "cannot be detected automatically" in mgr.status().last_error
     await mgr.stop()
 
 
@@ -2861,7 +2864,7 @@ async def test_autodetect_exception_revives_watchdog_task(monkeypatch):
 
     assert mgr._state is TimerState.DISCONNECTED
     assert mgr._last_error is not None
-    assert "Auto-detection failed" in mgr._last_error
+    assert "Could not detect the timer automatically" in mgr._last_error
     assert mgr._watchdog_task is not None
     assert not mgr._watchdog_task.done()
     await mgr.stop()

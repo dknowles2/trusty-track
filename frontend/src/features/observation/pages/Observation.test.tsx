@@ -387,7 +387,7 @@ describe('Observation Page', () => {
         );
 
         // Switch to Timing Stats tab
-        const timingTab = screen.getByText('Timing Stats');
+        const timingTab = screen.getByText("Last Heat's Times");
         timingTab.click();
 
         await waitFor(() => {
@@ -423,7 +423,7 @@ describe('Observation Page', () => {
             </MemoryRouter>
         );
 
-        const timingTab = screen.getByText('Timing Stats');
+        const timingTab = screen.getByText("Last Heat's Times");
         timingTab.click();
 
         await waitFor(() => {
@@ -875,7 +875,7 @@ describe('Observation Page', () => {
                 </MemoryRouter>
             );
 
-            screen.getByText('Timing Stats').click();
+            screen.getByText("Last Heat's Times").click();
 
             await waitFor(() => {
                 expect(screen.getByText('3.200s')).toBeInTheDocument();
@@ -903,7 +903,7 @@ describe('Observation Page', () => {
                 </MemoryRouter>
             );
 
-            screen.getByText('Timing Stats').click();
+            screen.getByText("Last Heat's Times").click();
 
             await waitFor(() => {
                 expect(screen.getByText('3.200s')).toBeInTheDocument();

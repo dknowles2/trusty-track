@@ -46,14 +46,14 @@ awards. What it will not do:
 - **accept a photograph.** Uploads are refused outright, which keeps the demo
   from holding a picture of somebody's child. Every photo control — the racer
   form's file picker, camera and Rotate/Recrop, the roster's Upload Photos,
-  Populate Test Data's own photo checkboxes — shows as disabled, with a title
+  Add Sample Racers' own photo checkboxes — shows as disabled, with a title
   saying why, rather than letting you pick a file only to be refused
   afterwards;
 - **import a roster, or create a practice race.** These make rows in bulk with
   no credential, on an instance other people are looking at;
 - **download or restore a backup**, or connect a timer over the browser.
 
-**Populate Test Data is allowed, capped at 40 racers a call** (and always
+**Add Sample Racers is allowed, capped at 40 racers a call** (and always
 without photos, for the same disk-write reason uploads are refused) — filling
 a race with test racers is the single most natural thing to try, and a
 visitor who creates their own race would otherwise have no way to fill it.

@@ -840,7 +840,7 @@ describe('ScheduleManagement', () => {
         </AlertProvider>
       </MemoryRouter>
     );
-    expect(screen.getByTestId('stale-field-badge-7')).toHaveTextContent('Line-up out of date');
+    expect(screen.getByTestId('stale-field-badge-7')).toHaveTextContent('Lineup out of date');
   });
 
   it('shows no staleness badge without the flag', () => {
@@ -1581,7 +1581,7 @@ describe('ScheduleManagement', () => {
       const onPinRoundField = vi.fn().mockResolvedValue(undefined);
       renderSchedule({ handPickRoundId: 7, onPinRoundField });
 
-      expect(screen.getByText("Pick Finals's line-up")).toBeInTheDocument();
+      expect(screen.getByText("Pick Finals's lineup")).toBeInTheDocument();
       // Alice and Bob are the standings' own suggestion (isAdvancing) —
       // Carol, ranked third of two slots, is not.
       expect(screen.getAllByRole('combobox')).toHaveLength(2);
@@ -1589,7 +1589,7 @@ describe('ScheduleManagement', () => {
         screen.getByText(/The standings currently suggest the top 2 from the whole pack\./)
       ).toBeInTheDocument();
 
-      fireEvent.click(screen.getByText('Save line-up'));
+      fireEvent.click(screen.getByText('Save lineup'));
       await waitFor(() => expect(onPinRoundField).toHaveBeenCalledWith(7, [1, 2]));
     });
 
@@ -1883,7 +1883,7 @@ describe('the district round-plan prefill on the round wizard (#1076 stage 3)', 
 
   it('opens the round wizard pre-filled for By Rank / Each Rank once the race is a district derby', () => {
     renderEmptySchedule(districtWords);
-    fireEvent.click(screen.getByText('Start Round Creation Wizard'));
+    fireEvent.click(screen.getByText('Start Race Schedule Wizard'));
 
     expect(screen.getByLabelText(/By Rank/)).toBeChecked();
     expect(screen.getByLabelText(/All District/)).not.toBeChecked();
@@ -1893,7 +1893,7 @@ describe('the district round-plan prefill on the round wizard (#1076 stage 3)', 
     // No `TerminologyProvider` — the default Pack/Den words, same as an
     // ordinary pack derby.
     renderEmptySchedule();
-    fireEvent.click(screen.getByText('Start Round Creation Wizard'));
+    fireEvent.click(screen.getByText('Start Race Schedule Wizard'));
 
     expect(screen.getByLabelText(/All Pack/)).toBeChecked();
     expect(screen.queryByLabelText(/By Den/)).not.toBeChecked();
@@ -1904,7 +1904,7 @@ describe('the district round-plan prefill on the round wizard (#1076 stage 3)', 
       ...districtWords,
       organizationSingular: 'Council',
     });
-    fireEvent.click(screen.getByText('Start Round Creation Wizard'));
+    fireEvent.click(screen.getByText('Start Race Schedule Wizard'));
 
     expect(screen.getByLabelText(/All Council/)).toBeChecked();
   });

@@ -760,7 +760,7 @@ export default function DisplaysPanel({ raceId, onDisplaysChange }: DisplaysPane
                             filling the screen between heats. */}
                         {viewHasStandingsTickerToggle(display.view) && (
                             <select
-                                aria-label={`Whether ${display.name} shows the standings ticker`}
+                                aria-label={`Whether ${display.name} shows the top-5 standings bar`}
                                 value={display.showStandingsTicker ? 'ON' : 'OFF'}
                                 disabled={!isOperator}
                                 title={operatorTitle}
@@ -773,7 +773,7 @@ export default function DisplaysPanel({ raceId, onDisplaysChange }: DisplaysPane
                                 }
                                 style={{ padding: '0.35rem 0.5rem', borderRadius: '8px', border: '1px solid var(--input-border-color)' }}
                             >
-                                <option value="ON">With standings ticker</option>
+                                <option value="ON">With top-5 standings bar</option>
                                 <option value="OFF">Heat only</option>
                             </select>
                         )}

@@ -185,7 +185,7 @@ _The timeline, newest first. Each line carries the time, what was done, and whic
 **Six filter buttons narrow the timeline to one subject** — Results, Schedule,
 Roster & check-in, Awards & voting, Displays & room, Setup & system — all
 selected by default, so nothing is hidden until you turn one off. A
-**Noteworthy only** checkbox beside them shows only major changes and
+**Important changes only** checkbox beside them shows only major changes and
 blocked actions, making it faster to scan for what went wrong. Filters search
 the entire log, so **Load older entries** keeps loading matching rows.
 
@@ -216,10 +216,10 @@ survives a race deletion — are in
 ## Streaming your event with OBS Studio
 
 If you want to stream the event for family who cannot be there, Trusty Track
-has a display view built for it: **Broadcast overlay**, a transparent graphic
+has a display view built for it: **Livestream overlay**, a transparent graphic
 that your streaming software overlays on top of your camera feed — a banner
-along the bottom naming the current heat and its line-up, a compact standings
-ticker, and a banner that reveals each heat's result. What it shows is
+along the bottom naming the current heat and its lineup, a compact top-5 standings
+bar, and a banner that reveals each heat's result. What it shows is
 covered in full at
 [Audience display views](reference/displays.md#broadcast-overlay); this is
 how to put it on your stream.
@@ -251,9 +251,9 @@ Track.** A Browser Source is a display, the same as a screen taped to a
 wall — it can be watched, not driven — so it needs no PIN, and
 Trusty Track has no idea it is being streamed anywhere at all.
 
-**Turning the standings ticker off, or choosing which page it opens,
+**Turning the top-5 standings bar off, or choosing which page it opens,
 without touching OBS again.** Once the source is added, the overlay shows
 up in **Displays** the same as any other screen — find it in
 the list (it will have picked its own name, like every display does) and
-use its row to switch the ticker on or off. You never need to re-enter the
+use its row to switch the standings bar on or off. You never need to re-enter the
 URL in OBS for this; the running Browser Source picks up the change live.

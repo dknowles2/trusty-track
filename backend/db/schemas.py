@@ -300,7 +300,8 @@ def _reject_url_uploadimage_did_not_produce(
         else:
             subject = "the car's photo"
         raise ValueError(
-            f"{subject} must be a path returned by uploadImage, not an external URL"
+            f"{subject} must be uploaded through Trusty Track, not linked from "
+            "an external website."
         )
     return value
 
@@ -430,7 +431,7 @@ class AwardCopyCreate(BaseModel):
     @classmethod
     def place_is_one_based(cls, value: int | None) -> int | None:
         if value is not None and value < 1:
-            raise ValueError("place is 1-based; the winner is 1")
+            raise ValueError("Place must be 1 or higher (1 is first place).")
         return value
 
 
@@ -751,7 +752,7 @@ class AwardBase(BaseModel):
         number arrives.
         """
         if value is not None and value < 1:
-            raise ValueError("place is 1-based; the winner is 1")
+            raise ValueError("Place must be 1 or higher (1 is first place).")
         return value
 
 
@@ -776,5 +777,5 @@ class AwardUpdate(BaseModel):
     @classmethod
     def place_is_one_based(cls, value: int | None) -> int | None:
         if value is not None and value < 1:
-            raise ValueError("place is 1-based; the winner is 1")
+            raise ValueError("Place must be 1 or higher (1 is first place).")
         return value

@@ -43,7 +43,7 @@ count once everyone has run at least one heat.
 | **Min** | Their single fastest time |
 | **Avg** | Average across the heats they ran. A car that never finished a heat counts 9.999 s for it. Note this table counts **every** heat, where the standings cover the qualifying rounds only |
 | **Max** | Their single slowest time |
-| **Std Dev** | Standard Deviation — how consistent their times were (for example, `0.012` means very consistent; `0.180` means times varied more from heat to heat). Shows "—" until a racer has two heats |
+| **Consistency** | Standard Deviation — how consistent their times were (for example, `0.012` means very consistent; `0.180` means times varied more from heat to heat). Shows "—" until a racer has two heats |
 
 ### Top moments
 
@@ -93,7 +93,7 @@ not just today's. The rules:
   the only kind you can edit or remove.
 - **Breaking the record is announced** on the
   [audience displays](displays.md) — a banner in the theme's accent color on
-  the **Projector** results overlay, **Last heat's times**, and **Broadcast
+  the **Projector** results overlay, **Last heat's times**, and **Livestream
   overlay**. It only appears for a run that beats the record **as it stood
   before today's race** (earlier races on the track plus any hand-entered
   records). A first event with no history celebrates nothing, tying the
@@ -122,7 +122,7 @@ position in the overall running order across the whole race (most useful when
 
 One row per racer, with the same numbers as the per-racer table.
 
-`Car #, First Name, Last Name, Den, Heats, Min (s), Avg (s), Max (s), Std Dev`
+`Car #, First Name, Last Name, Den, Heats, Min (s), Avg (s), Max (s), Consistency`
 
 ### Standings (Standings page)
 

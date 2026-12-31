@@ -67,9 +67,9 @@ class TestPlace:
         # `standings[place - 1]` with a place of 0 indexes from the end and
         # hands the trophy to the *slowest* car, so this is caught at
         # construction rather than at resolution.
-        with pytest.raises(ValueError, match="1-based"):
+        with pytest.raises(ValueError, match="1 or higher"):
             SpeedRule(source=ALL, place=0)
-        with pytest.raises(ValueError, match="1-based"):
+        with pytest.raises(ValueError, match="1 or higher"):
             SpeedRule(source=ALL, place=-1)
 
 

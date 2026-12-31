@@ -553,7 +553,7 @@ describe('copying the round plan (#1088)', () => {
 
         await next();
         expect(screen.getByTestId('setup-round-plan-summary')).toHaveTextContent(
-            'Rounds: 1 qualifying (General, 2 runs per lane) → Finals (top 3) — from *Last Year*',
+            'Rounds: 1 qualifying (General, 2 runs per lane) → Finals (top 3) — from Last Year',
         );
         const checkbox = screen.getByRole('checkbox', { name: 'Copy the rounds too' });
         expect(checkbox).toBeChecked();

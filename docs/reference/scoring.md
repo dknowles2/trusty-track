@@ -31,7 +31,7 @@ fastest average wins.
 Each car's score is its **finishing places added up** — 1st is 1 point, 2nd
 is 2 — and the lowest total wins. Points exist for racing without a timer:
 somebody at the finish line calls the order and types it straight into
-Override/Edit on the Race screen. See
+Enter Results/Edit on the Race screen. See
 [Race and Track Settings](race-settings.md#no-timer) for setting a track up
 with no timer at all, which makes entering results by hand the main button on
 each heat.
@@ -54,7 +54,7 @@ reward:
 - A round where some cars ended up racing **fewer times than others** — a
   lane died mid-round, or a racer arrived late — is
   [set aside](#rounds-that-are-set-aside) from the standings entirely.
-- A lane left blank in Override has **no place** and is not counted — it is
+- A lane left blank in Enter Results has **no place** and is not counted — it is
   treated as an unfinished entry, not a result.
 - A typed-in place must make sense: **1 or higher**, no higher than the
   number of cars in the heat, and not reused for two cars unless their recorded
@@ -217,7 +217,7 @@ stops applying. Nothing is deleted, and you can start a fresh run-off for the
 current standings.
 
 Recording a run-off updates any [championship round](championship-rounds.md)
-whose line-up was drawn from those standings, the same as a corrected time:
+whose lineup was drawn from those standings, the same as a corrected time:
 an unraced final fills in with the run-off's winner, and one that already
 filled in with the other car updates to the winner. See
 [When a time is corrected](championship-rounds.md#when-a-time-is-corrected).

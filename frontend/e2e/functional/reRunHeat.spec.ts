@@ -32,7 +32,7 @@ test('re-running an earlier heat sends On Deck to the next unfinished one, on bo
     // caller `handleRunHeat` has to reach besides the Race tab's Re-Run.
     await page.goto(`/race/${raceId}/control/schedule`);
     const heat2Row = page.getByRole('row').filter({ hasText: 'Heat 2' });
-    await heat2Row.getByRole('button', { name: 'Re-Run' }).click();
+    await heat2Row.getByRole('button', { name: 'Re-run' }).click();
     const confirmDialog = page.getByRole('dialog', { name: 'Re-run Heat' });
     await expect(confirmDialog).toBeVisible();
     await confirmDialog.getByRole('button', { name: 'Re-run' }).click();
@@ -81,10 +81,10 @@ test('Re-Run asks first: Cancel leaves the result on the server, confirming clea
 
     await page.goto(`/race/${raceId}/control/schedule`);
     const heat1Row = page.getByRole('row').filter({ hasText: 'Heat 1' });
-    await expect(heat1Row.getByRole('button', { name: 'Re-Run' })).toBeVisible();
+    await expect(heat1Row.getByRole('button', { name: 'Re-run' })).toBeVisible();
 
     // Cancel: the dialog closes, and nothing was sent to the server.
-    await heat1Row.getByRole('button', { name: 'Re-Run' }).click();
+    await heat1Row.getByRole('button', { name: 'Re-run' }).click();
     const dialog = page.getByRole('dialog', { name: 'Re-run Heat' });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -94,7 +94,7 @@ test('Re-Run asks first: Cancel leaves the result on the server, confirming clea
     // still-warm state, so the times shown are only there if the mutation
     // never ran.
     await page.reload();
-    await expect(page.getByRole('row').filter({ hasText: 'Heat 1' }).getByRole('button', { name: 'Re-Run' })).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: 'Heat 1' }).getByRole('button', { name: 'Re-run' })).toBeVisible();
     const stillRecorded = (await readHeats(page, raceId)).find((h) => h.heatNumber === 1)!;
     expect(stillRecorded.lanes.some((l) => l.time !== null)).toBe(true);
 
@@ -102,7 +102,7 @@ test('Re-Run asks first: Cancel leaves the result on the server, confirming clea
     // Confirming also does what Run does (#1295) — it takes the operator
     // straight to the Race tab with heat 1 up, rather than leaving them on
     // this row to notice for themselves that it now reads "Run".
-    await page.getByRole('row').filter({ hasText: 'Heat 1' }).getByRole('button', { name: 'Re-Run' }).click();
+    await page.getByRole('row').filter({ hasText: 'Heat 1' }).getByRole('button', { name: 'Re-run' }).click();
     await page.getByRole('dialog', { name: 'Re-run Heat' }).getByRole('button', { name: 'Re-run' }).click();
     await expect(page.getByRole('dialog', { name: 'Re-run Heat' })).toBeHidden();
     await expect(page).toHaveURL(new RegExp(`/race/${raceId}/control/race$`));

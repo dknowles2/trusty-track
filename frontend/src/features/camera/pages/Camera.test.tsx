@@ -107,7 +107,7 @@ describe('the demo gate', () => {
     it('refuses outright on the demo, with no camera controls', () => {
         mockConfig(true);
         renderCamera();
-        expect(screen.getByText(/Cameras are off on the public demo/)).toBeInTheDocument();
+        expect(screen.getByText(/Cameras are turned off in the public demo/)).toBeInTheDocument();
         expect(screen.queryByTestId('camera-status-line')).toBeNull();
     });
 });
@@ -209,7 +209,7 @@ describe('browser support gating', () => {
         vi.stubGlobal('MediaStreamTrackProcessor', class {});
         Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true });
         renderCamera();
-        expect(screen.getByText(/plain HTTP/)).toBeInTheDocument();
+        expect(screen.getByText(/unsecured \(HTTP\) connection/)).toBeInTheDocument();
         Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
     });
 

@@ -98,7 +98,14 @@ const RING_CAPACITY_MS = 10_000;
 const PING_INTERVAL_MS = 8000;
 const MAX_RTT_SAMPLES = 8;
 
-type UploadStatus = 'idle' | 'recording' | 'uploading' | 'uploaded' | 'discarded' | 'error';
+type UploadStatus =
+  | 'idle'
+  | 'recording'
+  | 'uploading'
+  | 'uploaded'
+  | 'discarded'
+  | 'camera_error'
+  | 'upload_error';
 
 function secondsAgo(fromMs: number | null, nowMs: number): string | null {
   if (fromMs === null) return null;
@@ -363,7 +370,7 @@ export default function Camera() {
         videoTrackInfoRef.current = captureHandle.track;
         if (!cancelled) setStatus('recording');
       } catch {
-        if (!cancelled) setStatus('error');
+        if (!cancelled) setStatus('camera_error');
       }
     })();
 
@@ -399,7 +406,7 @@ export default function Camera() {
         try {
           response = await attempt();
         } catch {
-          setStatus('error');
+          setStatus('upload_error');
           return;
         }
       }
@@ -417,11 +424,11 @@ export default function Camera() {
         try {
           response = await attempt();
         } catch {
-          setStatus('error');
+          setStatus('upload_error');
           return;
         }
         if (!response.ok) {
-          setStatus('error');
+          setStatus('upload_error');
           return;
         }
       }
@@ -543,8 +550,7 @@ export default function Camera() {
       <div className="container" style={{ padding: '20px', maxWidth: '640px' }}>
         <h1>Camera</h1>
         <p style={{ color: 'var(--text-muted-color)' }}>
-          Cameras are off on the public demo — a clip upload writes a file to disk with no
-          credential attached, the same reason photo uploads are refused here.
+          Cameras are turned off in the public demo because video uploads are disabled here.
         </p>
       </div>
     );
@@ -577,7 +583,8 @@ export default function Camera() {
     uploading: 'uploading…',
     uploaded: 'uploaded',
     discarded: 'discarded (the result changed before the clip finished uploading)',
-    error: 'upload failed — will try again on the next result',
+    camera_error: 'could not start camera — check browser camera permission',
+    upload_error: 'could not save replay — will try again after the next heat',
   };
   const statusWord = STATUS_WORD[status];
 
@@ -587,9 +594,9 @@ export default function Camera() {
   // genuinely has no track yet (`Race.trackId` is nullable).
   const statusLine = trackId
     ? `Listening to ${selectedTrack?.name ?? 'this track'}'s timer` +
-      (fake ? '' : ` · buffer ${ringSpanSec}s`) +
+      (fake ? '' : ` · recording last ${ringSpanSec}s`) +
       (lastClipText ? ` · last clip ${lastClipText}` : '') +
-      (timerTypeNone ? ' · no electronic timer — cutting a fixed clip around each result' : '') +
+      (timerTypeNone ? ' · no electronic timer — saving a short clip around each result' : '') +
       (statusWord ? ` · ${statusWord}` : '')
     : raceTrackId
       ? 'Connecting to this race’s track…'

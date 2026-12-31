@@ -45,7 +45,7 @@ class DisplayMutations:
         current one" rider shape as `show_standings_ticker` above.
         """
         if cycle_seconds is not None and cycle_seconds < 1:
-            raise ValueError("cycle_seconds must be at least 1")
+            raise ValueError("Display rotation interval must be at least 1 second.")
         display = displays_service.registry.assign(
             display_id,
             view,
@@ -117,7 +117,7 @@ class DisplayMutations:
         if delta == 0:
             # A step of nowhere still bumps the counter, so every screen would
             # obey a command that means nothing.
-            raise ValueError("A ceremony step must move forwards or backwards.")
+            raise ValueError("A ceremony step must move forward or backward.")
         display = displays_service.registry.advance(display_id, delta)
         if display is None:
             return None
@@ -236,7 +236,7 @@ class DisplayMutations:
         version.
         """
         if cycle_seconds is not None and cycle_seconds < 1:
-            raise ValueError("cycle_seconds must be at least 1")
+            raise ValueError("Display rotation interval must be at least 1 second.")
         db = info.context["db"]
         scene_row = crud.get_scene(db, scene_id)
         if scene_row is None:

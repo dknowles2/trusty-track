@@ -362,7 +362,7 @@ export function validate(
   if (mapping.firstName === UNMAPPED || mapping.lastName === UNMAPPED) {
     problems.push({
       line: 0,
-      message: 'First Name and Last Name have to be mapped — a racer needs both.',
+      message: 'Match columns for First Name and Last Name — a racer needs both.',
     });
     return problems;
   }

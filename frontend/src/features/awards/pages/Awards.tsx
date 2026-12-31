@@ -193,7 +193,7 @@ export default function Awards() {
   // award judged-only again must not strand the toggle stuck on.
   const anyVotable = awards.some((award) => award.votable);
   const votingBlockedTitle =
-    'No award is open to votes — turn on Let people vote on a judged award first.';
+    'No award is open to votes — turn on "Let people vote for this" on a judged award first.';
   const votingDisabled = operatorDisabled || (!votingOpen && !anyVotable);
   const votingTitle = operatorTitle ?? (!votingOpen && !anyVotable ? votingBlockedTitle : undefined);
   // The ballot shows every car's photo (or a gray placeholder where there is
@@ -204,7 +204,7 @@ export default function Awards() {
     (racer: { carImageUrl?: string | null }) => !racer.carImageUrl,
   ).length;
 
-  if (!raceId || isNaN(id)) return <div>Invalid Race ID</div>;
+  if (!raceId || isNaN(id)) return <div>Race not found.</div>;
 
   const asInput = (draft: AwardDraft) => ({
     name: draft.name,

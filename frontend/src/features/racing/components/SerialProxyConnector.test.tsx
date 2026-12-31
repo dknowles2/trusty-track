@@ -103,7 +103,7 @@ describe('SerialProxyConnector, `inline` (Timer check\'s action row, #1299)', ()
         const badge = container.querySelector('.proxy-connector-status.connected');
         expect(badge).not.toBeNull();
         expect(badge?.className).toBe('proxy-connector-status connected proxy-connector-status--inline');
-        expect(screen.getByText('Hardware Timer Proxy Active')).toBeInTheDocument();
+        expect(screen.getByText('USB Timer Connected')).toBeInTheDocument();
     });
 
     it('carries the inline modifier on the unsupported notice too', () => {

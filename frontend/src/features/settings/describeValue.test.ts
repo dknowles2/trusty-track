@@ -15,8 +15,8 @@ describe('describeValue', () => {
         ['printables_theme', 'newsprint', 'Newsprint'],
         ['name_display', 'LAST_INITIAL', 'First name and last initial'],
         ['name_display', 'FULL', 'Full name'],
-        ['timer_type', 'AUTO_DETECT_BACKEND', 'Plugged into this machine'],
-        ['timer_type', 'FAKE', 'Fake Timer (Manual Control)'],
+        ['timer_type', 'AUTO_DETECT_BACKEND', 'USB timer plugged into the Trusty Track computer'],
+        ['timer_type', 'FAKE', 'Fake Timer (Simulated — for practice)'],
     ])('maps %s: %s to %s', (field, value, expected) => {
         expect(describeValue(field, value)).toBe(expected);
     });

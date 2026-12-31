@@ -104,7 +104,7 @@ test('screenshot a district derby', async ({ page }) => {
     const raceName = attemptName('District Derby Screenshot');
     await expect(page.getByLabel('Event Name')).toBeVisible();
     await page.getByLabel('Event Name').fill(raceName);
-    await page.getByLabel('Championship Trophies').fill('2');
+    await page.getByLabel('Championship Finalists').fill('2');
     await page.getByRole('button', { name: 'Create Race' }).click();
     await page.waitForURL(/\/race\/\d+$/);
     const raceId = Number(page.url().match(/\/race\/(\d+)/)![1]);
@@ -182,7 +182,7 @@ test('screenshot a district derby', async ({ page }) => {
     // for every step, so the dialog's accessible name is that title
     // regardless of which step is showing. ---
     await page.goto(`/race/${raceId}/control/schedule`);
-    await page.getByRole('button', { name: 'Start Round Creation Wizard' }).click();
+    await page.getByRole('button', { name: 'Start Race Schedule Wizard' }).click();
     const roundWizardDialog = page.getByRole('dialog', { name: 'Race Schedule Wizard' });
     await expect(page.getByLabel(/By Rank/)).toBeChecked();
     await page.getByRole('button', { name: 'Next' }).click();

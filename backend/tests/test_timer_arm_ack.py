@@ -108,7 +108,7 @@ async def test_a_dropped_arm_ack_is_noticed(monkeypatch):
     assert manager._state is TimerState.FAULT
     assert manager._active_heat_id is None
     assert manager._last_error is not None
-    assert "arm" in manager._last_error.lower()
+    assert "confirm it was ready" in manager._last_error.lower()
 
     await manager.stop()
 
@@ -288,7 +288,7 @@ async def test_reconnect_rearm_starts_arm_ack_watch_and_faults_on_dropped_ack(
     assert manager._state is TimerState.FAULT
     assert manager._active_heat_id is None
     assert manager._last_error is not None
-    assert "arm" in manager._last_error.lower()
+    assert "confirm it was ready" in manager._last_error.lower()
 
     await manager.stop()
 

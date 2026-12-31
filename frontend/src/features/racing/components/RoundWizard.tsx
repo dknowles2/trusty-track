@@ -703,7 +703,7 @@ export const RoundWizard: React.FC<RoundWizardProps> = ({
                       trophies, which a slowest race does not do. */}
                   {!round.fromBottom && (
                     <div style={{ fontSize: '0.75rem', color: 'var(--wizard-text-muted-color)', fontStyle: 'italic', marginTop: '0.5rem' }}>
-                      Minimum pick count ({championshipTrophies}) enforced by trophy config.
+                      Minimum pick count ({championshipTrophies}) matches your championship trophy setting.
                     </div>
                   )}
 
@@ -724,9 +724,9 @@ export const RoundWizard: React.FC<RoundWizardProps> = ({
                       <span>
                         <span style={{ fontWeight: 'bold', fontSize: '0.9rem' }}>Also give one overall trophy</span>
                         <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: 'var(--wizard-text-muted-color)' }}>
-                          Besides a champion for each {groupLower}, seed a trophy for whoever is
-                          fastest across the whole {round.name || 'round'} — the grand-final winner
-                          of a district or council derby, say.
+                          Besides a champion for each {groupLower}, also add a trophy for whoever is
+                          fastest across the whole {round.name || 'round'} — for example, the grand-final winner
+                          of a district or council derby.
                         </p>
                       </span>
                     </label>
@@ -759,7 +759,7 @@ export const RoundWizard: React.FC<RoundWizardProps> = ({
                   </div>
                   {hasEstimatedHeats && (
                     <div style={{ color: 'var(--accent-blue-strong-color)', fontSize: '0.75rem', marginTop: '0.25rem', fontStyle: 'italic' }}>
-                      An elimination round grows as results come in — the numbers above are a floor, not the final schedule.
+                      An elimination round adds heats as results come in — the numbers above are a minimum, not the final total.
                     </div>
                   )}
                 </div>

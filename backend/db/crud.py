@@ -1821,7 +1821,7 @@ def create_rounds_from_plan(
         if champ_cfg.runs_per_lane < 1:
             raise ValueError("A round needs at least one run per lane.")
         if champ_cfg.num_top_racers < 1:
-            raise ValueError("num_top_racers must be at least 1.")
+            raise ValueError("At least 1 racer must advance to a championship round.")
         if champ_cfg.source != "PREVIOUS":
             validate_advancement_source(db, race_id, champ_cfg.source)
 
@@ -2764,12 +2764,12 @@ def pin_round_field(db: Session, round_id: int, racer_ids: list[int]) -> models.
     if round_obj is None:
         raise ValueError("Round not found.")
     if not round_obj.advancement_source:
-        raise ValueError("Only a championship round's line-up can be picked by hand.")
+        raise ValueError("Only a championship round's lineup can be picked by hand.")
     round_lanes = _round_heat_lanes(db, round_id)
     if not advancement.may_rebuild(round_lanes):
         raise ValueError(
             "This round has already been raced. Clear its results before "
-            "choosing a different line-up."
+            "choosing a different lineup."
         )
     eligible = {
         r.id

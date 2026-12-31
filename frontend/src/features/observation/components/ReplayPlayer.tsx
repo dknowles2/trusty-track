@@ -147,7 +147,7 @@ function captionFor(mark: FinishMarkLike): string {
  * motion" for the full account of the RTT-estimate-plus-a-frame-or-two it
  * is describing. */
 export const FINISH_MARK_PRECISION_NOTE =
-  "Finish marks are placed from the timer's own times; expect them within a frame or two of the picture.";
+  "Finish marks are based on the timer's times and may be off by a split second from the video.";
 
 export default function ReplayPlayer({
   url,

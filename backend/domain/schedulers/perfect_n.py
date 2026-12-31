@@ -127,21 +127,21 @@ def available_for(n_racers: int, n_lanes: int) -> str | None:
     if not covered:
         lane_counts = sorted({lanes for (lanes, _cars) in CHARTS})
         return (
-            f"No Perfect-N chart is published for {n_lanes} lanes; "
-            f"lane counts covered: {', '.join(str(x) for x in lane_counts)}. "
-            "Use the Partial Perfect Chart."
+            f"No Perfect-N chart is available for {n_lanes} lanes "
+            f"(supported lane counts: {', '.join(str(x) for x in lane_counts)}). "
+            "Use Partial Perfect Chart instead."
         )
     below = max((c for c in covered if c < n_racers), default=None)
     above = min((c for c in covered if c > n_racers), default=None)
     if below is not None and above is not None:
-        nearest = f"the nearest are {below} and {above} cars"
+        nearest = f"the closest sizes are {below} and {above} cars"
     elif below is not None:
-        nearest = f"the largest published is {below} cars"
+        nearest = f"the largest available is {below} cars"
     else:
-        nearest = f"the smallest published is {above} cars"
+        nearest = f"the smallest available is {above} cars"
     return (
-        f"No Perfect-N chart is published for {n_racers} cars on {n_lanes} "
-        f"lanes; {nearest}. Use the Partial Perfect Chart."
+        f"No Perfect-N chart is available for {n_racers} cars on {n_lanes} "
+        f"lanes ({nearest}). Use Partial Perfect Chart instead."
     )
 
 

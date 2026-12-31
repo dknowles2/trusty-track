@@ -122,6 +122,22 @@ REFUSED_MUTATIONS = frozenset(
 )
 
 
+#: Plain-English labels for each refused mutation so demo refusals read as
+#: normal sentences rather than raw GraphQL field names.
+_REFUSAL_LABELS: dict[str, str] = {
+    "createInitialConfig": "Setting up the system",
+    "updateInitialConfig": "Changing system settings",
+    "createTrack": "Adding a track",
+    "updateTrack": "Changing track settings",
+    "uploadImage": "Uploading photos",
+    "bulkAssignPhotos": "Assigning photos",
+    "createPracticeRace": "Creating a practice race",
+    "importRacers": "Importing racers",
+    "confirmGprmImport": "Importing from GrandPrix Race Manager",
+    "confirmDerbynetImport": "Importing from DerbyNet",
+}
+
+
 class DemoPolicyExtension(SchemaExtension):
     """Refuse a mutation the public demo does not offer.
 
@@ -147,7 +163,11 @@ class DemoPolicyExtension(SchemaExtension):
             and info.field_name in REFUSED_MUTATIONS
             and demo_mode.enabled()
         ):
-            raise PermissionDeniedError(
-                f"{info.field_name} is not available on the demo"
+            label = _REFUSAL_LABELS.get(info.field_name)
+            message = (
+                f"{label} is not available in the demo."
+                if label
+                else "That action is not available in the demo."
             )
+            raise PermissionDeniedError(message)
         return _next(root, info, *args, **kwargs)

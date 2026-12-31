@@ -18,7 +18,7 @@ after — "what exactly counts toward the standings?", "which timers work?",
   that mixes heats from every den into one running order instead of running
   one den at a time, so the track stays busy between groups.
 - **[Championship rounds](championship-rounds.md)** — where a championship
-  round's racers come from, how the line-up fills itself in, what happens
+  round's racers come from, how the lineup fills itself in, what happens
   when a time is corrected, and the Slowest Race.
 - **[Changes in the middle of a race](mid-race-changes.md)** — the rules for
   a late arrival, a withdrawal, a lane that stops working, fewer lanes, a

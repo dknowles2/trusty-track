@@ -209,11 +209,11 @@ immediately.
 
 - **The right cars appear on their own.** An undecided lane is a
   placeholder rather than a blank — see
-  [How the line-up fills in](reference/championship-rounds.md#how-the-line-up-fills-in)
+  [How the lineup fills in](reference/championship-rounds.md#how-the-line-up-fills-in)
   for what each screen shows — and it fills itself the moment the racing
   that decides it is finished, no button to press.
 - **Fixing a time fixes the final.** A championship round not yet raced
-  re-picks its cars; one already raced shows a **Line-up out of date** badge
+  re-picks its cars; one already raced shows a **Lineup out of date** badge
   instead, so you decide.
 - **If a qualifier leaves early**, un-check them at the check-in screen and
   the next car in the standings takes their spot — as long as that round has
@@ -221,7 +221,7 @@ immediately.
 
 Prefer to choose the cars yourself instead — a judged award, a house rule,
 a car the timer couldn't fairly score? See
-[Picking a line-up by hand](reference/championship-rounds.md#picking-a-line-up-by-hand).
+[Picking a lineup by hand](reference/championship-rounds.md#picking-a-line-up-by-hand).
 
 The full rules are in
 [Championship rounds](reference/championship-rounds.md).
@@ -249,11 +249,11 @@ they are *right now*, so correcting a time moves the trophy with it, right
 up until you announce it. Judged awards like Best Paint are chosen by
 people and never move on their own.
 
-One number that used to trip people up: **Championship Trophies** on the
+One number that used to trip people up: **Championship Finalists** on the
 race settings decides how many cars go into the final, and it is also how
 many trophies get created for you — the moment that final exists, Trusty
 Track automatically creates 1st, 2nd, 3rd (and so on) on the Awards page, so
 there is nothing to add by hand for the trophies every pack gives out. It
 only creates them once; adding Best Paint or any other trophy of your own afterward
-is exactly the same as always. See [The Championship Trophies
+is exactly the same as always. See [The Championship Finalists
 number](reference/championship-rounds.md#the-championship-trophies-number).

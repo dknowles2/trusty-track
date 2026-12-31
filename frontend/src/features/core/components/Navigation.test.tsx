@@ -59,7 +59,7 @@ describe('Navigation Component', () => {
         expect(screen.getByText('Trusty Track')).toBeInTheDocument();
         // Race selector might show "Select a Race" or the active race name depending on logic
         expect(screen.getByText('Select a Race')).toBeInTheDocument();
-        expect(screen.getByText('Settings')).toBeInTheDocument();
+        expect(screen.getByText('System Settings')).toBeInTheDocument();
         expect(screen.queryByLabelText('Open Menu')).not.toBeInTheDocument();
     });
 

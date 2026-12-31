@@ -5,7 +5,7 @@ through their round, then the Tigers race theirs, and so on. Between blocks
 somebody calls the next den forward, families move, cars are handed over —
 and the track sits empty while that happens.
 
-**Interleave heats across every den**, a race setting off by default, fixes
+**Mix heats across every den**, a race setting off by default, fixes
 that by weaving every den's heats into one running order instead of one
 block per den — heat 1 might be a Lion heat, heat 2 a Tiger heat, heat 3 a
 Lion heat again — so the next den's cars are already lined up while the
@@ -13,7 +13,7 @@ current den races.
 
 ## Turning it on
 
-Check **Interleave heats across every den** on the race form. It is not
+Check **Mix heats across every den** on the race form. It is not
 offered while creating a race — there is nothing yet to interleave — so
 create the race first and turn it on afterward from the **Event** section of
 the race's edit form, right below **Track / Timer**. See
@@ -51,7 +51,7 @@ While the setting is on:
 
 - **The Race tab follows the woven order.** After each heat, the next heat
   offered is the next one in the running order — usually another den's — and
-  the **On Deck** panel shows that heat's line-up so the right cars are
+  the **On Deck** panel shows that heat's lineup so the right cars are
   ready. The audience displays' Now Racing and On Deck follow the same
   order, so the wall always agrees with the operator's screen.
 - **Any unraced heat can be run from the Schedule tab.** Rounds progress

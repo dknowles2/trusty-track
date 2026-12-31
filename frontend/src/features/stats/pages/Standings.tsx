@@ -8,7 +8,7 @@ export default function Standings() {
     const id = parseInt(raceId || '0');
     const locked = useRaceLocked(id);
 
-    if (!raceId || isNaN(id)) return <div>Invalid Race ID</div>;
+    if (!raceId || isNaN(id)) return <div>Race not found.</div>;
 
     // The page heading is `RaceViewHeading`'s own job now (#1296, #1297).
     // `Leaderboard`'s own `<h2>` ("Current Standings" / the round's label)

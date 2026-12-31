@@ -120,14 +120,14 @@ def test_upload_image_refuses_malformed_data_url() -> None:
     try:
         mutation.upload_image("not-a-valid-data-url")
     except ValueError as err:
-        assert "Invalid data URL format" in str(err)
+        assert "could not be read" in str(err)
     else:
         raise AssertionError("Expected ValueError for missing comma")
 
     try:
         mutation.upload_image("data:image/png;base64,!!!not_base64!!!")
     except ValueError as err:
-        assert "Invalid data URL format" in str(err)
+        assert "could not be read" in str(err)
     else:
         raise AssertionError("Expected ValueError for invalid base64")
 

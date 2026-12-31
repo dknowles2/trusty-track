@@ -277,7 +277,7 @@ export const FreeRaceExecution: React.FC<FreeRaceExecutionProps> = ({
     const confirmed = await showConfirm(
       isCompleted
         ? "This will clear the current results and allow you to run this heat again."
-        : "This will reset the timer and re-arm it for this heat.",
+        : "This will reset the timer and get it ready for this heat.",
       "Reset Heat",
       "Reset",
       "danger"
@@ -306,7 +306,7 @@ export const FreeRaceExecution: React.FC<FreeRaceExecutionProps> = ({
       }
       const prepRes = await prepareHeat({ heatId, isFreeRace: true });
       if (prepRes.error) {
-        showAlert(errorText(prepRes.error, 'The heat could not be armed.'), 'Error');
+        showAlert(errorText(prepRes.error, 'The timer could not be prepared for this heat.'), 'Error');
         return;
       }
       lastPreparedIdRef.current = heatId;

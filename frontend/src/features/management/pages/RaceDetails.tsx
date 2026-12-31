@@ -101,7 +101,7 @@ export default function RaceDetails() {
   const { raceId } = useParams<{ raceId: string }>();
   const parsedRaceId = useMemo(() => raceId ? parseInt(raceId) : 0, [raceId]);
   const { showAlert, showConfirm, showToast } = useAlert();
-  const { group, groups, groupLower, groupsLower, vehicle, vehiclesLower } = useTerminology();
+  const { group, groups, groupLower, groupsLower, vehicle, vehicleLower, vehiclesLower } = useTerminology();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -806,8 +806,9 @@ export default function RaceDetails() {
   };
 
   const handleBulkClearNumbers = async () => {
+    const count = visibleSelectedRacerIds.length;
     const confirmed = await showConfirm(
-      `Are you sure you want to clear car numbers for ${visibleSelectedRacerIds.length} racers?`,
+      `Clear ${vehicleLower} numbers for ${count} ${count === 1 ? 'racer' : 'racers'}?`,
       "Clear Numbers",
       "Clear",
       "primary"
@@ -879,7 +880,7 @@ export default function RaceDetails() {
 
     let message = `Are you sure you want to delete ${visibleSelectedRacerIds.length} racers? This action cannot be undone.`;
     if (scheduledSelected.length > 0) {
-      message += "\n\nWARNING: Some selected racers are scheduled in heats. Affected unstarted rounds will be regenerated, and started heats will have empty lanes.";
+      message += "\n\nWARNING: Some selected racers are scheduled in heats. Unstarted rounds will be rebuilt, and started heats will have empty lanes.";
     }
 
     const confirmed = await showConfirm(
@@ -1394,10 +1395,10 @@ export default function RaceDetails() {
                         <button
                             onClick={() => { setShowPopulateModal(true); setIsMoreMenuOpen(false); }}
                             disabled={!isOperator}
-                            title={operatorRoleTitle || 'Populate Test Data'}
+                            title={operatorRoleTitle || 'Add Sample Racers'}
                             style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
                         >
-                            <Icon path={mdiLightningBolt} size={0.7} color="var(--cub-scouting-gold)" /> Populate Test Data
+                            <Icon path={mdiLightningBolt} size={0.7} color="var(--cub-scouting-gold)" /> Add Sample Racers
                         </button>
                         <button
                             onClick={() => { setShowImportModal(true); setIsMoreMenuOpen(false); }}
@@ -1607,10 +1608,10 @@ export default function RaceDetails() {
                                     setIsAddRacerDropdownOpen(false);
                                 }}
                                 disabled={!isOperator}
-                                title={operatorRoleTitle || 'Populate Test Data'}
+                                title={operatorRoleTitle || 'Add Sample Racers'}
                                 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
                             >
-                                <Icon path={mdiLightningBolt} size={0.7} color="var(--cub-scouting-gold)" /> Populate Test Data
+                                <Icon path={mdiLightningBolt} size={0.7} color="var(--cub-scouting-gold)" /> Add Sample Racers
                             </button>
                             <button
                                 onClick={() => {
@@ -2114,12 +2115,12 @@ export default function RaceDetails() {
       <Modal
         isOpen={showPopulateModal}
         onClose={() => setShowPopulateModal(false)}
-        title="Populate Test Data"
+        title="Add Sample Racers"
       >
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <p style={{ color: 'var(--text-muted-color)', lineHeight: '1.5' }}>
-                  Generate fake racers to test your race setup. You can specify how many racers to add.
-                  They will be assigned random names, {groupsLower}, and images.
+                  Add sample racers to test your race setup. Choose how many racers to add —
+                  they will get random names, {groupsLower}, and photos.
               </p>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
@@ -2188,7 +2189,7 @@ export default function RaceDetails() {
                   <button
                     onClick={async () => {
                         if (populateCount <= 0) {
-                            showAlert("Please enter a valid count > 0", "Invalid Input");
+                            showAlert("Enter a number greater than 0.", "Invalid Input");
                             return;
                         }
 

@@ -276,7 +276,8 @@ def test_create_racer_refuses_an_external_image_url(client, db):
     # external url."), which is what a naive fix would have shipped.
     message = body["errors"][0]["message"]
     assert message == (
-        "The racer's photo must be a path returned by uploadImage, not an external URL."
+        "The racer's photo must be uploaded through Trusty Track, not linked from "
+        "an external website."
     )
     assert "validation error for" not in message
     assert "uploadimage" not in message
@@ -308,7 +309,8 @@ def test_create_racer_refuses_a_protocol_relative_url(client, db):
     assert body.get("errors")
     message = body["errors"][0]["message"]
     assert message == (
-        "The car's photo must be a path returned by uploadImage, not an external URL."
+        "The car's photo must be uploaded through Trusty Track, not linked from "
+        "an external website."
     )
 
 

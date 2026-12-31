@@ -579,7 +579,7 @@ export default function RacerForm({ initialData, raceId, onSubmit, onCancel, sub
         <span className="slider"></span>
       </label>
       <p style={{ fontSize: '0.8rem', color: 'var(--text-muted-color)', marginTop: '5px', marginBottom: 0 }}>
-        Still races and still shows on the audience displays — just left out of the standings, advancement and awards. For a sibling or parent&apos;s {vehicleLower}, a demonstration run, or an outlaw-class entry.
+        Still races and still shows on the audience displays — just left out of the standings, advancement and awards. For a sibling or parent&apos;s {vehicleLower}, a demonstration run, or a for-fun entry.
       </p>
     </div>
   );

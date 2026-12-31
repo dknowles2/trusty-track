@@ -648,7 +648,9 @@ class RoundScheduleMutations:
                     # of the standings and disagrees with `field_size` — the
                     # round's heats and its advancing field cannot agree
                     # (#321).
-                    raise ValueError("advancement_num_racers must be at least 1.")
+                    raise ValueError(
+                        "At least 1 racer must advance to a championship round."
+                    )
                 default_name = (
                     "Slowest Race"
                     if round_data.advancement_from_bottom

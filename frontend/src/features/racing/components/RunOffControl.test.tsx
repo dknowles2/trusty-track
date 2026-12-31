@@ -303,14 +303,14 @@ describe('an existing run-off for this cluster', () => {
     mockRunOffHeats([existingHeat]);
     render(<RunOffControl raceId={1} trackId={null} settlesRoundId={3} racers={racers} />);
 
-    expect(screen.queryByText('Arm timer')).toBeNull();
+    expect(screen.queryByText('Prepare timer')).toBeNull();
   });
 
   it('arms the timer for the run-off heat itself, not some other heat', async () => {
     mockRunOffHeats([existingHeat]);
     render(<RunOffControl raceId={1} trackId={5} settlesRoundId={3} racers={racers} />);
 
-    fireEvent.click(screen.getByText('Arm timer'));
+    fireEvent.click(screen.getByText('Prepare timer'));
 
     await waitFor(() => {
       expect(prepareHeat).toHaveBeenCalledWith({ heatId: 55 });
@@ -325,7 +325,7 @@ describe('an existing run-off for this cluster', () => {
     render(<RunOffControl raceId={1} trackId={5} settlesRoundId={3} racers={racers} />);
 
     expect(screen.getByText('Racing…')).toBeInTheDocument();
-    expect(screen.queryByText('Arm timer')).toBeNull();
+    expect(screen.queryByText('Prepare timer')).toBeNull();
   });
 
   it('undoes a run-off created by mistake', async () => {
@@ -404,7 +404,7 @@ describe('an existing run-off for this cluster', () => {
     expect(screen.getByText(/Run-off decided:/)).toBeInTheDocument();
     expect(screen.queryByText('Record result')).toBeNull();
     expect(screen.queryByText('Cancel run-off')).toBeNull();
-    expect(screen.queryByText('Arm timer')).toBeNull();
+    expect(screen.queryByText('Prepare timer')).toBeNull();
   });
 });
 
@@ -503,10 +503,10 @@ describe('a decided run-off keeps its own record on screen (#1017)', () => {
     mockRunOffHeats([recordedHeat]);
     render(<RunOffControl raceId={1} trackId={5} settlesRoundId={3} racers={racers} />);
 
-    expect(screen.queryByText('Arm timer')).toBeNull();
+    expect(screen.queryByText('Prepare timer')).toBeNull();
 
     fireEvent.click(screen.getByTestId('rerun-run-off-btn'));
 
-    expect(screen.getByText('Arm timer')).toBeInTheDocument();
+    expect(screen.getByText('Prepare timer')).toBeInTheDocument();
   });
 });

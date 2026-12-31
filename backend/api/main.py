@@ -447,7 +447,9 @@ async def lifespan(_app: FastAPI):
             from backend.version import __version__ as app_version
         except ImportError:
             app_version = "unknown"
-        MDNS_RESPONDER = discovery.start(configured=configured, version=app_version)
+        MDNS_RESPONDER = await discovery.start(
+            configured=configured, version=app_version
+        )
         if MDNS_RESPONDER:
             logger.info("Reachable at %s", MDNS_RESPONDER.hostname)
         else:
@@ -488,7 +490,7 @@ async def lifespan(_app: FastAPI):
             logger.warning("Timer manager did not stop cleanly on shutdown: %s", exc)
 
     if MDNS_RESPONDER:
-        MDNS_RESPONDER.stop()
+        await MDNS_RESPONDER.stop()
         MDNS_RESPONDER = None
 
 
@@ -888,7 +890,7 @@ def _validate_vote_qr_url(url: str, race_id: int, request: Request) -> None:
     if parsed.scheme not in ("http", "https"):
         raise HTTPException(
             status_code=400,
-            detail="Invalid URL scheme: must be http or https",
+            detail="Address must start with http:// or https://",
         )
 
     clean_path = parsed.path.rstrip("/")
@@ -903,7 +905,7 @@ def _validate_vote_qr_url(url: str, race_id: int, request: Request) -> None:
     if not target_host:
         raise HTTPException(
             status_code=400,
-            detail="URL must specify a valid host",
+            detail="Address must include a valid host name.",
         )
 
     allowed_hosts: set[str] = {"localhost", "127.0.0.1", "::1"}
@@ -920,7 +922,9 @@ def _validate_vote_qr_url(url: str, race_id: int, request: Request) -> None:
     if target_host not in allowed_hosts:
         raise HTTPException(
             status_code=400,
-            detail=f"URL host '{target_host}' is not this server instance",
+            detail=(
+                f"Address host '{target_host}' does not match this Trusty Track server."
+            ),
         )
 
     if parsed.port is not None:
@@ -961,7 +965,10 @@ def _validate_vote_qr_url(url: str, race_id: int, request: Request) -> None:
         if parsed.port not in allowed_ports:
             raise HTTPException(
                 status_code=400,
-                detail=f"URL port {parsed.port} does not match this server instance",
+                detail=(
+                    f"Address port {parsed.port} does not match this Trusty Track "
+                    "server."
+                ),
             )
 
 
@@ -1032,7 +1039,13 @@ def _require_checkin(request: Request, db: Session) -> None:
         _role_for_request(db, request.headers.get(auth.PIN_HEADER), source_ip=source_ip)
         is auth.Role.VIEWER
     ):
-        raise HTTPException(status_code=403, detail="Check-in PIN required")
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "That needs the check-in PIN. Enter it with the lock icon in the "
+                "top bar."
+            ),
+        )
 
 
 def _require_operator(request: Request, db: Session) -> None:
@@ -1048,7 +1061,13 @@ def _require_operator(request: Request, db: Session) -> None:
         _role_for_request(db, request.headers.get(auth.PIN_HEADER), source_ip=source_ip)
         is not auth.Role.OPERATOR
     ):
-        raise HTTPException(status_code=403, detail="Operator PIN required")
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "That needs the operator PIN. Enter it with the lock icon in the "
+                "top bar."
+            ),
+        )
 
 
 def _staging_dir() -> Path:
@@ -1364,11 +1383,11 @@ async def upload_replay_clip(
 
     camera_id = camera_id.strip()
     if not camera_id or len(camera_id) > 128:
-        raise HTTPException(status_code=400, detail="Invalid camera_id")
+        raise HTTPException(status_code=400, detail="Invalid camera ID")
 
     heat = db.query(models.Heat).filter(models.Heat.id == heat_id).first()
     if heat is None or heat.race_id != race_id:
-        raise HTTPException(status_code=404, detail="No such heat on this race")
+        raise HTTPException(status_code=404, detail="Heat not found in this race.")
 
     if domain_replays.is_stale(heat.recorded_at, recorded_at):
         raise HTTPException(
@@ -1391,7 +1410,7 @@ async def upload_replay_clip(
     if extension is None:
         raise HTTPException(
             status_code=415,
-            detail=f"Unsupported clip type: {file.content_type or 'unknown'}",
+            detail="Unsupported video format. Record clips as WebM or MP4.",
         )
 
     size_limit = min(
@@ -1559,7 +1578,13 @@ async def timer_websocket(websocket: WebSocket, track_id: int):
     # not a caller's business.
     if demo_mode.enabled():
         await websocket.accept()
-        await websocket.close(code=4403, reason="Operator PIN required")
+        await websocket.close(
+            code=4403,
+            reason=(
+                "That needs the operator PIN. Enter it with the lock icon in the "
+                "top bar."
+            ),
+        )
         return
 
     # Credentials before anything else, so an unauthenticated caller learns
@@ -1578,7 +1603,13 @@ async def timer_websocket(websocket: WebSocket, track_id: int):
         db.close()
     if role is not auth.Role.OPERATOR:
         await websocket.accept()
-        await websocket.close(code=4403, reason="Operator PIN required")
+        await websocket.close(
+            code=4403,
+            reason=(
+                "That needs the operator PIN. Enter it with the lock icon in the "
+                "top bar."
+            ),
+        )
         return
 
     if track_id not in TIMER_MANAGERS:
@@ -1613,7 +1644,8 @@ async def timer_websocket(websocket: WebSocket, track_id: int):
             ):
                 with suppress(Exception):
                     await websocket.close(
-                        code=4000, reason="Proxy mode not enabled for this track"
+                        code=4000,
+                        reason="Browser USB timer mode is not enabled for this track.",
                     )
                 return
             chosen_profile = None

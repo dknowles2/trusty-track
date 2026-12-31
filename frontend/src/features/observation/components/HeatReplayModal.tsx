@@ -111,7 +111,7 @@ export default function HeatReplayModal({
           />
         </>
       ) : (
-        <p>No clip is available for this heat any more.</p>
+        <p>No clip is available for this heat anymore.</p>
       )}
     </Modal>
   );

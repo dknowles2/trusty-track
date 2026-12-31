@@ -183,7 +183,10 @@ class TestTheInstanceCannotBeLockedOut:
             .first()
         )
         details = json.loads(entry.details)
-        assert details["reason"] == "updateInitialConfig is not available on the demo"
+        assert (
+            details["reason"]
+            == "Changing system settings is not available in the demo."
+        )
 
     def test_the_recorded_reason_never_carries_the_pin(self, client, db, group, demo):  # noqa: ARG002
         """`CONFIG_MUTATION` above carries a real PIN in plaintext, the same

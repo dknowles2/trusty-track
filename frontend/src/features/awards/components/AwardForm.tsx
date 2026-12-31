@@ -376,7 +376,7 @@ export default function AwardForm({
               onChange={(e) => applyTemplate(e.target.value)}
               className="form-control"
             >
-              <option value="">Choose one, or type your own name below</option>
+              <option value="">Choose one, or type your own name above</option>
               {AWARD_TEMPLATES.map((template) => (
                 <option key={template.id} value={template.id}>
                   {template.name}

@@ -63,8 +63,8 @@ export default function CameraCapture({ onCapture, onClose, aspect }: CameraCapt
             // different message than the ordinary permissions one below.
             if (window.isSecureContext === false) {
                 setError(
-                    'The camera needs a secure connection. Open Trusty Track on ' +
-                        'the computer running the server, or switch HTTPS back on.',
+                    'The camera needs a secure connection (HTTPS). Open Trusty Track on ' +
+                        'the main computer, or turn HTTPS back on.',
                 );
                 return;
             }
@@ -78,7 +78,7 @@ export default function CameraCapture({ onCapture, onClose, aspect }: CameraCapt
                 }
             } catch (err) {
                 console.error("Error accessing camera:", err);
-                setError("Could not access camera. Please ensure permissions are granted.");
+                setError('Could not access the camera. Check that your browser has permission to use it.');
             }
         };
 

@@ -140,7 +140,7 @@ test('the per-racer Avg cell is on screen, track-record rows are short, and the 
     await expect(perRacerSection.getByRole('columnheader', { name: 'Den' })).toHaveCount(0);
     await expect(perRacerSection.getByRole('columnheader', { name: /^Min/ })).toHaveCount(0);
     await expect(perRacerSection.getByRole('columnheader', { name: /^Max/ })).toHaveCount(0);
-    await expect(perRacerSection.getByRole('columnheader', { name: /Std Dev/ })).toHaveCount(0);
+    await expect(perRacerSection.getByRole('columnheader', { name: /Consistency/ })).toHaveCount(0);
 
     // --- Track Record: every row under 60px tall. --------------------------
     const trackRecordSection = page.getByTestId('track-record-section');

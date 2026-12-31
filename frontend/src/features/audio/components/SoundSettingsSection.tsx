@@ -25,7 +25,7 @@ const EFFECT_OPTIONS: readonly SoundEffectOption[] = [
     {
         key: 'stagingReady',
         title: 'Staging & Ready',
-        description: 'Short double-tone when a heat is armed at the gate.',
+        description: 'Short double-tone when a heat is ready at the starting gate.',
     },
     {
         key: 'gateRelease',
@@ -84,7 +84,7 @@ export default function SoundSettingsSection(): React.ReactElement {
                 Sound Effects
             </p>
             <p style={{ color: 'var(--text-muted-color)', fontSize: '0.85rem', margin: '0 0 0.75rem' }}>
-                Synthesized race and ceremony sound effects. Off by default, remembered on this device only.
+                Built-in race and ceremony sound effects. Off by default, remembered on this device only.
             </p>
 
             <div style={{ marginBottom: '1rem' }}>

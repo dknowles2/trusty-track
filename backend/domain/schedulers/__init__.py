@@ -126,8 +126,8 @@ SCHEDULERS: dict[str, Scheduler] = {
         available_for=_always_available,
         absorbs_latecomer=True,
         guarantee=(
-            "Every car runs every lane once; heats full; opponents vary as "
-            "much as the field allows"
+            "Every car runs every lane once, heats stay full, and opponents "
+            "vary as much as the group size allows."
         ),
         heat_count=_one_heat_per_racer,
     ),
@@ -141,8 +141,8 @@ SCHEDULERS: dict[str, Scheduler] = {
         available_for=_always_available,
         absorbs_latecomer=False,
         guarantee=(
-            "Each car's next heat is its previous lane + 1; simplest to run "
-            "from a printed sheet; opponents repeat"
+            "Each car moves up one lane in its next heat. Easy to follow from "
+            "a printed sheet, though opponents repeat."
         ),
         heat_count=_one_heat_per_racer,
     ),
@@ -159,9 +159,9 @@ SCHEDULERS: dict[str, Scheduler] = {
         # (every algorithm supports that) or refuses once something has.
         absorbs_latecomer=False,
         guarantee=(
-            "Every car meets every other car the same number of times — "
-            "the fairest chart there is, where one exists for this field "
-            "and lane count"
+            "Every car races every other car the same number of times — "
+            "the fairest schedule when a chart exists for this group and "
+            "lane count."
         ),
         heat_count=perfect_n.chart_heat_count,
     ),

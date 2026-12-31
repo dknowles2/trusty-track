@@ -161,8 +161,8 @@ def test_the_problems_read_in_roster_order_then_duplicates_then_photos(
         'Car number "ABC" is not a whole number — it will be left blank.',
         "Car number 101 is already used by Alex Rivera.",
         "2 racers have photos in GrandPrix Race Manager that are stored as "
-        "separate files, not in the database — they will need uploading again "
-        "after the import.",
+        "separate files, not in the database — you will need to upload them "
+        "again after the import.",
     ]
     assert roster.can_import
     assert [problem.source_id for problem in roster.problems] == [

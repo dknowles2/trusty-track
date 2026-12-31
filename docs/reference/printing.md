@@ -102,7 +102,7 @@ places (unweighed cars still print blank).
 The document that matters when something goes wrong — the Wi-Fi drops, the
 laptop battery dies, and the announcer still has to know which cars are next.
 
-- A championship round whose line-up is not decided yet reads **To be
+- A championship round whose lineup is not decided yet reads **To be
   decided** in each lane, rather than being blank, so someone can write names
   in.
 - A lane nobody is in reads **—**: nobody is coming.
@@ -113,7 +113,7 @@ laptop battery dies, and the announcer still has to know which cars are next.
 - A lane header prints its [color](race-settings.md#lane-colors) as a
   small dot beside the number when configured — the lane number is always
   printed too, for black-and-white printouts.
-- With [Interleave heats across every den](running-order.md) on, a
+- With [Mix heats across every den](running-order.md) on, a
   **Master running order** table leads the sheet: one single list in the same
   mixed order that the Race tab and wall displays run, so the announcer's
   paper matches the screen. The per-round tables still follow underneath.

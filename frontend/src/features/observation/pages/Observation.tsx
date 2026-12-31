@@ -1028,7 +1028,7 @@ export default function Observation() {
     [afterThatHeat, racersMap],
   );
 
-  if (!id || isNaN(id)) return <div className="container" style={{ padding: '20px' }}>Invalid Race ID</div>;
+  if (!id || isNaN(id)) return <div className="container" style={{ padding: '20px' }}>Race not found.</div>;
 
   // The break screen takes over the whole display, whatever view it was
   // assigned (#592) — a break is a fact about the race, not about which of
@@ -2064,7 +2064,7 @@ export default function Observation() {
             }}
           >
             <Icon path={mdiTimerOutline} size={0.8} />
-            Timing Stats
+            Last Heat&apos;s Times
           </button>
         </div>
         </div>

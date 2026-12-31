@@ -82,7 +82,7 @@ describe('editing a race', () => {
         expect(screen.getByLabelText('Lock race')).toBeInTheDocument();
         expect(screen.getByLabelText('Event Name')).toHaveValue('Pack 42 Derby');
         expect(screen.getByLabelText('Track / Timer')).toBeInTheDocument();
-        expect(screen.getByLabelText(/Interleave heats/)).toBeInTheDocument();
+        expect(screen.getByLabelText(/Mix heats/)).toBeInTheDocument();
         // The rest is not rendered at all — not merely hidden, which would
         // leave the browser refusing to submit over a field nobody can see.
         expect(screen.queryByLabelText(/^Timed \(average\)/)).toBeNull();
@@ -98,8 +98,8 @@ describe('editing a race', () => {
         expect(screen.getByLabelText(/^Timed \(average\)/)).toBeInTheDocument();
         expect(screen.getByLabelText('Drop worst run(s)')).toBeInTheDocument();
         expect(screen.getByLabelText(/^Leave it shared/)).toBeInTheDocument();
-        expect(screen.getByLabelText('Championship Trophies')).toBeInTheDocument();
-        expect(screen.getByLabelText('Exclude Grand Finals winners from qualifying standings')).toBeInTheDocument();
+        expect(screen.getByLabelText('Championship Finalists')).toBeInTheDocument();
+        expect(screen.getByLabelText('Exclude championship winners from qualifying standings')).toBeInTheDocument();
         expect(screen.getByLabelText('At most one trophy per racer')).toBeInTheDocument();
 
         await open('checkin');
@@ -176,7 +176,7 @@ describe('editing a race', () => {
         // being that the doc screenshot spec no longer has to click into it
         // (#970: see that spec's own header comment).
         expect(screen.getByTestId('race-settings-nav-scoring')).toHaveAttribute('aria-current', 'page');
-        expect(screen.getByLabelText('Championship Trophies')).toBeInTheDocument();
+        expect(screen.getByLabelText('Championship Finalists')).toBeInTheDocument();
         expect(screen.queryByLabelText('Event Name')).toBeNull();
     });
 
@@ -235,7 +235,7 @@ describe('a problem in a section that is not up', () => {
 
         expect(onSubmit).not.toHaveBeenCalled();
         expect(screen.getByRole('alert')).toHaveTextContent('between 1 and 10');
-        expect(screen.getByLabelText('Championship Trophies')).toHaveValue(11);
+        expect(screen.getByLabelText('Championship Finalists')).toHaveValue(11);
     });
 
     it('takes the operator to Words and names for a blank custom word', async () => {

@@ -130,7 +130,7 @@ describe('photo controls on the demo (#1092, #1095)', () => {
         await waitFor(() => screen.getByTestId('race-summary-line'));
 
         await userEvent.click(document.querySelector('.split-btn-arrow')!);
-        await userEvent.click(screen.getByText(/Populate Test Data/i));
+        await userEvent.click(screen.getByText(/Add Sample Racers/i));
 
         const racerPhotos = screen.getByLabelText('Add Racer Photos') as HTMLInputElement;
         const carPhotos = screen.getByLabelText(/Add (?!Racer).* Photos/) as HTMLInputElement;
@@ -149,7 +149,7 @@ describe('photo controls on the demo (#1092, #1095)', () => {
         await waitFor(() => screen.getByTestId('race-summary-line'));
 
         await userEvent.click(document.querySelector('.split-btn-arrow')!);
-        await userEvent.click(screen.getByText(/Populate Test Data/i));
+        await userEvent.click(screen.getByText(/Add Sample Racers/i));
         await userEvent.click(screen.getByText('Generate'));
 
         await waitFor(() => {

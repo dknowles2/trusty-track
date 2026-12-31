@@ -73,12 +73,12 @@ screen watching this race.
 The status line under the preview says everything the camera is currently
 doing:
 
-> Listening to Main Track's timer · buffer 10s · last clip 2s ago
+> Listening to Main Track's timer · recording last 10s · last clip 2s ago
 
 - **Listening to *(track)*'s timer** — which track's results this camera is
   watching. Since a race runs on exactly one track, this is set
   automatically, with nothing to choose.
-- **buffer *N*s** — how much recent video it is currently holding, so it
+- **recording last *N*s** — how much recent video it is currently holding, so it
   always has the last few seconds ready when a heat finishes. This climbs to
   about ten seconds and stays there.
 - **last clip *time* ago** — when this camera's most recent clip was

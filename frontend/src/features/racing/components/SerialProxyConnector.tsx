@@ -66,7 +66,7 @@ export const SerialProxyConnector: React.FC<SerialProxyConnectorProps> = ({
         }
       >
         <Icon path={mdiAlertCircle} size={1} color="var(--danger-accent-color)" />
-        <span>Web Serial not supported. Use Chrome or Edge.</span>
+        <span>This browser cannot connect to USB timers. Open this page in Chrome or Edge.</span>
       </div>
     );
   }
@@ -81,7 +81,7 @@ export const SerialProxyConnector: React.FC<SerialProxyConnectorProps> = ({
         }
       >
         <Icon path={mdiCheckCircle} size={0.8} color="var(--success-accent-color)" />
-        <span>Hardware Timer Proxy Active</span>
+        <span>USB Timer Connected</span>
       </div>
     );
   }

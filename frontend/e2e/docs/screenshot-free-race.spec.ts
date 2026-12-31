@@ -109,7 +109,7 @@ test('screenshot free race', async ({ page }) => {
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '02-lane-setup-manual.png') });
 
-    await page.getByRole('button', { name: /Anonymous/ }).click();
+    await page.getByRole('button', { name: /Open Track/ }).click();
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03-lane-setup-anonymous.png') });
 

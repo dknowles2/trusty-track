@@ -120,7 +120,7 @@ export const PickFieldModal: React.FC<PickFieldModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`Pick ${roundName || 'this round'}'s line-up`} maxWidth="500px">
+    <Modal isOpen={isOpen} onClose={onClose} title={`Pick ${roundName || 'this round'}'s lineup`} maxWidth="500px">
       <form onSubmit={handleSubmit}>
         <p style={{ marginTop: 0, marginBottom: '15px', fontSize: '0.85rem', color: 'var(--text-muted-color)' }}>
           Choose exactly who races in this round. Only checked-in {vehiclesLower} can be
@@ -128,7 +128,7 @@ export const PickFieldModal: React.FC<PickFieldModalProps> = ({
           {suggestionLabel && ` The standings currently suggest ${suggestionLabel}.`}
         </p>
 
-        <label style={labelStyle}>Line-up</label>
+        <label style={labelStyle}>Lineup</label>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginBottom: '10px' }}>
           {rows.map((row) => (
             <div key={row.id} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -145,7 +145,7 @@ export const PickFieldModal: React.FC<PickFieldModalProps> = ({
                 type="button"
                 onClick={() => handleRemoveRow(row.id)}
                 disabled={rows.length <= 1 || loading}
-                aria-label="Remove from line-up"
+                aria-label="Remove from lineup"
                 style={{
                   background: 'none',
                   border: 'none',
@@ -183,7 +183,7 @@ export const PickFieldModal: React.FC<PickFieldModalProps> = ({
             Cancel
           </button>
           <button type="submit" className="primary-btn" disabled={!canSubmit}>
-            {loading ? 'Saving...' : 'Save line-up'}
+            {loading ? 'Saving...' : 'Save lineup'}
           </button>
         </div>
       </form>

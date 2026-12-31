@@ -80,15 +80,15 @@ MICROWIZARD = TimerProfile(
     name="MicroWizard K1/K2/K3",
     key="microwizard",
     provenance=(
-        "Support was written from Micro Wizard's own documentation and "
+        "Support was written from Micro Wizard's documentation and "
         "DerbyNet's notes, and checked against a recording of a real K3 — its "
         "start-up message and a full set of results, including two cars that "
-        "never finished, all read correctly. No real heat has ever been run "
-        "through it, though; a two-minute timer test would tell us it works. "
-        "The Indicate Timing Started and Count Down Clock capabilities below "
-        "are documented for the K2F/K3F/Q1/Q2 variants specifically, which "
-        "share this single profile with the plain K1/K2/K3 — treat them as "
-        "a claim about the family, not a confirmation for your unit."
+        "never finished, all read correctly. No real heat has been run "
+        "through it yet; a two-minute timer test will confirm it works. "
+        "The Indicate Timing Started and Count Down Clock options below "
+        "apply to the K2F/K3F/Q1/Q2 models specifically, which share this "
+        "timer setting with the plain K1/K2/K3 — they may not be supported "
+        "by every unit."
     ),
     baud_rate=9600,
     delimiter=b"\r",
