@@ -9,8 +9,9 @@ name: Download Stats
 
 on:
   schedule:
-    # Run once an hour; commits only when counts change or a new UTC day starts.
-    - cron: "0 * * * *"
+    # Run once an hour at an off-peak minute (:23 avoids GitHub Actions :00 bursts);
+    # commits only when counts change or a new UTC day starts.
+    - cron: "23 * * * *"
   workflow_dispatch:
 
 permissions:
