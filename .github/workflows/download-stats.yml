@@ -1,15 +1,16 @@
-# Daily snapshot of GitHub Release asset download counts.
+# Hourly snapshot of GitHub Release asset download counts (aggregated by UTC day).
 #
 # Stores `history.json` and the generated `README.md` dashboard on an orphan
-# `download-stats` branch so daily commits never clutter `main` or trigger CI
-# and Cloudflare Pages builds. View the rendered dashboard on GitHub at:
+# `download-stats` branch so automated commits never clutter `main` or trigger
+# CI and Cloudflare Pages builds. Runs skip committing when today's counts have
+# not changed. View the rendered dashboard on GitHub at:
 #   https://github.com/dknowles2/trusty-track/tree/download-stats
 name: Download Stats
 
 on:
   schedule:
-    # Run once a day at 06:00 UTC.
-    - cron: "0 6 * * *"
+    # Run once an hour; commits only when counts change or a new UTC day starts.
+    - cron: "0 * * * *"
   workflow_dispatch:
 
 permissions:

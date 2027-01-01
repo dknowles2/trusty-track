@@ -482,6 +482,29 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def record_snapshot(
+    history: dict[str, Any],
+    day_key: str,
+    snapshot: dict[str, Any],
+) -> bool:
+    """Insert or update a day's snapshot only when counts change or the day is new.
+
+    Preserving the prior `captured_at` on unchanged same-day runs keeps
+    `history.json` and `README.md` byte-identical so hourly runs do not create
+    empty commits.
+    """
+    days: dict[str, dict[str, Any]] = history["days"]
+    existing = days.get(day_key)
+    if (
+        existing is not None
+        and existing.get("totals") == snapshot["totals"]
+        and existing.get("releases") == snapshot["releases"]
+    ):
+        return False
+    days[day_key] = snapshot
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     history = load_history(args.history, args.repo)
@@ -491,8 +514,9 @@ def main(argv: list[str] | None = None) -> int:
         day_key = args.date or now.strftime("%Y-%m-%d")
         captured_at = now.strftime("%Y-%m-%dT%H:%M:%SZ")
         releases = fetch_releases(args.repo)
-        history["days"][day_key] = build_snapshot(releases, captured_at)
-        save_history(args.history, history)
+        snapshot = build_snapshot(releases, captured_at)
+        if record_snapshot(history, day_key, snapshot) or not args.history.exists():
+            save_history(args.history, history)
 
     markdown = render_markdown(history)
     args.output.parent.mkdir(parents=True, exist_ok=True)

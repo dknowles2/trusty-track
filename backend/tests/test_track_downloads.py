@@ -176,3 +176,28 @@ def test_cli_no_fetch_rerenders_existing_history(tmp_path: Path) -> None:
     )
     assert rc == 0
     assert "Trusty Track Download Stats" in output_path.read_text(encoding="utf-8")
+
+
+def test_record_snapshot_skips_unchanged_same_day_and_records_changes() -> None:
+    releases = _sample_releases()
+    history: dict[str, Any] = {"repo": "dknowles2/trusty-track", "days": {}}
+
+    first = td.build_snapshot(releases, "2026-12-30T06:00:00Z")
+    assert td.record_snapshot(history, "2026-12-30", first) is True
+
+    # Same UTC day, identical counts: preserve original captured_at.
+    same_day_noop = td.build_snapshot(releases, "2026-12-30T07:00:00Z")
+    assert td.record_snapshot(history, "2026-12-30", same_day_noop) is False
+    assert history["days"]["2026-12-30"]["captured_at"] == "2026-12-30T06:00:00Z"
+
+    # New UTC day with identical counts: still recorded so 0-download days show up.
+    next_day = td.build_snapshot(releases, "2026-12-31T00:00:00Z")
+    assert td.record_snapshot(history, "2026-12-31", next_day) is True
+    assert history["days"]["2026-12-31"]["captured_at"] == "2026-12-31T00:00:00Z"
+
+    # Same UTC day with higher download count: updates snapshot and timestamp.
+    releases[1]["assets"][0]["download_count"] += 1
+    same_day_updated = td.build_snapshot(releases, "2026-12-31T01:00:00Z")
+    assert td.record_snapshot(history, "2026-12-31", same_day_updated) is True
+    assert history["days"]["2026-12-31"]["captured_at"] == "2026-12-31T01:00:00Z"
+    assert history["days"]["2026-12-31"]["totals"]["total"] == 36
