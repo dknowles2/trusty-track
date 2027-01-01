@@ -1,8 +1,8 @@
 # Enable GitHub auto-merge (squash) on Dependabot PRs that carry low-risk
-# minor/patch updates in the `backend`, `frontend`, or `actions` groups.
-# Major updates and high-impact packages (`react`, `vite`) are left for
-# human review; `pull_request_target` is safe here because the workflow never
-# checks out or executes code from the PR branch.
+# minor/patch updates in the `backend`, `frontend`, `stats-worker`, `actions`,
+# and `*-security` groups. Major updates and `react` wait for human review;
+# `pull_request_target` is safe here because the workflow never checks out or
+# executes code from the PR branch.
 name: Dependabot Auto-Merge
 
 on:
@@ -35,7 +35,11 @@ jobs:
           (steps.metadata.outputs.update-type == 'version-update:semver-minor' ||
            steps.metadata.outputs.update-type == 'version-update:semver-patch') &&
           (steps.metadata.outputs.dependency-group == 'backend' ||
+           steps.metadata.outputs.dependency-group == 'backend-security' ||
            steps.metadata.outputs.dependency-group == 'frontend' ||
+           steps.metadata.outputs.dependency-group == 'frontend-security' ||
+           steps.metadata.outputs.dependency-group == 'stats-worker' ||
+           steps.metadata.outputs.dependency-group == 'stats-worker-security' ||
            steps.metadata.outputs.dependency-group == 'actions')
         run: gh pr merge --auto --squash "$PR_URL"
         env:
