@@ -1,8 +1,8 @@
 # Dependency updates, batched so they arrive as a few reviewable PRs rather
 # than one per package. Checked every weekday, which is what `daily` means here:
 # the grouped minor and patch updates merge themselves
-# (`dependabot-auto-merge.yml`), so only majors, React and Vite wait for a
-# person. The cooldown still holds each new version back for a week.
+# (`dependabot-auto-merge.yml`), so only majors and React wait for a person.
+# The cooldown still holds each new version back for a week.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
@@ -33,11 +33,10 @@ updates:
       frontend-security:
         applies-to: security-updates
         patterns: ["*"]
-      # Everything that is not React or the build tool, in one PR. Those two
-      # move the app enough to deserve their own.
+      # Everything except React, in one PR. React stays in its own group below.
       frontend:
         patterns: ["*"]
-        exclude-patterns: ["react", "react-dom", "@types/react*", "vite"]
+        exclude-patterns: ["react", "react-dom", "@types/react*"]
         update-types: ["minor", "patch"]
       # React and its types move together so react and react-dom stay
       # synchronized in one PR instead of failing peer/version checks against
