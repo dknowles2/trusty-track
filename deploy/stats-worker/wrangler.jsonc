@@ -3,6 +3,7 @@
   "name": "trusty-track-stats",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-30",
+  "workers_dev": false,
   "observability": {
     "enabled": true,
     "logs": {
@@ -10,7 +11,7 @@
       "invocation_logs": false
     },
     "traces": {
-      "enabled": true
+      "enabled": false
     }
   },
   "triggers": {
