@@ -1,6 +1,6 @@
 # Trusty Track Download Stats
 
-_Last updated: 2027-01-01T14:09:01Z · Source: GitHub Releases API (excludes GHCR Docker pulls and `install-pi.sh` curls)_
+_Last updated: 2027-01-02T02:44:54Z · Source: GitHub Releases API (excludes GHCR Docker pulls and `install-pi.sh` curls)_
 
 ## Summary
 
@@ -19,10 +19,10 @@ _Last updated: 2027-01-01T14:09:01Z · Source: GitHub Releases API (excludes GHC
 ```mermaid
 xychart-beta
     title "Daily Downloads & 7-Day Moving Average (Last 30 Days)"
-    x-axis ["12-31", "01-01"]
+    x-axis ["12-31", "01-01", "01-02"]
     y-axis "Downloads" 0 --> 20
-    bar [17, 6]
-    line [17.0, 11.5]
+    bar [17, 6, 0]
+    line [17.0, 11.5, 7.7]
 ```
 
 _Bars: daily downloads · Line: 7-day rolling average_
@@ -34,9 +34,9 @@ _Bars: daily downloads · Line: 7-day rolling average_
 ```mermaid
 xychart-beta
     title "Cumulative Downloads Over Time"
-    x-axis ["12-30", "12-31", "01-01"]
+    x-axis ["12-30", "12-31", "01-01", "01-02"]
     y-axis "Total Downloads" 0 --> 210
-    line [159, 176, 182]
+    line [159, 176, 182, 182]
 ```
 
 ---
@@ -71,6 +71,7 @@ _Weekly platform comparison will appear automatically once snapshots span at lea
 
 | Date (UTC) | Total Δ | macOS Δ | Windows Δ | RPi Δ | Compose Δ | Cumulative |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2027-01-02 | 0 | 0 | 0 | 0 | 0 | 182 |
 | 2027-01-01 | +6 | +2 | +2 | +1 | +1 | 182 |
 | 2026-12-31 | +17 | +7 | +4 | +4 | +2 | 176 |
 | 2026-12-30 (baseline) | — | — | — | — | — | 159 |
