@@ -33,6 +33,7 @@ from backend.api import auth
 from backend.api.main import app, get_db
 from backend.db import crud, schemas
 from backend.db.database import DATA_DIR, UPLOAD_DIR, Base
+from backend.services import demo_stats as demo_stats_service
 from backend.services import discovery
 from backend.services import telemetry as telemetry_service
 from backend.services.timer import probe
@@ -272,6 +273,22 @@ def no_real_telemetry(monkeypatch):
         )
 
     monkeypatch.setattr(telemetry_service, "send_snapshot", refuse)
+
+
+@pytest.fixture(scope="function", autouse=True)
+def no_real_demo_stats(monkeypatch):
+    """The suite never sends real outbound demo usage HTTP requests."""
+
+    async def refuse(*_args, **_kwargs):
+        raise AssertionError(
+            "a test tried to send a real demo stats HTTP request; "
+            "pass a fake sender or httpx.MockTransport instead"
+        )
+
+    monkeypatch.setattr(demo_stats_service, "send_demo_batch", refuse)
+    demo_stats_service.collector.clear()
+    yield
+    demo_stats_service.collector.clear()
 
 
 @pytest.fixture(autouse=True)

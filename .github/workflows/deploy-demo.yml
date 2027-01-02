@@ -118,10 +118,12 @@ jobs:
             stable)
               SERVICE="${STABLE_SERVICE:-trusty-track-demo}"
               ALLOWED_ORIGINS="$STABLE_ORIGINS"
+              DEMO_STATS_URL="https://demo-stats.trusty-track.com/v1/events"
               ;;
             main)
               SERVICE="${MAIN_SERVICE:-trusty-track-demo-main}"
               ALLOWED_ORIGINS="$MAIN_ORIGINS"
+              DEMO_STATS_URL=""
               ;;
             *)
               echo "Unknown instance [$INSTANCE]; expected stable or main." >&2
@@ -132,6 +134,7 @@ jobs:
           {
             echo "SERVICE=$SERVICE"
             echo "ALLOWED_ORIGINS=$ALLOWED_ORIGINS"
+            echo "DEMO_STATS_URL=$DEMO_STATS_URL"
           } >> "$GITHUB_ENV"
 
       - name: Authenticate to Google Cloud

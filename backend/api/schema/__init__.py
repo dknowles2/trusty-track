@@ -7,6 +7,7 @@ from strawberry.extensions import (
 
 from backend.api.auth import AuditExtension, RolePolicyExtension
 from backend.api.demo_policy import DemoPolicyExtension
+from backend.api.demo_stats_ext import DemoStatsExtension
 from backend.api.pubsub import pubsub
 from backend.api.race_lock import RaceLockExtension
 from backend.domain import heat_session as domain_heat_session
@@ -429,6 +430,7 @@ schema = strawberry.Schema(
         RaceLockExtension,
         RolePolicyExtension,
         DemoPolicyExtension,
+        DemoStatsExtension,
         AuditExtension,
     ],
 )
