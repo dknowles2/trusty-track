@@ -8,6 +8,10 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 .stats-nav {
   background: var(--blue);
   color: #ffffff;
