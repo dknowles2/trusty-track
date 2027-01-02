@@ -91,6 +91,10 @@ DEMO_SEED="${DEMO_SEED:-trusty-track-demo}"
 # about 10 MB there — 24 photographs — which is why 512Mi is comfortable.
 DATA_DIR="${DATA_DIR:-/tmp/trustytrack}"
 
+# Optional anonymous demo usage statistics endpoint. Set to empty string to
+# disable (for example on the developer `main` preview instance).
+DEMO_STATS_URL="${DEMO_STATS_URL-https://demo-stats.trusty-track.com/v1/events}"
+
 # Where a built image goes. One repository, one tag: a demo has no rollback
 # story worth keeping images for, and an accumulating tag per deploy is storage
 # nobody prunes. Cloud Run resolves a tag to a digest at deploy time, so
@@ -137,7 +141,7 @@ gcloud run deploy "$SERVICE" \
   --cpu=1 \
   --timeout=900 \
   --cpu-boost \
-  --set-env-vars="^|^TRUSTYTRACK_DEMO_MODE=1|TRUSTYTRACK_DEMO_SEED=${DEMO_SEED}|TRUSTYTRACK_ALLOWED_ORIGINS=${ALLOWED_ORIGINS}|TRUSTYTRACK_DATA_DIR=${DATA_DIR}"
+  --set-env-vars="^|^TRUSTYTRACK_DEMO_MODE=1|TRUSTYTRACK_DEMO_SEED=${DEMO_SEED}|TRUSTYTRACK_ALLOWED_ORIGINS=${ALLOWED_ORIGINS}|TRUSTYTRACK_DATA_DIR=${DATA_DIR}|TRUSTYTRACK_DEMO_STATS_URL=${DEMO_STATS_URL}"
 
 # Said out loud rather than assumed. `gcloud run deploy` moves traffic to the
 # revision it just created only while the service's traffic still names LATEST;

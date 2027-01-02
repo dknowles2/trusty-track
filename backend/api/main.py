@@ -59,6 +59,7 @@ from backend.db.database import (
 from backend.domain import audit
 from backend.domain import replays as domain_replays
 from backend.services import backup, discovery, network, printables
+from backend.services import demo_stats as demo_stats_service
 from backend.services import displays as displays_service
 from backend.services import replays as replays_service
 from backend.services import telemetry as telemetry_service
@@ -471,7 +472,17 @@ async def lifespan(_app: FastAPI):
     except Exception as e:
         logger.error("Could not start telemetry reporter: %s", e)
 
+    try:
+        demo_stats_service.collector.start()
+    except Exception as e:
+        logger.error("Could not start demo stats collector: %s", e)
+
     yield
+
+    try:
+        await demo_stats_service.collector.stop()
+    except Exception as e:
+        logger.debug("Demo stats collector shutdown flush failed: %s", e)
 
     if TELEMETRY_REPORTER:
         await TELEMETRY_REPORTER.stop()
