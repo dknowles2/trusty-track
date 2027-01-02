@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "trusty-track-demo-stats",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-30",
+  "workers_dev": false,
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false
+    },
+    "traces": {
+      "enabled": false
+    }
+  },
+  "triggers": {
+    "crons": ["0 3 * * *"]
+  },
+  "routes": [
+    {
+      "pattern": "demo-stats.trusty-track.com",
+      "custom_domain": true
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "trusty-track-demo-stats",
+      "database_id": "c6af2bb6-5e75-4498-8480-f4245bd2160d"
+    }
+  ]
+}
